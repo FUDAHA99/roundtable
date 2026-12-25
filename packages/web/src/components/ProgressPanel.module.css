@@ -1,0 +1,25 @@
+.panel, .section { display: grid; min-width: 0; gap: 12px; }
+.panel { gap: 24px; }
+.section h3, .section h4 { margin: 0; font-size: var(--type-ui); font-weight: var(--weight-medium); }
+.section h4, .section h4 span { font-size: var(--type-meta); }
+.section h4 span { color: var(--muted); margin-left: 4px; }
+.counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.counts .count { gap: 6px; font-size: var(--type-meta); padding: 4px 8px; }
+.count strong { font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
+.counts .count[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.tasks, .history { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.tasks li, .history li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.tasks .taskTitle { display: block; height: auto; min-height: 32px; white-space: normal; width: 100%; padding: 0; border: 0; text-align: left; background: transparent; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.muted { margin: 0; font-size: var(--type-meta); color: var(--muted); }
+.history button { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; gap: 8px; width: 100%; height: auto; padding: 4px 0;  text-align: left; font-size: var(--type-meta); line-height: var(--leading-meta); white-space: normal; }
+.history time { color: var(--muted); }
+.history span { overflow-wrap: anywhere; }
+
+.history button > span { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; width: 100%; min-width: 0; }
+.tasks .taskTitle > span { display: block; text-align: left; }
+.history button { display: block; }
+
+.tasks li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.tasks time { font-size: var(--type-meta); line-height: var(--leading-meta); color: var(--muted); }

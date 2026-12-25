@@ -1,0 +1,26 @@
+{
+  "name": "@roundtable/desktop",
+  "version": "1.2.0",
+  "license": "Apache-2.0",
+  "author": "Felix (FUDAHA99)",
+  "private": true,
+  "type": "module",
+  "description": "Roundtable 桌面壳：在本机启动 @roundtable/server 并用窗口打开 @roundtable/web",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "dist": "electron-vite build && electron-builder --win --x64",
+    "dist:mac": "electron-vite build && electron-builder --mac --arm64 --x64",
+    "dist:dir": "electron-vite build && electron-builder --win --x64 --dir"
+  },
+  "dependencies": {
+    "@roundtable/server": "1.2.0"
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "^26.0.0",
+    "electron-vite": "^4.0.0"
+  }
+}

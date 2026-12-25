@@ -1,0 +1,8 @@
+.references { margin: var(--space-2) 0; font-size: var(--type-meta); color: var(--muted); overflow-wrap: anywhere; }
+.references .toggle { border: 0; background: transparent; color: var(--muted); padding: var(--space-1) 0; font-size: var(--type-meta); min-height: var(--control-sm); }
+.references ul { padding-left: var(--space-4); }
+.references li { margin: var(--space-2) 0; }
+.references li > button { font-size: var(--type-meta); text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+.chunk { margin-top: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); max-height: 400px; overflow: auto; }
+
+.references li > button { white-space: normal; height: auto; }

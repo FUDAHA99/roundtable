@@ -1,0 +1,15 @@
+.stack { display: grid; gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; font-size: var(--type-ui); line-height: var(--leading-ui); }
+.stack h2 { margin: 0; font-size: var(--type-section); line-height: var(--leading-section); }
+.stack h3 { margin: 0; font-size: var(--type-ui); line-height: var(--leading-ui); }
+.stack p { margin: 0; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+.muted { color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.code { display: block; font-size: 32px; line-height: 40px; letter-spacing: .2em; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; color: var(--accent); }
+.box { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
+.history summary, .settings summary { cursor: pointer; padding: var(--space-2) 0; font-weight: var(--weight-medium); }
+.history article { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--type-body); line-height: var(--leading-body); }
+.form { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
+.form fieldset { display: grid; gap: var(--space-4); min-width: 0; padding: 0; margin: 0; border: 0; }
+.member { display: grid; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+@media (pointer: coarse) { .stack button, .stack input, .stack select { min-height: var(--row); } }

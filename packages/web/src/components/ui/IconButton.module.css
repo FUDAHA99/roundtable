@@ -1,0 +1,3 @@
+.button { padding: 0; flex: none; }
+.sm { width: var(--control-sm); }
+.md { width: var(--control-md); }

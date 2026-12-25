@@ -1,0 +1,2 @@
+.page { width: 100%; max-width: 1168px; min-width: 0; padding: var(--page-gutter); display: flex; flex-direction: column; gap: var(--space-5); font-size: var(--type-ui); line-height: var(--leading-ui); overflow-wrap: anywhere; }
+@media (pointer: coarse) {.page button, .page input:not([type="checkbox"]), .page select, .page label:has(input[type="checkbox"]) { min-height: var(--row); } }

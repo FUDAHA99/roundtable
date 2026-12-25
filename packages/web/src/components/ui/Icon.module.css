@@ -1,0 +1,4 @@
+.icon { display: inline-block; flex: none; vertical-align: middle; }
+.spin { transform-box: fill-box; transform-origin: center; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

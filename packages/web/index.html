@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/brand/favicon.ico" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/brand/manifest.webmanifest" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#EAE6DF" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121110" />
+    <script>
+      // 在样式和应用加载前同步恢复主题，避免显式深浅主题闪烁。
+      try {
+        const isElectron = (window.roundtableDesktop && window.roundtableDesktop.shell === 'electron') || /Electron\//.test(navigator.userAgent)
+        if (isElectron) {
+          document.documentElement.dataset.desktopShell = 'electron'
+        }
+        const theme = localStorage.getItem('rt.theme')
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme
+          document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+            meta.content = theme === 'dark' ? '#121110' : '#EAE6DF'
+          })
+        }
+        if (window.roundtableDesktop && typeof window.roundtableDesktop.syncTitleBarTheme === 'function') {
+          const isDark = theme === 'dark' ? true : theme === 'light' ? false : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          window.roundtableDesktop.syncTitleBarTheme(Boolean(isDark))
+        }
+      } catch { /* 存储不可用时跟随系统。 */ }
+    </script>
+    <title>圆桌 · 协作空间</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

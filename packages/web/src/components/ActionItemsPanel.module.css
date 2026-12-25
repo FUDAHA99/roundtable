@@ -1,0 +1,32 @@
+.panel { min-width: 0; font-size: var(--type-meta); line-height: var(--leading-meta); }
+.header { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; margin-bottom: 16px; }
+.header strong { font-size: var(--type-ui); font-weight: var(--weight-medium); }
+.time { display: block; color: var(--muted); font-size: var(--type-caption); }
+.summary { overflow-wrap: anywhere; }
+.summary p { margin: 8px 0; }
+.details { margin: 12px 0; }
+.details summary, .itemDetails summary { cursor: pointer; }
+.details h4 { font-size: var(--type-meta); margin: 12px 0 4px; }
+.details ul { padding-left: 20px; }
+.items { display: grid; }
+.card { padding: 12px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.selected { border-left: 3px solid var(--accent); padding-left: 12px; }
+.cardHeader { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.queued, .muted, .rationale, .owner { color: var(--muted); font-size: var(--type-meta); }
+.itemDetails { margin: 8px 0; }
+.itemDetails > summary { font-size: var(--type-ui); line-height: var(--leading-ui); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.fields { margin: 12px 0; padding: 0; border: 0; display: grid; gap: 12px; min-width: 0; }
+.itemActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.owner { flex: 1; min-width: 48px; overflow-wrap: anywhere; }
+.executor { width: auto; max-width: 145px; min-height: var(--control-sm); height: var(--control-sm); padding-top: 4px; padding-bottom: 4px; font-size: var(--type-meta); }
+.itemActions > .muted { flex-basis: 100%; margin: 0; }
+.policy { border: 1px solid var(--border); padding: 8px; display: grid; gap: 8px; min-width: 0; }
+.policy label { display: flex; align-items: center; gap: 8px; }
+.metaTags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.depBadge, .fileBadge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: var(--radius-sm); font-size: var(--type-caption); line-height: 1.4; }
+.depBadge { background: var(--info-soft); color: var(--info); font-weight: var(--weight-medium); }
+.fileBadge { background: var(--surface-inset); color: var(--muted); font-family: var(--font-mono); font-size: 11.5px; }
+.itemCode { font-family: var(--font-mono); font-size: var(--type-caption); color: var(--muted); margin-right: 4px; }
+.footer { display: grid; gap: 8px; margin-top: 16px; }
+.footer p { margin: 0; }
+.empty { color: var(--muted); padding: 16px 0; }

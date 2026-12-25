@@ -1,0 +1,30 @@
+.page { width: 100%; max-width: 1168px; min-width: 0; padding: var(--page-gutter); display: flex; flex-direction: column; gap: var(--space-5); font-size: var(--type-ui); line-height: var(--leading-ui); overflow-wrap: anywhere; }
+.card p { margin: 0; }
+.muted { color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.actions, .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.actions { flex-shrink: 0; }
+.list { min-width: 0; }
+.card { min-height: var(--row); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); align-items: center; }
+.card:first-child { padding-top: 0; }
+.card:last-child { border-bottom: 0; padding-bottom: 0; }
+.card h2 { font-size: var(--type-ui); line-height: var(--leading-ui); margin: 0; }
+.card > .row { grid-column: 1 / -1; }
+.card > .row > :last-child { margin-left: auto; }
+.card > .actions { justify-content: flex-end; }
+.content { display: grid; gap: var(--space-5); min-width: 0; align-items: start; }
+.editor { min-width: 0; }
+.editor h2 { font-size: var(--type-section); line-height: var(--leading-section); margin: 0 0 var(--space-4); }
+.editor fieldset { min-width: 0; border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-4); }
+@media (max-width: 640px) {.card { grid-template-columns: minmax(0, 1fr); }
+.card > .actions { justify-content: flex-start; } }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.status > button { margin-left: auto; }
+.card > [role="alert"], .card > [role="status"] { grid-column: 1 / -1; }
+.search { display: grid; gap: var(--space-4); }
+.search .row { align-items: end; }
+.search .row > div { flex: 1; }
+.excerpt { grid-column: 1 / -1; white-space: pre-wrap; max-width: 72em; }
+.content:has(.editor) { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+@media (max-width: 1200px) {.content:has(.editor) { grid-template-columns: minmax(0, 1fr); }
+.editor { grid-row: 1; } }
+@media (pointer: coarse) {.page button, .page input:not([type="checkbox"]), .page select, .page label:has(input[type="checkbox"]) { min-height: var(--row); } }

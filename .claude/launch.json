@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server-m1-smoke",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "packages/server/bin/roundtable-server.ts", "--mode", "desktop", "--host", "127.0.0.1", "--port", "18787", "--data-dir", ".tmp-data/m1", "--web-dist", "packages/web/dist"],
+      "port": 18787
+    }
+  ]
+}

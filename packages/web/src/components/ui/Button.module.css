@@ -1,0 +1,26 @@
+.button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border: 1px solid var(--control-border); border-radius: var(--radius-md); font-size: var(--type-meta); line-height: var(--leading-meta); font-weight: var(--weight-medium); white-space: nowrap; transition: background-color var(--motion-feedback) var(--ease), border-color var(--motion-feedback) var(--ease), color var(--motion-feedback) var(--ease), box-shadow var(--motion-feedback) var(--ease); }
+.sm { height: var(--control-sm); min-height: var(--control-sm); padding: 0 9px; font-size: var(--type-caption); }
+.md { height: var(--control-md); min-height: var(--control-md); }
+.secondary { color: var(--text); background: var(--surface); box-shadow: var(--shadow-xs); }
+.secondary:hover:not(:disabled) { background: var(--hover); border-color: var(--border-strong); }
+.ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.secondary:active:not(:disabled), .ghost:active:not(:disabled) { background: var(--pressed); }
+.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); box-shadow: var(--shadow-xs); }
+.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.primary:active:not(:disabled) { background: var(--accent-pressed); border-color: var(--accent-pressed); }
+.danger { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+.danger:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger); }
+.danger:active:not(:disabled) { background: var(--danger-pressed); }
+.ghost { background: transparent; border-color: transparent; color: var(--muted); box-shadow: none; }
+.button:disabled:not([aria-busy='true']) { color: var(--disabled-text); background: var(--surface-inset); border-color: var(--border); box-shadow: none; }
+.content { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.icon, .icon svg { width: 15px; height: 15px; flex: none; }
+.button[aria-busy='true'] { cursor: progress; }
+.button[aria-busy='true']:hover, .button[aria-busy='true']:active { background: inherit; }
+.primary[aria-busy='true'] { background: var(--accent); border-color: var(--accent); }
+.secondary[aria-busy='true'] { background: var(--surface); }
+.danger[aria-busy='true'] { background: var(--danger-soft); }
+.ghost[aria-busy='true'] { background: transparent; }
+.button[aria-busy='true'] .content { visibility: hidden; }
+.busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

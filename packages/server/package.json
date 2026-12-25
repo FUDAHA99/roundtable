@@ -1,0 +1,32 @@
+{
+  "name": "@roundtable/server",
+  "version": "1.2.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Roundtable 后端：HTTP 接口、WebSocket 事件、单用户认证、托管前端静态文件",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "bin": {
+    "roundtable-server": "./bin/roundtable-server.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "start": "tsx bin/roundtable-server.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.0",
+    "@hono/zod-validator": "^0.7.0",
+    "@roundtable/core": "1.2.0",
+    "hono": "^4.7.0",
+    "tsx": "^4.20.0",
+    "ws": "^8.18.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.0"
+  }
+}

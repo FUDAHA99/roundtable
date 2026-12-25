@@ -1,0 +1,11 @@
+{
+  "llm": { "baseUrl": "http://localhost:20128/v1", "model": "ocg/glm-5.3", "apiKeyEnv": "ROUNDTABLE_LLM_KEY" },
+  "qunica": { "baseUrl": "http://127.0.0.1:8765", "tokenEnv": "QUNICA_TOKEN" },
+  "multica": {
+    "bin": "multica",
+    "projectId": "<multica project list --output json 里的 id>",
+    "roleToAgent": { "engineer": "<Multica 里的 agent 名>", "product": "<agent 名>" },
+    "defaultAgent": "<agent 名>"
+  },
+  "sessionsDir": "sessions"
+}

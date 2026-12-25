@@ -1,0 +1,5 @@
+# Caddy 反向代理示例：自动 HTTPS，WebSocket 自动透传。
+# 用它时把 .env 里的 COOKIE_SECURE 设为 1。
+roundtable.example.com {
+    reverse_proxy 127.0.0.1:8787
+}

@@ -1,0 +1,44 @@
+appId: com.fudaha.roundtable
+productName: Roundtable
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**
+  - package.json
+extraResources:
+  # 前端构建产物放到 resources/web，主进程用 process.resourcesPath 找到它
+  - from: ../../packages/web/dist
+    to: web
+  - from: build
+    to: icons
+    filter:
+      - icon.ico
+      - icon.png
+asar: true
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  language: 2052
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+dmg:
+  writeUpdateInfo: false
+npmRebuild: false
+publish: null

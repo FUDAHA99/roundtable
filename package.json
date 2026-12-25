@@ -1,0 +1,26 @@
+{
+  "name": "roundtable",
+  "version": "1.2.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FUDAHA99/roundtable.git"
+  },
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "bridge": "tsx packages/core/src/cli.ts",
+    "typecheck": "npm run typecheck --ws --if-present",
+    "test": "npm test --ws --if-present",
+    "probe:llm": "node probes/9router-json.mjs",
+    "probe:multica": "node probes/multica-spawn.mjs",
+    "probe:qunica": "node probes/qunica-api.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.6.0"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "acme-tools",
+  "name": "Acme 工具包",
+  "version": "1.0.0",
+  "author": "Acme",
+  "description": "声明式插件示例，覆盖六类扩展点。",
+  "provides": {
+    "executors": [
+      {
+        "id": "echo",
+        "name": "提示词回显",
+        "command": "node",
+        "args": ["-e", "process.stdout.write(require('node:fs').readFileSync(process.argv[1], 'utf8'))", "{prompt_file}"],
+        "promptVia": "file"
+      }
+    ],
+    "mcpServers": [
+      { "id": "db", "name": "公司数据库", "command": "npx", "args": ["-y", "@acme/db-mcp"], "env": { "DB_URL": "$secret:DB_URL" } }
+    ],
+    "personaPacks": [
+      {
+        "id": "ecommerce",
+        "name": "电商团队",
+        "personas": [
+          { "id": "ops", "name": "王姐", "title": "电商运营", "department": "operations", "defaultExecutor": "human" },
+          { "id": "engineer", "name": "陈工", "title": "电商研发", "department": "engineering", "defaultExecutor": "plugin:acme-tools:echo" }
+        ],
+        "templates": [
+          { "id": "ecommerce-review", "name": "电商运营复盘", "personaIds": ["ops", "engineer"], "moderatorPersonaId": "ops", "deciderPersonaId": "ops" }
+        ]
+      }
+    ],
+    "workflowPresets": [
+      {
+        "name": "电商运营周会",
+        "trigger": { "kind": "manual" },
+        "steps": {
+          "meeting": { "templateId": "ecommerce-review", "topicTemplate": "{{company}} {{date}} 运营复盘：{{input}}。上次摘要：{{lastDigest}}。" },
+          "notify": { "channelId": "plugin:acme-tools:feishu-ops", "on": ["waiting_approval", "waiting_input", "done", "failed"] }
+        }
+      }
+    ],
+    "knowledgePresets": [
+      { "kind": "url", "name": "产品文档", "url": { "href": "https://example.com/docs" } }
+    ],
+    "notifiers": [
+      { "id": "feishu-ops", "name": "飞书运维群", "type": "webhook", "url": "$secret:FEISHU_WEBHOOK", "template": "feishu" }
+    ]
+  }
+}

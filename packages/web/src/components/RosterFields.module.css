@@ -1,0 +1,19 @@
+.fields { display: grid; gap: var(--space-4); }
+.label { margin: 0 0 var(--space-2); font-size: var(--type-meta); }
+.hint { margin: var(--space-2) 0 0; color: var(--color-muted); font-size: var(--type-meta); font-weight: 400; }
+.label .hint, .budget summary .hint { margin-left: var(--space-2); }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); max-height: 300px; overflow-y: auto; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.choice { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-1); cursor: pointer; }
+.choice input { flex-shrink: 0; }
+.choice strong { display: block; font-size: var(--type-meta); font-weight: 600; }
+.choice small { display: block; color: var(--color-muted); font-size: var(--type-meta); }
+.order { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.order li { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--color-bg); border-radius: var(--radius-sm); }
+.avatar { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius-sm); color: white; font-size: var(--type-meta); flex-shrink: 0; }
+.personName { flex: 1; font-size: var(--type-meta); }
+.order button { flex-shrink: 0; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.budget { border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
+.budget summary { cursor: pointer; font-size: var(--type-meta); }
+.budget > .grid { margin-top: var(--space-3); }
+@media (max-width: 520px) {.grid, .choices { grid-template-columns: 1fr; } }

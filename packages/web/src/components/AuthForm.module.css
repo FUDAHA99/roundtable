@@ -1,0 +1,11 @@
+.page { width: min(448px, 100%); margin: 10vh auto; padding: var(--page-gutter); font-size: var(--type-ui); }
+.brand { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin-bottom: var(--space-5); font-weight: var(--weight-strong); }
+.mark { background: var(--accent); color: var(--on-accent); width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-md); }
+.card { padding: var(--space-5); }
+.card h1 { margin: 0; font-size: var(--type-title); line-height: var(--leading-title); }
+.description, .hint, .footer { color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.description { margin: var(--space-2) 0 var(--space-5); }
+.form { display: grid; gap: var(--space-4); }
+.submit { width: 100%; }
+.footer { text-align: center; margin-top: var(--space-5); }
+@media (pointer: coarse) {.form button, .form input { min-height: var(--row); } }

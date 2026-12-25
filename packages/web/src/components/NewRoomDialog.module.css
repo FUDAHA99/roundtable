@@ -1,0 +1,57 @@
+.fields { margin: 0 0 16px; padding: 0; border: 0; display: grid; gap: 12px; min-width: 0; }
+.roster { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 168px; overflow: auto; }
+.roster legend, .budget summary { font-size: var(--type-meta); line-height: var(--leading-meta); }
+.order { margin: 8px 0 0; padding-left: 20px; grid-column: 1 / -1; }
+.order li { display: flex; align-items: center; gap: 8px; }
+.order li > span { flex: 1; overflow-wrap: anywhere; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.budget summary { cursor: pointer; padding: 4px 0; }
+.budget .grid { margin-top: 12px; }
+.dialogForm { display: flex; flex-direction: column; max-height: calc(100dvh - 160px); min-height: 0; }
+.formBody { overflow-y: auto; min-height: 0; padding: 3px 4px 12px; overscroll-behavior: contain; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; flex: none; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rosterSection > summary { cursor: pointer; font-size: var(--type-meta); line-height: var(--leading-meta); padding: 4px 0; }
+.rosterSection > .grid { margin-top: 12px; }
+
+.labelRow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.inlineLink {
+  min-height: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-medium);
+}
+
+.inlineLink:hover {
+  text-decoration: underline;
+  background: transparent;
+}
+
+.saveTplBar {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.tplNotice {
+  margin: 6px 0 0;
+  font-size: var(--type-caption);
+  color: var(--success);
+  font-weight: var(--weight-medium);
+}
+
+@media (max-width: 480px) {
+  .grid, .roster { grid-template-columns: minmax(0, 1fr); }
+}

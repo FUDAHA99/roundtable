@@ -1,0 +1,5 @@
+.header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-bottom: var(--space-2); }
+.text { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.text h1 { margin: 0; font-size: var(--type-title); line-height: var(--leading-title); font-weight: var(--weight-strong); letter-spacing: -0.015em; text-wrap: balance; }
+.text p { margin: 4px 0 0; color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

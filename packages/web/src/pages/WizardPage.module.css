@@ -1,0 +1,26 @@
+.page { width: min(768px, 100%); margin: var(--space-6) auto; padding: var(--page-gutter); display: grid; gap: var(--space-5); }
+.page h1 { font-size: var(--type-display); line-height: var(--leading-display); margin: var(--space-2) 0; }
+.page h2 { font-size: var(--type-section); line-height: var(--leading-section); margin: 0 0 var(--space-4); }
+.eyebrow { font-size: var(--type-meta); color: var(--muted); margin: 0; }
+.hint { font-size: var(--type-meta); line-height: var(--leading-meta); color: var(--muted); margin: var(--space-2) 0; }
+.steps { display: flex; justify-content: space-between; gap: var(--space-2); padding: 0; margin: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--type-meta); }
+.steps li > span { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.steps li.current { color: var(--accent); font-weight: var(--weight-strong); }
+.steps .current > span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.steps li > span.complete { color: var(--success); background: var(--success-soft); border-color: var(--success); }
+.card { min-width: 0; }
+.fields { display: grid; gap: var(--space-4); padding: 0; border: 0; min-width: 0; }
+.actions { display: flex; justify-content: end; gap: var(--space-3); padding-top: var(--space-5); margin-top: var(--space-5); border-top: 1px solid var(--border); }
+.actions > :first-child { margin-right: auto; }
+.executor { padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+.executorHeading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.executorHeading h3 { font-size: var(--type-ui); margin: 0; }
+.executor p { font-size: var(--type-meta); color: var(--muted); }
+.templates { list-style: none; margin: 0; padding: 0; }
+.templates li { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+.templates p { font-size: var(--type-meta); color: var(--muted); margin: var(--space-1) 0; }
+@media (max-width: 600px) {.steps li { flex-direction: column; text-align: center; }
+.page { margin-top: 0; } }
+.executorStatus { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--type-meta); color: var(--muted); }
+@media (pointer: coarse) {.page button, .page input:not([type="checkbox"]), .page select, .page label:has(input[type="checkbox"]) { min-height: var(--row); } }

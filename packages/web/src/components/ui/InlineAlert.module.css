@@ -1,0 +1,8 @@
+.alert { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.message { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.neutral { color: var(--muted); background: var(--surface-inset); }
+.info { color: var(--info); background: var(--info-soft); border-color: transparent; }
+.warning { color: var(--warning); background: var(--warning-soft); border-color: transparent; }
+.success { color: var(--success); background: var(--success-soft); border-color: transparent; }
+.danger { color: var(--danger); background: var(--danger-soft); border-color: transparent; }

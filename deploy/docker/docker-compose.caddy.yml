@@ -1,0 +1,28 @@
+# 一键附带 Caddy 自动 HTTPS 反向代理：
+# 在 .env 中设置 ROUNDTABLE_DOMAIN=roundtable.example.com 与 COOKIE_SECURE=1 后运行：
+# docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
+services:
+  roundtable:
+    environment:
+      TRUST_PROXY: "1"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: roundtable-caddy
+    depends_on:
+      - roundtable
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ROUNDTABLE_DOMAIN: ${ROUNDTABLE_DOMAIN:?请在 .env 中填写 ROUNDTABLE_DOMAIN 域名}
+    command: ["caddy", "reverse-proxy", "--from", "${ROUNDTABLE_DOMAIN}", "--to", "roundtable:8787"]
+    volumes:
+      - roundtable-caddy-data:/data
+      - roundtable-caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  roundtable-caddy-data:
+  roundtable-caddy-config:

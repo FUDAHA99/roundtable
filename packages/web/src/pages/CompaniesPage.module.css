@@ -1,0 +1,15 @@
+.page { width: 100%; max-width: 1168px; min-width: 0; padding: var(--page-gutter); display: flex; flex-direction: column; gap: var(--space-5); font-size: var(--type-ui); line-height: var(--leading-ui); overflow-wrap: anywhere; }
+.hiddenFile { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.hint { margin: 0; color: var(--muted); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.row { align-items: end; }
+.row > div { flex: 1 1 240px; }
+.list { margin: 0; padding: 0; list-style: none; }
+.company { padding: var(--space-4) 0; min-height: var(--row); border-bottom: 1px solid var(--border); }
+.company:first-child { padding-top: 0; }
+.company:last-child { border-bottom: 0; padding-bottom: 0; }
+.company > .row { align-items: center; }
+.company strong { min-width: 120px; overflow-wrap: anywhere; }
+.company time { color: var(--muted); font-size: var(--type-meta); margin-right: auto; }
+.company form { margin-top: var(--space-4); }
+@media (pointer: coarse) {.page button, .page input:not([type="checkbox"]), .page select, .page label:has(input[type="checkbox"]) { min-height: var(--row); } }

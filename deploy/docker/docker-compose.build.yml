@@ -1,0 +1,8 @@
+# 本地源码构建叠加配置：
+# docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  roundtable:
+    image: roundtable:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile

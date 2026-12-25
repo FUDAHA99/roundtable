@@ -1,0 +1,4 @@
+.input { min-height: var(--control-md); height: var(--control-md); padding: 0 11px; font-size: var(--type-ui); line-height: var(--leading-ui); background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-md); color: var(--text); box-shadow: var(--shadow-xs); }
+.input:hover:not(:disabled) { border-color: var(--border-strong); }
+.input:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.input[aria-invalid='true'] { border-color: var(--danger); }

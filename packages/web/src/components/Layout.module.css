@@ -1,0 +1,127 @@
+.appViewport { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+.appBody { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.shell { flex: 1; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+.columns { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; }
+.columnsCollapsed { grid-template-columns: minmax(0, 1fr); }
+
+/* 方案 B 沉底无框侧栏：直接生长在亚麻暖砂 / 暖曜石底色上，无生硬右分割框线 */
+.sidebar { min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: 12px 10px 12px 12px; background: var(--sidebar-bg); overflow: hidden; }
+:global([data-desktop-shell='electron']) .sidebar { padding-top: 2px; }
+.sidebarHiddenDesktop { display: none; }
+
+/* 方案 B 核心骨架：16px 大圆角悬浮主画布（Floating Main Sheet），包裹主舞台与侧边工作台 */
+.floatingSheet { min-height: 0; min-width: 0; margin: 8px 10px 10px 0; border-radius: var(--radius-sheet); background: var(--sheet-bg); border: 1px solid var(--border); box-shadow: var(--shadow-sheet); display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+:global([data-desktop-shell='electron']) .floatingSheet { margin-top: 0; }
+.columnsCollapsed .floatingSheet { margin-left: 10px; }
+
+.companyArea { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.companyHeading { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.brand { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--radius-md); color: var(--on-accent); background: var(--accent); box-shadow: var(--shadow-xs); transition: opacity var(--motion-feedback) var(--ease); }
+.brand:hover { opacity: 0.9; color: var(--on-accent); }
+.companySelect { flex: 1; min-width: 0; height: 30px; min-height: 30px; padding-left: 6px; text-overflow: ellipsis; font-size: var(--type-meta); font-weight: var(--weight-strong); background-color: transparent; border-color: transparent; box-shadow: none; }
+.companySelect:hover:not(:disabled) { background-color: var(--hover); border-color: transparent; }
+
+.searchTrigger { width: 100%; height: 32px; min-height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 7px; border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--hover); color: var(--muted); font-size: var(--type-caption); box-shadow: none; }
+.searchTrigger:hover:not(:disabled) { background: var(--pressed); color: var(--text); border-color: transparent; }
+.searchTrigger span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.searchTrigger kbd { padding: 1px 5px; border: 0; border-radius: var(--radius-sm); background: var(--sheet-bg); font: 11px/15px var(--font-mono); color: var(--muted); box-shadow: var(--shadow-xs); }
+
+.navigation { flex: none; display: grid; gap: 2px; }
+.navigation a, .settingsEntry { display: flex; align-items: center; gap: 8px; height: 33px; padding: 0 10px; border-radius: var(--radius-lg); font-size: var(--type-meta); line-height: var(--leading-meta); color: var(--muted); text-decoration: none; font-weight: var(--weight-medium); transition: background-color var(--motion-feedback) var(--ease), color var(--motion-feedback) var(--ease), box-shadow var(--motion-feedback) var(--ease); }
+.navigation a:hover, .settingsEntry:hover { background: var(--hover); color: var(--text); }
+.navigation a[aria-current='page'], .settingsEntryActive { color: var(--text); background: var(--sheet-bg); font-weight: var(--weight-strong); box-shadow: var(--shadow-card); }
+.navigation a[aria-current='page'] svg, .settingsEntryActive svg { color: var(--accent); }
+
+.rooms { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: var(--space-2); }
+.sidebarHeading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding: 0 8px; flex: none; }
+.sidebarHeading h2 { margin: 0; white-space: nowrap; font-size: var(--type-caption); line-height: var(--leading-caption); color: var(--muted); font-weight: var(--weight-strong); letter-spacing: 0.02em; }
+.headingActions { display: flex; align-items: center; gap: 2px; flex: none; }
+.count { margin-left: 4px; color: var(--muted); font-size: var(--type-caption); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
+.roomList { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 4px 0 0; padding: 0 2px; display: flex; flex-direction: column; gap: 2px; }
+.noRooms { padding: var(--space-3) 8px; font-size: var(--type-caption); line-height: var(--leading-caption); color: var(--muted); }
+.roomItem { position: relative; border-radius: var(--radius-lg); transition: background-color var(--motion-feedback) var(--ease); }
+.roomItem:hover { background: var(--hover); }
+.selectedRoom, .selectedRoom:hover { background: var(--sheet-bg); box-shadow: var(--shadow-card); }
+.roomLink { display: flex; gap: 8px; align-items: flex-start; padding: 7px 28px 7px 10px; text-decoration: none; color: var(--text); border-radius: var(--radius-lg); }
+.selectedRoom .roomLink { color: var(--text); }
+.roomText { flex: 1; min-width: 0; }
+.roomText strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-meta); line-height: var(--leading-meta); font-weight: var(--weight-medium); }
+.selectedRoom .roomText strong { font-weight: var(--weight-strong); color: var(--text); }
+.roomMeta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-top: 2px; }
+.roomText time { font-size: 11px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.statusDot, .online, .offline { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--muted); }
+.statusDot { margin-top: 6px; }
+.online { background: var(--success); }
+.paused { background: var(--warning); }
+.running, .converging, .extracting { background: var(--accent); }
+.deleteRoom { opacity: 0; position: absolute; right: 3px; top: 4px; }
+.roomItem:hover .deleteRoom, .roomItem:focus-within .deleteRoom { opacity: 1; }
+
+.sidebarFooter { flex: none; display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.footerTop { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.settingsEntry { flex: 1; min-width: 0; }
+.statusRow { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 2px; }
+.connection { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; padding: 0 4px; }
+.themeSwitch { display: inline-flex; padding: 2px; border: 0; border-radius: var(--radius-md); background: var(--hover); }
+.themeSwitch button { padding: 0 8px; min-height: 22px; height: 22px; font-size: 11px; border: 0; border-radius: var(--radius-sm); background: transparent; }
+.themeSwitch button[aria-pressed='true'] { background: var(--sheet-bg); color: var(--text); font-weight: var(--weight-strong); box-shadow: var(--shadow-xs); }
+.signOutBtn { min-height: 24px; height: 24px; padding: 0 6px; font-size: 11px; }
+
+.collapsedBar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); height: 42px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); background: var(--sheet-bg); flex: none; }
+.collapsedLeft { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--type-meta); }
+.collapsedCrumb { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collapsedCrumb strong { color: var(--text); font-weight: var(--weight-strong); }
+
+.content, .discussion { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--sheet-bg); }
+.content > .roomView { flex: 1; overflow: auto; }
+.discussion { position: relative; overflow: hidden; }
+.mainStage { flex: 1; min-height: 0; min-width: 0; display: flex; overflow: hidden; }
+.mainStageSplit > .roomView { flex: 0 0 44%; max-width: 44%; border-right: 1px solid var(--border); }
+.reviewHost { flex: 1; min-width: 0; min-height: 0; display: flex; overflow: hidden; }
+.roomView { flex: 1; height: 100%; min-height: 0; min-width: 0; }
+
+.drawer { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--panel-padding); border-left: 1px solid var(--border); background: var(--sheet-bg); }
+.error { flex: none; padding: var(--space-3); }
+.welcome { display: grid; place-items: center; min-height: 100%; padding: var(--space-5); }
+.roundTable { display: grid; place-items: center; margin: 0 auto calc(-1 * var(--space-5)); color: var(--accent); }
+.welcomeActions { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); }
+.welcomeActions a { font-size: var(--type-meta); text-underline-offset: 4px; }
+.messagePage { max-width: 600px; margin: 15vh auto; padding: var(--space-6); }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skipLink { position: fixed; top: var(--space-2); left: var(--space-2); z-index: var(--z-dialog); padding: var(--space-2); background: var(--surface); transform: translateY(-200%); }
+.skipLink:focus { transform: translateY(0); }
+.mobileHeader, .drawerClose, .drawerHeading { display: none; }
+.drawerBackdrop { position: fixed; inset: var(--titlebar-offset) 0 0 0; z-index: var(--z-drawer); background: var(--overlay); border: 0; border-radius: 0; padding: 0; }
+.drawerBackdrop:hover { background: var(--overlay); }
+
+@media (min-width: 1200px) {
+  .sheetWithDetails { grid-template-columns: minmax(0, 1fr) var(--details-width); }
+}
+@media (max-width: 1199px) {
+  .drawer { display: none; position: fixed; top: var(--titlebar-offset); bottom: 0; right: 0; width: min(92vw, var(--details-width)); z-index: calc(var(--z-drawer) + 1); box-shadow: var(--shadow-dialog); }
+  .drawer.drawerOpen { display: block; }
+  .drawerHeading { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+}
+@media (max-width: 768px) {
+  .floatingSheet { margin: 0; border-radius: 0; border: 0; box-shadow: none; }
+  .columnsCollapsed .floatingSheet { margin-left: 0; }
+  .mobileHeader { display: flex; flex: none; align-items: center; gap: var(--space-2); min-height: 52px; padding: var(--space-2) max(var(--space-3), env(safe-area-inset-right)) var(--space-2) max(var(--space-3), env(safe-area-inset-left)); padding-top: max(var(--space-2), env(safe-area-inset-top)); border-bottom: 1px solid var(--border); background: var(--sheet-bg); }
+  .mobileTitle { flex: 1; min-width: 0; }
+  .mobileTitle span, .mobileTitle strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobileTitle span { color: var(--muted); font-size: var(--type-caption); line-height: var(--leading-caption); }
+  .mobileTitle strong { font-size: var(--type-ui); line-height: var(--leading-ui); }
+  .columns, .columnsCollapsed { grid-template-columns: minmax(0, 1fr); }
+  .collapsedBar, .collapseBtn { display: none; }
+  .discussion { height: 100%; padding-bottom: env(safe-area-inset-bottom); }
+  .content { padding-bottom: env(safe-area-inset-bottom); }
+  .sidebar, .drawer { position: fixed; top: var(--titlebar-offset); bottom: 0; width: min(88vw, 300px); z-index: calc(var(--z-drawer) + 1); padding-top: max(var(--space-3), env(safe-area-inset-top)); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); box-shadow: var(--shadow-dialog); background: var(--sheet-bg); }
+  .sidebar, .sidebarHiddenDesktop { display: none; left: 0; padding-left: max(var(--space-3), env(safe-area-inset-left)); }
+  .drawer { padding-right: max(var(--panel-padding), env(safe-area-inset-right)); }
+  .sidebar.drawerOpen { display: flex; }
+  .drawerClose { display: inline-flex; }
+  .welcome { padding: var(--space-3); }
+}
+@media (hover: none), (pointer: coarse) {
+  .deleteRoom { opacity: 1; }
+  .navigation a, .sidebar button, .mobileHeader button, .drawerHeading button { min-height: 40px; }
+}

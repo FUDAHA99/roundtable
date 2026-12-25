@@ -1,0 +1,26 @@
+services:
+  roundtable:
+    # 默认直接拉取 GHCR 预构建镜像，免去小内存云服务器本地编译开销；
+    # 若需从本地源码构建，叠加 docker-compose.build.yml 即可。
+    image: ${ROUNDTABLE_IMAGE:-ghcr.io/fudaha99/roundtable:latest}
+    container_name: roundtable
+    # 只绑本机回环，公网访问走宿主机或 Caddy 容器反向代理
+    ports:
+      - "127.0.0.1:${ROUNDTABLE_PORT:-8787}:8787"
+    volumes:
+      - roundtable-data:/data
+      - roundtable-workspaces:/workspaces
+      # 持久化各编码 CLI 的 OAuth / 设备码登录凭据、.gitconfig 与 SSH 配置，升级容器不丢登录态
+      - roundtable-home:/home/roundtable
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+    restart: unless-stopped
+
+volumes:
+  roundtable-data:
+  roundtable-workspaces:
+  roundtable-home:

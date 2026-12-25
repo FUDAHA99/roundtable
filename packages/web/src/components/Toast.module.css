@@ -1,0 +1,25 @@
+.toast {
+  position: fixed;
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - 32px);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+  z-index: var(--z-toast);
+  font-size: var(--type-ui);
+  line-height: var(--leading-ui);
+  max-height: calc(100dvh - 2 * var(--space-6));
+  overflow: auto;
+}
+
+.success { color: var(--success); }
+.error { color: var(--danger); }
+.info { color: var(--info); }
+.message { min-width: 0; overflow-wrap: anywhere; }

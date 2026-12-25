@@ -1,0 +1,100 @@
+.titlebar {
+  position: relative;
+  height: var(--titlebar-height);
+  min-height: var(--titlebar-height);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10px 0 14px;
+  background: var(--bg);
+  color: var(--muted);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: drag;
+  z-index: calc(var(--z-dialog) + 5);
+}
+
+.macInset {
+  padding-left: 80px;
+}
+
+.centerTitle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 280px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-caption);
+  line-height: 1;
+  font-weight: var(--weight-medium);
+  color: var(--muted);
+  opacity: 0.78;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+  opacity: 0.92;
+  flex: none;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sep {
+  opacity: 0.45;
+}
+
+.winControls {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  -webkit-app-region: no-drag;
+}
+
+.winBtn {
+  width: 34px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color var(--motion-feedback) var(--ease), color var(--motion-feedback) var(--ease);
+}
+
+.winBtn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.winBtn:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.closeBtn:hover:not(:disabled) {
+  background: #D9383A;
+  color: var(--on-accent);
+}
+
+.closeBtn:active:not(:disabled) {
+  background: #B82A2C;
+  color: var(--on-accent);
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@roundtable/core",
+  "version": "1.2.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Roundtable 核心库：LLM 封装、提取、讨论引擎、执行器、审阅、会话存储；也是 bridge 命令行的实现",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "bridge": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "1.74.0",
+    "@wecom/aibot-node-sdk": "1.0.7",
+    "openai": "^6.0.0",
+    "zod": "^4.0.0"
+  }
+}
