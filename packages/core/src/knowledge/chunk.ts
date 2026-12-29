@@ -136,3 +136,180 @@ export function chunkMarkdown(text: string, opts: ChunkOptions): Chunk[] {
   finishSection()
   return chunks
 }
+
+const CODE_EXTENSIONS = new Set([
+  'ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs',
+  'py', 'go', 'rs', 'java', 'kt', 'cs', 'cpp', 'cc', 'c', 'h', 'hpp',
+  'rb', 'php', 'swift', 'scala', 'sql', 'vue', 'svelte',
+])
+
+export function isCodeDocId(docId: string | undefined): boolean {
+  if (!docId) return false
+  const clean = docId.split('?')[0]?.split('#')[0] ?? ''
+  const dot = clean.lastIndexOf('.')
+  if (dot < 0) return false
+  return CODE_EXTENSIONS.has(clean.slice(dot + 1).toLowerCase())
+}
+
+const CODE_SYMBOL_PATTERNS: RegExp[] = [
+  // TypeScript / JavaScript 顶层声明
+  /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(class|interface|type|enum|function|namespace)\s+([A-Za-z_$][\w$]*)/,
+  /^export\s+(const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?:=|:)/,
+  // Python
+  /^(?:async\s+)?(def|class)\s+([A-Za-z_]\w*)/,
+  // Go
+  /^(func)\s+(?:\([^)]+\)\s*)?([A-Za-z_]\w*)/,
+  /^(type)\s+([A-Za-z_]\w*)\s+(?:struct|interface)\b/,
+  // Rust
+  /^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?(fn|struct|enum|trait|mod|type)\s+([A-Za-z_]\w*)/,
+  /^(impl)(?:<[^>]+>)?\s+([A-Za-z_][\w:<>]*)/,
+  // Java / C# / Kotlin / Swift
+  /^(?:public|protected|private|internal|final|abstract|static|open|sealed|\s)+(class|interface|enum|record|struct|actor|protocol)\s+([A-Za-z_]\w*)/,
+]
+
+function detectCodeSymbol(line: string): string | undefined {
+  for (const re of CODE_SYMBOL_PATTERNS) {
+    const m = line.match(re)
+    if (m && m[1] && m[2]) return `${m[1]} ${m[2]}`
+  }
+  return undefined
+}
+
+function isCommentOrDecoratorLine(line: string): boolean {
+  const t = line.trim()
+  return (
+    t.startsWith('//') ||
+    t.startsWith('/*') ||
+    t.startsWith('*') ||
+    t.startsWith('*/') ||
+    t.startsWith('#') ||
+    t.startsWith('@') ||
+    t.startsWith('#[')
+  )
+}
+
+/**
+ * 源码符号感知切块（v1.3）：
+ * - 识别函数、类、接口、类型、结构体等顶层符号边界（自动将其紧邻的前置注释/装饰器归入同一符号块）；
+ * - 将符号名（如 `function evaluateDailyBudget`）记录进 `headingPath`，便于检索引用精准展示符号路径；
+ * - 短小的相邻声明在 `targetChars` 内自动合并，超长函数按空行/语句行切分并保留所属符号 `headingPath`。
+ */
+export function chunkCode(text: string, opts: ChunkOptions): Chunk[] {
+  const { sourceId, targetChars = 700, maxChars = 1100 } = opts
+  const source = text.replace(/\r\n/g, '\n')
+  if (!source.trim()) return []
+  const lines = source.split('\n')
+
+  type SymbolBlock = { symbol?: string; startLine: number; endLine: number }
+  const rawBlocks: SymbolBlock[] = []
+  let currentStart = 0
+  let currentSymbol: string | undefined
+
+  for (let i = 0; i < lines.length; i++) {
+    const sym = detectCodeSymbol(lines[i]!)
+    if (!sym) continue
+    // 回溯紧邻该声明上方的连续注释或装饰器行
+    let blockStart = i
+    while (blockStart > currentStart && isCommentOrDecoratorLine(lines[blockStart - 1]!)) {
+      blockStart--
+    }
+    if (blockStart > currentStart) {
+      rawBlocks.push({ symbol: currentSymbol, startLine: currentStart, endLine: blockStart - 1 })
+    }
+    currentStart = blockStart
+    currentSymbol = sym
+  }
+  if (currentStart < lines.length) {
+    rawBlocks.push({ symbol: currentSymbol, startLine: currentStart, endLine: lines.length - 1 })
+  }
+
+  const chunks: Chunk[] = []
+  const emitLines = (startIdx: number, endIdx: number, symbols: string[]) => {
+    let s = startIdx
+    let e = endIdx
+    while (s <= e && !lines[s]!.trim()) s++
+    while (e >= s && !lines[e]!.trim()) e--
+    if (s > e) return
+    const sliceText = lines.slice(s, e + 1).join('\n')
+    chunks.push({
+      id: `${sourceId}#${chunks.length}`,
+      sourceId,
+      headingPath: symbols.length > 0 ? [symbols.join(' · ')] : [],
+      startLine: s + 1,
+      endLine: e + 1,
+      text: sliceText,
+    })
+  }
+
+  let pendingStart = -1
+  let pendingEnd = -1
+  let pendingChars = 0
+  let pendingSymbols: string[] = []
+
+  const flushPending = () => {
+    if (pendingStart >= 0) {
+      emitLines(pendingStart, pendingEnd, pendingSymbols)
+      pendingStart = -1
+      pendingEnd = -1
+      pendingChars = 0
+      pendingSymbols = []
+    }
+  }
+
+  for (const blk of rawBlocks) {
+    const blkText = lines.slice(blk.startLine, blk.endLine + 1).join('\n')
+    const blkLen = [...blkText].length
+
+    if (blkLen > maxChars) {
+      flushPending()
+      // 超长函数/类：按行与空行在 maxChars 内分段，每段均保留该符号的 headingPath
+      let segStart = blk.startLine
+      let segChars = 0
+      let lastBlank = -1
+      for (let ln = blk.startLine; ln <= blk.endLine; ln++) {
+        const lineLen = [...lines[ln]!].length + 1
+        if (!lines[ln]!.trim()) lastBlank = ln
+        if (segChars + lineLen > maxChars && ln > segStart) {
+          const splitEnd = lastBlank >= segStart + Math.floor((ln - segStart) / 2) ? lastBlank : ln - 1
+          emitLines(segStart, splitEnd, blk.symbol ? [blk.symbol] : [])
+          segStart = splitEnd + 1
+          ln = segStart - 1
+          segChars = 0
+          lastBlank = -1
+          continue
+        }
+        segChars += lineLen
+      }
+      if (segStart <= blk.endLine) {
+        emitLines(segStart, blk.endLine, blk.symbol ? [blk.symbol] : [])
+      }
+      continue
+    }
+
+    if (pendingStart >= 0 && pendingChars + 1 + blkLen > maxChars) {
+      flushPending()
+    }
+    if (pendingStart < 0) {
+      pendingStart = blk.startLine
+      pendingEnd = blk.endLine
+      pendingChars = blkLen
+      pendingSymbols = blk.symbol ? [blk.symbol] : []
+    } else {
+      pendingEnd = blk.endLine
+      pendingChars += 1 + blkLen
+      if (blk.symbol && !pendingSymbols.includes(blk.symbol) && pendingSymbols.length < 4) {
+        pendingSymbols.push(blk.symbol)
+      }
+    }
+    if (pendingChars >= targetChars) {
+      flushPending()
+    }
+  }
+  flushPending()
+  return chunks
+}
+
+/** 统一文档切块入口：代码后缀走符号边界感知切块，其余文档走 Markdown 标题与段落切块 */
+export function chunkDocument(text: string, opts: ChunkOptions & { docId?: string }): Chunk[] {
+  return isCodeDocId(opts.docId) ? chunkCode(text, opts) : chunkMarkdown(text, opts)
+}

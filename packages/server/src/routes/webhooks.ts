@@ -107,7 +107,7 @@ export function registerPublicWebhookRoutes(app: Hono<CompanyEnv>, deps: Webhook
     }
 
     try {
-      const run = await runtime.workflowRunner.start(workflow.id, parsed.input)
+      const run = await runtime.workflowRunner.start(workflow.id, parsed.input, { trigger: 'auto' })
       recent.push(ts)
       triggerHistory.set(workflow.id, recent)
       return c.json({ ok: true, status: 'started', workflowId: workflow.id, runId: run.id, roomId: run.roomId }, 202)

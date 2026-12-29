@@ -24,6 +24,7 @@ import {
 import { CompanyError, type CompanyRuntimes } from './companies.js'
 import { COMPANY_PREFIX, companyScope, type CompanyEnv } from './company-context.js'
 import { ApiError, toErrorBody } from './errors.js'
+import { createOpenAiEmbedder } from '@roundtable/core/knowledge/vectors'
 import { createLlm, type LlmClient } from '@roundtable/core/llm'
 import { discoverModels } from './llm-discover.js'
 import { createLiveLlm } from './llm-live.js'
@@ -311,6 +312,44 @@ export function createApp(ctx: AppContext): Hono<Env> {
     },
   )
 
+  app.post(
+    '/api/llm/test-embeddings',
+    zValidator('json', z.object({ baseUrl: z.string().optional(), apiKey: z.string().optional(), model: z.string().optional() }), onInvalid),
+    async (c) => {
+      const body = c.req.valid('json')
+      const s = await ctx.settings.load()
+      const baseUrl = (body.baseUrl?.trim() || s.knowledge.embeddings.baseUrl.trim() || s.llm.baseUrl.trim())
+      const model = (body.model !== undefined ? body.model : s.knowledge.embeddings.model).trim()
+      if (!baseUrl) throw ApiError.badRequest('请先填写向量端点地址（或先配置上方的默认模型端点）', 'embedding_base_url_required')
+      if (!model) throw ApiError.badRequest('请先填写向量模型名称（如 text-embedding-3-small 或 bge-m3）', 'embedding_model_required')
+      let parsedUrl: URL
+      try {
+        parsedUrl = new URL(baseUrl)
+      } catch {
+        throw ApiError.badRequest('向量端点地址格式不正确，请填写以 http:// 或 https:// 开头的完整地址', 'embedding_invalid_url')
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        throw ApiError.badRequest('向量端点地址只支持 http:// 或 https:// 协议', 'embedding_invalid_url')
+      }
+      const apiKey = body.apiKey !== undefined ? (body.apiKey || undefined) : (await ctx.secrets.get(LLM_API_KEY))
+      const t0 = Date.now()
+      try {
+        const embedder = createOpenAiEmbedder({ baseUrl, model, apiKey, fetchImpl: ctx.fetchImpl })
+        const vectors = await embedder.embed(['Roundtable 知识库混合向量连通性探测'])
+        const dims = vectors[0]?.length ?? 0
+        if (dims <= 0) throw new Error('端点未返回有效向量维度')
+        return c.json({
+          ok: true,
+          model,
+          dimensions: dims,
+          latencyMs: Math.max(1, Date.now() - t0),
+        })
+      } catch (e) {
+        throw ApiError.badRequest(`向量端点测试未通过：${(e as Error).message || '无法连接端点'}`, 'embedding_test_failed')
+      }
+    },
+  )
+
   app.get('/api/executors', async (c) => {
     const probeLogin = c.req.query('probeLogin') === '1'
     const executors = ctx.detectExecutors ? await ctx.detectExecutors({ probeLogin }) : []
@@ -401,7 +440,7 @@ function registerCompanyRoutes(app: Hono<Env>, companies: CompanyRuntimes, setti
   registerReviewRoutes(app, { llmReady, llm, fetchImpl })
   registerKnowledgeRoutes(app)
   registerMemoryRoutes(app)
-  registerSecretsAndMcpRoutes(app)
+  registerSecretsAndMcpRoutes(app, { fetchImpl })
   if (plugins) registerPluginImportRoutes(app, plugins)
   registerWorkflowRoutes(app, plugins)
   registerBridgeRoutes(app, { devFake: devFakeBridge })
@@ -411,6 +450,14 @@ function mergeSettings(cur: Settings, patch: Record<string, unknown>): Settings 
   const next: Record<string, unknown> = { ...cur }
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined || k === 'auth') continue
+    if (k === 'knowledge' && v && typeof v === 'object') {
+      const embPatch = (v as { embeddings?: Record<string, unknown> }).embeddings
+      next.knowledge = {
+        ...cur.knowledge,
+        ...(embPatch ? { embeddings: { ...cur.knowledge.embeddings, ...embPatch } } : {}),
+      }
+      continue
+    }
     const curV = (cur as Record<string, unknown>)[k]
     next[k] = curV && typeof curV === 'object' && v && typeof v === 'object' && !Array.isArray(v) ? { ...(curV as object), ...(v as object) } : v
   }

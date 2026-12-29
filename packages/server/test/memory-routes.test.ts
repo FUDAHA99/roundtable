@@ -15,9 +15,13 @@ test('记忆接口：岗位备忘读写清空；公司设置读改；房间前�
   assert.deepEqual(await (await req(`${base}/personas/${pid}/memory`)).json(), { text: '' })
   assert.equal((await req(`${base}/personas/nope/memory`)).status, 404)
 
-  assert.deepEqual(await (await req(`${base}/settings`)).json(), { memory: { personaNotes: true } })
-  assert.deepEqual(await (await json(`${base}/settings`, 'PUT', { memory: { personaNotes: false } })).json(), { memory: { personaNotes: false } })
-  assert.deepEqual(await (await req(`${base}/settings`)).json(), { memory: { personaNotes: false } })
+  const defaultBudget = { dailyTokenLimit: 0, warnThresholdPercent: 80, allowManualOverride: true }
+  assert.deepEqual(await (await req(`${base}/settings`)).json(), { memory: { personaNotes: true }, budget: defaultBudget })
+  assert.deepEqual(await (await json(`${base}/settings`, 'PUT', { memory: { personaNotes: false } })).json(), {
+    memory: { personaNotes: false },
+    budget: defaultBudget,
+  })
+  assert.deepEqual(await (await req(`${base}/settings`)).json(), { memory: { personaNotes: false }, budget: defaultBudget })
   assert.equal((await json(`${base}/settings`, 'PUT', { memory: { personaNotes: 'yes' } })).status, 400)
 
   const room = await (await json(`${base}/rooms`, 'POST', { title: '会', personaIds: [] })).json()

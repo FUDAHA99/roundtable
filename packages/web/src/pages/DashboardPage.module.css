@@ -930,3 +930,13 @@ a.laneCard:hover {
   .lanesGrid { grid-template-columns: minmax(0, 1fr); }
   .headline { font-size: 17px; line-height: 24px; }
 }
+
+@media (max-width: 640px) {
+  .page { padding: 14px 12px 24px; gap: 16px; }
+  .topActions { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: none; }
+  .topActions::-webkit-scrollbar { display: none; }
+  .topActions > * { flex: none; }
+  .seatsCanvas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .seatFigure { max-width: none; min-height: 78px; padding: 7px; }
+  .lanesGrid { grid-template-columns: minmax(0, 1fr); }
+}

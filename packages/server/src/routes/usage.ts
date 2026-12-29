@@ -2,7 +2,7 @@
 import { zValidator } from '@hono/zod-validator'
 import type { Hono } from 'hono'
 import { z } from 'zod'
-import { computeCompanyUsage } from '@roundtable/core/store/usage-stats'
+import { computeCompanyUsage, summarizeDailyBudget } from '@roundtable/core/store/usage-stats'
 import { COMPANY_PREFIX as P, rt, type CompanyEnv } from '../company-context.js'
 import { ApiError } from '../errors.js'
 
@@ -26,11 +26,17 @@ export function registerUsageRoutes(app: Hono<CompanyEnv>): void {
       }
       days = parsed
     }
-    const report = await computeCompanyUsage({
-      data: runtime.data,
-      tasks: runtime.tasks,
-      days,
+    const [report, companySettings] = await Promise.all([
+      computeCompanyUsage({
+        data: runtime.data,
+        tasks: runtime.tasks,
+        days,
+      }),
+      runtime.data.readSettings(),
+    ])
+    return c.json({
+      ...report,
+      dailyBudget: summarizeDailyBudget(report.totals.todayTokens, companySettings.budget),
     })
-    return c.json(report)
   })
 }

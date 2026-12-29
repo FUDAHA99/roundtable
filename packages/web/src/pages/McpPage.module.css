@@ -15,7 +15,19 @@
 .editor { min-width: 0; }
 .editor h2 { font-size: var(--type-section); line-height: var(--leading-section); margin: 0 0 var(--space-4); }
 .editor fieldset { min-width: 0; border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-4); }
-@media (max-width: 640px) {.card { grid-template-columns: minmax(0, 1fr); }
-.card > .actions { justify-content: flex-start; } }
+.probeBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.probeOk { color: var(--success); font-size: var(--type-meta); line-height: var(--leading-meta); }
+.whitelistBox { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-inset); display: grid; gap: var(--space-3); }
+.whitelistTools { display: grid; gap: var(--space-3); }
+.toolGrid { display: grid; gap: var(--space-2); max-height: 240px; overflow-y: auto; padding-right: var(--space-1); }
+.toolCheckItem { display: grid; gap: 2px; padding: var(--space-2); border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); }
+.toolDesc { color: var(--muted); font-size: var(--type-caption); line-height: var(--leading-caption); padding-left: var(--space-5); }
+.manualAddRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+@media (max-width: 640px) {
+  .card { grid-template-columns: minmax(0, 1fr); }
+  .card > .actions { justify-content: flex-start; }
+}
 .command { font: var(--type-code)/var(--leading-code) var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (pointer: coarse) {.page button, .page input:not([type="checkbox"]), .page select, .page label:has(input[type="checkbox"]) { min-height: var(--row); } }
+@media (pointer: coarse) {
+  .page button, .page input:not([type="checkbox"]), .page select, .page label:has(input[type="checkbox"]) { min-height: var(--row); }
+}

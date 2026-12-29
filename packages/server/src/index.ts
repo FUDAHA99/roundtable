@@ -26,6 +26,7 @@ import { CompanyStore } from '@roundtable/core/store/company-store'
 import { DataDir } from '@roundtable/core/store/data-dir'
 import { migrateToCompanies } from '@roundtable/core/store/migrate'
 import { TaskStore } from '@roundtable/core/store/task-store'
+import { evaluateDailyBudget } from '@roundtable/core/store/usage-stats'
 import { sendNotification } from '@roundtable/core/workflow/notify'
 import { WorkflowRunner } from '@roundtable/core/workflow/runner'
 import { WorkflowScheduler } from '@roundtable/core/workflow/scheduler'
@@ -40,6 +41,7 @@ import { RemoteController } from '@roundtable/core/bridge/remote-control'
 import { BridgeStore } from '@roundtable/core/bridge/store'
 import { feishuAdapterFactory } from '@roundtable/core/bridge/adapters/feishu'
 import { wecomAdapterFactory } from '@roundtable/core/bridge/adapters/wecom'
+import { telegramAdapterFactory } from '@roundtable/core/bridge/adapters/telegram'
 import { fakeAdapterFactory } from '@roundtable/core/bridge/adapters/fake'
 import type { AdapterFactory } from '@roundtable/core/bridge/adapter'
 import type { Platform } from '@roundtable/core/bridge/types'
@@ -50,7 +52,7 @@ import { SessionOrchestrator } from './sessions.js'
 import { SettingsStore } from './settings.js'
 import { attachWebSocket, Broadcaster } from './ws.js'
 
-export const SERVER_VERSION = '1.2.0'
+export const SERVER_VERSION = '1.3.0'
 
 /** 首次启动没有任何公司时自动建的那家 */
 export const FIRST_COMPANY_NAME = '我的公司'
@@ -192,6 +194,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   const bridgeAdapters: Partial<Record<Platform, AdapterFactory>> = {
     feishu: feishuAdapterFactory({ log }),
     wecom: wecomAdapterFactory({ log }),
+    telegram: telegramAdapterFactory({ log, fetchImpl: opts.fetchImpl }),
     ...(devFakeBridge ? { fake: fakeAdapterFactory() } : {}),
   }
 
@@ -218,7 +221,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     const memory = new PersonaMemoryService({ data, llm, log: (m) => log(`${tag} ${m}`), enabled: async () => (await data.readSettings()).memory.personaNotes })
     const companySecrets = new CompanySecrets(secretStoreFactory(join(dir, 'secrets.key')), join(dir, 'secrets.meta.json'))
     const mcp = new McpStore(dir, { warn: (m) => log(`${tag} ${m}`) })
-    const discussionMcp = new DiscussionMcpHost({ log: (m) => log(`${tag} ${m}`) })
+    const discussionMcp = new DiscussionMcpHost({ log: (m) => log(`${tag} ${m}`), fetchImpl: opts.fetchImpl })
     await plugins.syncCompany({ mcp })
     const engine = new RoomEngine({
       data,
@@ -245,8 +248,10 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       },
     })
     const offEngine = attachEngine(engine, emit)
+    const tasks = new TaskStore(data, { warn: (m) => log(`${tag} ${m}`) })
+    const checkDailyBudget = (trigger: 'manual' | 'auto') => evaluateDailyBudget({ data, tasks, trigger })
     let remoteController: RemoteController | undefined
-    // 群聊桥：飞书 / 企业微信群里的客人发言进房间，对外摘要（默认待你确认）发回群里；支持主人远程控场（v0.9 D 包）
+    // 群聊桥：飞书 / 企业微信 / Telegram 群里的客人发言进房间，对外摘要（默认待你确认）发回群里；支持主人远程控场（v0.9 D 包）
     const bridge = new BridgeService({
       store: new BridgeStore(join(dir, 'bridge'), { warn: (m) => log(`${tag} ${m}`) }),
       engine,
@@ -264,6 +269,8 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       startTurn: async (roomId) => {
         if (!(await llmReady())) return { ok: false, reason: '还没有配置讨论模型' }
         if (engine.isRunning(roomId)) return { ok: false, reason: '房间正在讨论中' }
+        const budgetRes = await checkDailyBudget('auto')
+        if (budgetRes.blocked) return { ok: false, reason: budgetRes.reason ?? '已触发每日 Token 预算熔断' }
         return new Promise((resolve) => {
           let settled = false
           const finish = (result: { ok: true } | { ok: false; reason: string }) => {
@@ -302,7 +309,6 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       },
     })
     const offOrchestrator = orchestrator.attach()
-    const tasks = new TaskStore(data, { warn: (m) => log(`${tag} ${m}`) })
     const queue = new TaskQueue({
       data,
       tasks,
@@ -405,6 +411,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       store: workflows,
       notifiers: registries.notifiers,
       notify: (def, text) => sendNotification(def, text, { fetchImpl: opts.fetchImpl, resolveSecret: (name) => companySecrets.get(name) }),
+      checkBudget: checkDailyBudget,
       log: (m) => log(`${tag} ${m}`),
       emit: (run) => {
         emit({ type: 'workflow:run', run })

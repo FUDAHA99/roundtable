@@ -39,13 +39,28 @@ export function registerMemoryRoutes(app: Hono<CompanyEnv>): void {
   // ---------- 公司级设置 ----------
   app.get(`${P}/settings`, async (c) => c.json(await rt(c).data.readSettings()))
 
-  app.put(`${P}/settings`, zValidator('json', z.object({ memory: CompanySettingsSchema.shape.memory.unwrap().partial().optional() }), onInvalid), async (c) => {
-    const { data } = rt(c)
-    const cur = await data.readSettings()
-    const patch = c.req.valid('json')
-    const next = await data.writeSettings({ ...cur, memory: { ...cur.memory, ...(patch.memory ?? {}) } })
-    return c.json(next)
-  })
+  app.put(
+    `${P}/settings`,
+    zValidator(
+      'json',
+      z.object({
+        memory: CompanySettingsSchema.shape.memory.unwrap().partial().optional(),
+        budget: CompanySettingsSchema.shape.budget.unwrap().partial().optional(),
+      }),
+      onInvalid,
+    ),
+    async (c) => {
+      const { data } = rt(c)
+      const cur = await data.readSettings()
+      const patch = c.req.valid('json')
+      const next = await data.writeSettings({
+        ...cur,
+        memory: { ...cur.memory, ...(patch.memory ?? {}) },
+        budget: { ...cur.budget, ...(patch.budget ?? {}) },
+      })
+      return c.json(next)
+    },
+  )
 
   // ---------- 前情提要 ----------
   app.get(`${P}/rooms/:id/summaries`, zValidator('param', IdParam, onInvalid), async (c) => {

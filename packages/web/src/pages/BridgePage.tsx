@@ -10,7 +10,7 @@ import { BridgeHealth } from '../components/BridgeHealth'
 import { Button, Checkbox, Dialog, EmptyState, Field, InlineAlert, Input, PageHeader, Panel, Select, StatusBadge, Switch } from '../components/ui'
 import styles from './BridgePage.module.css'
 
-const secretLabels: Record<string, string> = { appId: 'App ID', appSecret: 'App Secret', botId: 'Bot ID', botSecret: 'Secret' }
+const secretLabels: Record<string, string> = { appId: 'App ID', appSecret: 'App Secret', botId: 'Bot ID', botSecret: 'Secret', botToken: 'Bot Token' }
 const permissions: { name: string; note?: string }[] = [
   { name: 'im:message.group_at_msg:readonly' },
   { name: 'im:message:send_as_bot' },
@@ -62,7 +62,7 @@ function ConnectionEditor({ connection, onClose }: { connection?: BridgeConnecti
       const secretNames = Object.fromEntries(CONNECTION_SECRET_KEYS[platform].map((key) => [key, names[key].trim()]))
       const changedValues = CONNECTION_SECRET_KEYS[platform].filter((key) => values[key]?.trim())
       for (const key of changedValues) await useSecretsStore.getState().set(secretNames[key], values[key].trim())
-      const input = { name: name.trim(), secretNames, inboundMode: platform === 'feishu' ? mode : 'mention' as const, ...(platform === 'feishu' ? { domain } : {}) }
+      const input = { name: name.trim(), secretNames, inboundMode: platform === 'feishu' || platform === 'telegram' ? mode : 'mention' as const, ...(platform === 'feishu' ? { domain } : {}) }
       let reconnect = false
       if (connection) {
         // 只发改动过的字段：凭据名或域名一变，后端会断开重连；只改名字不该打断正在用的长连接
@@ -82,15 +82,15 @@ function ConnectionEditor({ connection, onClose }: { connection?: BridgeConnecti
     } catch (cause) { setError(describeError(cause)) }
     finally { setBusy(false) }
   }
-  return <Dialog open onClose={() => { if (!busy) onClose() }} title={connection ? '编辑群聊连接' : '新建群聊连接'} description={platform === 'feishu' ? '填飞书开放平台「凭证与基础信息」里的 App ID 和 App Secret，圆桌会加密保存在本公司的密钥库里。' : platform === 'wecom' ? '填企业微信「智能机器人 → API 模式」里的 Bot ID 和 Secret，圆桌会加密保存在本公司的密钥库里。' : '测试平台不需要凭据。'}>
+  return <Dialog open onClose={() => { if (!busy) onClose() }} title={connection ? '编辑群聊连接' : '新建群聊连接'} description={platform === 'feishu' ? '填飞书开放平台「凭证与基础信息」里的 App ID 和 App Secret，圆桌会加密保存在本公司的密钥库里。' : platform === 'wecom' ? '填企业微信「智能机器人 → API 模式」里的 Bot ID 和 Secret，圆桌会加密保存在本公司的密钥库里。' : platform === 'telegram' ? '填 Telegram @BotFather 生成的 HTTP API Bot Token，零审核免公网 IP 直连，密钥将加密保存在本公司密钥库。' : '测试平台不需要凭据。'}>
     <form className={styles.form} noValidate onSubmit={(e) => void save(e)}><fieldset disabled={busy}>
       <Field label="平台"><Select name="platform" value={platform} disabled={!!connection} onChange={(e) => { const p = e.target.value as Platform; setPlatform(p); setNamesPicked(false); setNames(bridgeSecretNames(p, useBridgeStore.getState().connections, undefined, secrets.map((s) => s.name))); setValues({}); setFieldErrors({}); setMode('mention') }}>
-        <option value="feishu">飞书</option><option value="wecom">企业微信</option>{(devFake || platform === 'fake') && <option value="fake">测试平台</option>}
+        <option value="telegram">Telegram（推荐独立开发者 · 免审核）</option><option value="feishu">飞书</option><option value="wecom">企业微信</option>{(devFake || platform === 'fake') && <option value="fake">测试平台</option>}
       </Select></Field>
       <Field label="名称" error={fieldErrors.name}><Input name="name" autoComplete="off" required maxLength={60} value={name} onChange={(e) => { setName(e.target.value); setFieldErrors(({ name: _, ...rest }) => rest) }} /></Field>
       {CONNECTION_SECRET_KEYS[platform].map((key) => {
         const saved = secretsReady && secrets.some((s) => s.name === names[key]?.trim())
-        return <Field key={key} label={secretLabels[key]} required={!saved} error={fieldErrors[key]}><Input name={key} type={key === 'appSecret' || key === 'botSecret' ? 'password' : 'text'} autoComplete="off" spellCheck={false} placeholder={saved ? '已保存，留空则不改' : key === 'appId' ? 'cli_ 开头的 App ID' : `填写 ${secretLabels[key]}`} value={values[key] ?? ''} onChange={(e) => { setValues({ ...values, [key]: e.target.value }); setFieldErrors(({ [key]: _, ...rest }) => rest) }} /></Field>
+        return <Field key={key} label={secretLabels[key]} required={!saved} error={fieldErrors[key]}><Input name={key} type={key === 'appSecret' || key === 'botSecret' || key === 'botToken' ? 'password' : 'text'} autoComplete="off" spellCheck={false} placeholder={saved ? '已保存，留空则不改' : key === 'appId' ? 'cli_ 开头的 App ID' : key === 'botToken' ? '例如 123456789:ABCdefGHIjklMNO...' : `填写 ${secretLabels[key]}`} value={values[key] ?? ''} onChange={(e) => { setValues({ ...values, [key]: e.target.value }); setFieldErrors(({ [key]: _, ...rest }) => rest) }} /></Field>
       })}
       {platform !== 'fake' && <details open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}><summary>高级：密钥名</summary><div className={styles.form}>
         <p className={styles.muted}>凭据会保存到下面的密钥名。改用已有名字会更新对应密钥，使用它的其他连接也会受影响。</p>
@@ -105,6 +105,10 @@ function ConnectionEditor({ connection, onClose }: { connection?: BridgeConnecti
         <Field label="域名"><Select name="domain" value={domain} onChange={(e) => setDomain(e.target.value as typeof domain)}><option value="feishu">飞书</option><option value="lark">Lark 国际版（实验性）</option></Select></Field>
       </>}
       {platform === 'wecom' && <InlineAlert>企业微信只能收到 @机器人 的消息。</InlineAlert>}
+      {platform === 'telegram' && <>
+        <Field label="群聊收哪些消息"><Select name="inboundMode" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="mention">只收 @机器人、回复机器人或斜杠指令</option><option value="all">群里所有人的消息</option></Select></Field>
+        {mode === 'all' && <InlineAlert tone="info">要在 Telegram 群里接收非 @ 消息，请在 @BotFather 发送 <code>/setprivacy</code> 将该机器人的 Group Privacy 设为 <strong>Disable</strong>（或把机器人设为群管理员）。</InlineAlert>}
+      </>}
     </fieldset>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       <div className={styles.row}><Button type="submit" variant="primary" busy={busy} disabled={platform !== 'fake' && !(secretsReady && (connection || namesPicked))}>保存连接</Button><Button disabled={busy} onClick={onClose}>取消</Button></div>
@@ -131,6 +135,10 @@ function Guide({ connection }: { connection: BridgeConnection }) {
     <>通讯录超过 1000 人时，管理员需在「管理后台 → 安全与管理 → 管理工具 → 智能机器人 → 管理 → API模式管理」授权；1000 人及以下默认与创建机器人权限一致。</>,
     <>设置可见范围，把机器人加入企业内部群。外部客户群目前不支持，客户需先成为企业成员。</>,
     <>把 Bot ID 和 Secret 填进这条连接的设置里（编辑），然后打开「启用」（会自动连接）。进入房间「群聊」生成绑定码，在<strong>企业微信</strong>群里 @机器人 发送「绑定 六位码」。</>,
+  ] : connection.platform === 'telegram' ? [
+    <>在 Telegram 搜索官方 <strong>@BotFather</strong>，发送 <code>/newbot</code> 按提示起名后复制返回的 HTTP API <strong>Bot Token</strong>。</>,
+    <>点击本连接「编辑」填入 Bot Token 并打开「启用」（无需公网地址，自动通过长轮询连接）。若只想用来手机远程拍板，打开上方「远程控场」，在私聊机器人窗口发送 <code>绑定控场 六位码</code>（或 <code>/control 六位码</code>）即可。</>,
+    <>若要把机器人拉进 Telegram 客户/团队群参与讨论：把机器人拉入群组，进入圆桌房间右侧「群聊」生成绑定码，在群里发送 <code>/bind 六位码</code> 或 <code>@机器人 绑定 六位码</code>（如需接收全群非 @ 消息，在 @BotFather 用 <code>/setprivacy</code> 关闭隐私模式）。</>,
   ] : [<>启用并连接测试平台，在房间「群聊」生成绑定码，再通过开发接口注入绑定消息。</>]
   return <details className={styles.guide}><summary>配置向导</summary><ol>{steps.map((step, index) => <li key={index}><Checkbox label={`第 ${index + 1} 步已完成`} checked={checked.includes(index)} onChange={(e) => { const next = e.target.checked ? [...checked, index] : checked.filter((x) => x !== index); setChecked(next); try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* 本地清单不影响连接。 */ } }} /><div>{step}</div></li>)}</ol></details>
 }
@@ -161,8 +169,9 @@ function BridgePageContent() {
     } catch (cause) { setActionError(describeError(cause)) } finally { setBusy('') }
   }
   return <section className={styles.page}>
-    <PageHeader title="群聊连接" description="让客户在飞书 / 企业微信群里参加讨论。" actions={<Button variant="primary" disabled={loading || !!error} onClick={() => setEditing('new')}>新建连接</Button>} />
+    <PageHeader title="群聊连接" description="通过 Telegram / 飞书 / 企业微信把外部群讨论接入圆桌，或私聊机器人手机远程拍板控场。" actions={<Button variant="primary" disabled={loading || !!error} onClick={() => setEditing('new')}>新建连接</Button>} />
     <div className={styles.limits}>
+      <InlineAlert tone="info"><strong>Telegram（零审核极速接入）</strong><p>找 @BotFather 一分钟获取 Bot Token 即可直连（支持私聊远程控场与外部群讨论，无需企业认证或公网服务器）。</p></InlineAlert>
       <InlineAlert><strong>飞书外部客户群</strong><p>在应用版本里打开「允许机器人被添加到外部群中使用」，前提是企业 / 团队认证或个人实名认证。</p></InlineAlert>
       <InlineAlert tone="warning"><strong>企业微信仅支持内部群</strong><p>智能机器人只能加入企业内部群，外部客户群目前官方不支持；客户需要先成为你企业微信里的成员。</p></InlineAlert>
     </div>
@@ -174,7 +183,7 @@ function BridgePageContent() {
       {!loading && !error && !connections.length && <EmptyState title="还没有群聊连接" description="新建一条连接，按配置向导完成平台设置，再到房间绑定群聊。" />}
       {connections.map((c) => <article key={c.id} className={styles.connection}>
         <div className={styles.row}><h3>{c.name}</h3><span className={styles.muted}>{PLATFORM_LABELS[c.platform]}</span><BridgeHealth health={c.health} /></div>
-        {c.health.detail && <p className={styles.muted}>{/密钥/.test(c.health.detail) && /缺|未|没有|不存在|找不到/.test(c.health.detail) ? `编辑这条连接，填入 ${c.platform === 'wecom' ? 'Bot ID 和 Secret' : 'App ID 和 App Secret'}` : c.health.detail}</p>}
+        {c.health.detail && <p className={styles.muted}>{/密钥/.test(c.health.detail) && /缺|未|没有|不存在|找不到/.test(c.health.detail) ? `编辑这条连接，填入 ${c.platform === 'telegram' ? 'Bot Token' : c.platform === 'wecom' ? 'Bot ID 和 Secret' : 'App ID 和 App Secret'}` : c.health.detail}</p>}
         <p className={styles.muted}>最近收到消息：{c.health.lastEventAt ? <time dateTime={c.health.lastEventAt}>{new Date(c.health.lastEventAt).toLocaleString('zh-CN')}</time> : '本次启动后尚未收到'}</p>
         <div className={styles.row}>
           <Switch label="启用" aria-label={`启用 ${c.name}`} checked={c.enabled} disabled={!!busy} onChange={(e) => void act(c.id, () => useBridgeStore.getState().update(c.id, { enabled: e.target.checked }))} />

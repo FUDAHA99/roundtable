@@ -41,6 +41,8 @@ export type WorkflowRunnerDeps = {
   tasksTimeoutMs?: number
   /** 自动合并前跑的测试命令（默认用 shell 在 worktree 里跑） */
   runTests?: (cwd: string, command: string) => Promise<{ code: number | null; output: string }>
+  /** 每日 Token 预算熔断检查钩子（v1.3） */
+  checkBudget?: (trigger: 'manual' | 'auto') => Promise<{ blocked: boolean; reason?: string }>
 }
 
 const STATUS_LABEL: Record<WorkflowRunStatus, string> = {
@@ -75,9 +77,13 @@ export class WorkflowRunner {
   }
 
   /** 开一次运行：建房间、开会；返回时会议已在后台进行 */
-  async start(workflowId: string, input?: string): Promise<WorkflowRun> {
+  async start(workflowId: string, input?: string, opts: { trigger?: 'manual' | 'auto' } = {}): Promise<WorkflowRun> {
     const wf = await this.deps.store.mustGet(workflowId)
     if (await this.hasOpenRun(workflowId)) throw new WorkflowError('conflict', '这个工作流还有一次运行没结束（等你确认 / 回答，或正在进行）')
+    if (this.deps.checkBudget) {
+      const budgetRes = await this.deps.checkBudget(opts.trigger ?? 'manual')
+      if (budgetRes.blocked) throw new WorkflowError('conflict', budgetRes.reason ?? '已达每日 Token 预算上限')
+    }
     const room = await this.prepareRoom(wf, input)
     let run: WorkflowRun = {
       id: this.deps.store.newRunId(),

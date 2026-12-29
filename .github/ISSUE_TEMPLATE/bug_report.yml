@@ -1,0 +1,46 @@
+name: Bug 反馈 / Bug Report
+description: 报告 Roundtable 桌面版或 Docker 服务器版中的功能异常或崩溃
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！请尽量补充复现步骤（粘贴日志前请注意隐去个人 API Key 与敏感路径）。
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 运行形态 / Deployment Mode
+      options:
+        - Windows 桌面版 (.exe)
+        - macOS 桌面版 (Apple Silicon / Intel .dmg)
+        - Docker 服务器版
+        - 源码本地开发运行 (Node 22+)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本号 / Version
+      placeholder: "例如 v1.3.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 进入「...」页面
+        2. 点击「...」
+        3. 出现报错：...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为 / Expected Behavior
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错信息或截图 / Error Logs or Screenshots
+      render: text

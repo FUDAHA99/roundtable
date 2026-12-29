@@ -1,7 +1,7 @@
 // 跑一次 agent 子进程（设计文档 7.5）：不经 shell 启动，提示词写 stdin，stdout 按行交给适配器解析，
 // stderr 原样记日志；一段时间没有任何输出视为卡死；用户取消或超时都杀整棵进程树。
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { Command, ExecutorAdapter, ParseState } from './adapter.js'
 import type { RunEventDraft } from './types.js'
@@ -83,11 +83,17 @@ export class LineSplitter {
 
 export async function runAgentProcess(args: RunProcessArgs): Promise<RunProcessResult> {
   // 声明式执行者要求的文件（提示词等）先落盘，再起进程
-  for (const [file, content] of Object.entries(args.command.files ?? {})) {
-    await mkdir(dirname(file), { recursive: true })
-    await writeFile(file, content, 'utf8')
+  try {
+    for (const [file, content] of Object.entries(args.command.files ?? {})) {
+      await mkdir(dirname(file), { recursive: true })
+      await writeFile(file, content, 'utf8')
+    }
+    return await spawnAgentProcess(args)
+  } finally {
+    for (const file of args.command.cleanupFiles ?? []) {
+      await rm(file, { force: true }).catch(() => undefined)
+    }
   }
-  return spawnAgentProcess(args)
 }
 
 function spawnAgentProcess(args: RunProcessArgs): Promise<RunProcessResult> {

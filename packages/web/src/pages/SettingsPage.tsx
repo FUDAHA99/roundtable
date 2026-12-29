@@ -48,6 +48,8 @@ export function SettingsPage() {
   const [discoveryMessage, setDiscoveryMessage] = useState('')
   const [probingLlm, setProbingLlm] = useState(false)
   const [probeResult, setProbeResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [probingEmb, setProbingEmb] = useState(false)
+  const [embProbeResult, setEmbProbeResult] = useState<{ ok: boolean; text: string } | null>(null)
   const [appVersion, setAppVersion] = useState('')
   const [sysCheck, setSysCheck] = useState<SystemCheck | null>(null)
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null)
@@ -107,6 +109,7 @@ export function SettingsPage() {
         },
         executors: draft.executors,
         execution: draft.execution,
+        ...(draft.knowledge ? { knowledge: draft.knowledge } : {}),
         ...(draft.desktop ? { desktop: draft.desktop } : {}),
         ...(draft.updates ? { updates: draft.updates } : {}),
       })
@@ -165,6 +168,28 @@ export function SettingsPage() {
       setProbeResult({ ok: false, text: errorMessage(error) })
     } finally {
       setProbingLlm(false)
+    }
+  }
+
+  async function handleTestEmbeddings() {
+    if (!draft || probingEmb || saving) return
+    const emb = draft.knowledge?.embeddings ?? { enabled: false, baseUrl: '', model: '' }
+    setProbingEmb(true)
+    setEmbProbeResult(null)
+    try {
+      const res = await api<{ ok: boolean; model: string; dimensions: number; latencyMs: number }>('/api/llm/test-embeddings', {
+        method: 'POST',
+        body: JSON.stringify({
+          baseUrl: emb.baseUrl.trim() || draft.llm.baseUrl.trim(),
+          model: emb.model.trim(),
+          ...(clearKey ? { apiKey: '' } : apiKey ? { apiKey } : {}),
+        }),
+      })
+      setEmbProbeResult({ ok: true, text: `✓ 向量端点连通正常（${res.dimensions} 维 · ${res.latencyMs} ms · ${res.model}）` })
+    } catch (error) {
+      setEmbProbeResult({ ok: false, text: errorMessage(error) })
+    } finally {
+      setProbingEmb(false)
     }
   }
 
@@ -292,6 +317,64 @@ export function SettingsPage() {
             <Field label="界面主题" hint="立即应用，仅影响这台设备。"><Select value={theme} onChange={(event) => setTheme(event.target.value as 'system' | 'light' | 'dark')}><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></Select></Field>
           </div>
           <div><Button variant="ghost" onClick={() => { localStorage.removeItem('rt.wizardDone'); void navigate('/wizard') }}>重新运行向导</Button></div>
+        </fieldset></Panel>
+
+        <Panel title="知识库混合向量检索（可选）"><fieldset className={styles.section} disabled={busy}>
+          <p className={styles.description}>知识库默认内置零依赖本地 BM25 全文与源码符号级检索；开启向量嵌入（Embedding）后将启用 BM25 + 语义向量混合排序（RRF）。</p>
+          <Switch
+            checked={draft.knowledge?.embeddings.enabled ?? false}
+            onChange={(e) => {
+              setEmbProbeResult(null)
+              const curEmb = draft.knowledge?.embeddings ?? { enabled: false, baseUrl: '', model: '' }
+              setDraft({
+                ...draft,
+                knowledge: { embeddings: { ...curEmb, enabled: e.target.checked } },
+              })
+            }}
+            label="启用混合向量检索（Embedding）"
+          />
+          <div className={styles.grid}>
+            <Field label="向量模型名" hint="例如 text-embedding-3-small、text-embedding-v3 或 bge-m3">
+              <Input
+                placeholder="text-embedding-3-small"
+                value={draft.knowledge?.embeddings.model ?? ''}
+                onChange={(e) => {
+                  setEmbProbeResult(null)
+                  const curEmb = draft.knowledge?.embeddings ?? { enabled: false, baseUrl: '', model: '' }
+                  setDraft({
+                    ...draft,
+                    knowledge: { embeddings: { ...curEmb, model: e.target.value } },
+                  })
+                }}
+              />
+            </Field>
+            <Field label="独立向量端点地址（可选）" hint="留空则默认复用上方「模型端点」的地址与 API 密钥">
+              <Input
+                type="url"
+                placeholder={draft.llm.baseUrl || '留空复用默认模型端点'}
+                value={draft.knowledge?.embeddings.baseUrl ?? ''}
+                onChange={(e) => {
+                  setEmbProbeResult(null)
+                  const curEmb = draft.knowledge?.embeddings ?? { enabled: false, baseUrl: '', model: '' }
+                  setDraft({
+                    ...draft,
+                    knowledge: { embeddings: { ...curEmb, baseUrl: e.target.value } },
+                  })
+                }}
+              />
+            </Field>
+          </div>
+          <div className={styles.actions}>
+            <Button
+              variant="secondary"
+              type="button"
+              disabled={probingEmb || !(draft.knowledge?.embeddings.model ?? '').trim()}
+              onClick={() => void handleTestEmbeddings()}
+            >
+              {probingEmb ? '正在探测向量…' : '测试向量端点'}
+            </Button>
+          </div>
+          {embProbeResult && <InlineAlert tone={embProbeResult.ok ? 'success' : 'danger'}>{embProbeResult.text}</InlineAlert>}
         </fieldset></Panel>
 
         <Panel title="执行者"><fieldset className={styles.section} disabled={saving || loading}>
@@ -503,7 +586,7 @@ export function SettingsPage() {
       <Panel title="环境与版本更新">
         <div className={styles.section}>
           <div className={styles.actions}>
-            <StatusBadge tone="info">v{appVersion || '1.2.0'}</StatusBadge>
+            <StatusBadge tone="info">v{appVersion || '1.3.0'}</StatusBadge>
             {sysCheck && (
               <StatusBadge tone={sysCheck.git.found ? 'success' : 'warning'}>
                 {sysCheck.git.found ? `Git ${sysCheck.git.version ?? '已安装'}` : '未检测到 Git'}

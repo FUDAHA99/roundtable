@@ -5,7 +5,7 @@ import { listRoomExtracts, type RoomExtract } from '../engine/session.js'
 import type { Room } from '../engine/types.js'
 import type { DataDir } from '../store/data-dir.js'
 import { Bm25Index, type SearchHit } from './bm25.js'
-import { chunkMarkdown } from './chunk.js'
+import { chunkDocument, chunkMarkdown } from './chunk.js'
 import { rrf } from './fuse.js'
 import { loadFolderDocs, loadUrlDoc, type LoadedDoc, type LoadLimits } from './loaders.js'
 import { formatRetrieval, type Retrieval } from './retrieve.js'
@@ -215,7 +215,7 @@ export class KnowledgeService {
       this.removeChunks((c) => c.sourceId === id)
       const records: ChunkRecord[] = []
       for (const doc of docs) {
-        for (const ch of chunkMarkdown(doc.text, { sourceId: chunkDocKey(id, doc.docId) })) {
+        for (const ch of chunkDocument(doc.text, { sourceId: chunkDocKey(id, doc.docId), docId: doc.docId })) {
           records.push({ id: ch.id, sourceId: id, docId: doc.docId, headingPath: ch.headingPath, startLine: ch.startLine, endLine: ch.endLine, text: ch.text })
         }
       }

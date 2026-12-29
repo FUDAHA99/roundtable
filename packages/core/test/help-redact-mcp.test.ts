@@ -65,7 +65,7 @@ test('McpStore：增改删、插件提供的不可删、解出启用项', async 
   const upd = await store.update(a.id, { enabled: false, args: ['-y', 'db2'] })
   assert.equal(upd.enabled, false)
   assert.deepEqual(upd.args, ['-y', 'db2'])
-  assert.deepEqual(await store.resolved({ DB_URL: 'postgres://x' }), [{ id: 'm2', name: '插件的', command: 'node', args: [], env: {} }])
+  assert.deepEqual(await store.resolved({ DB_URL: 'postgres://x' }), [{ id: 'm2', name: '插件的', transport: 'stdio', command: 'node', args: [], env: {} }])
   await store.update(a.id, { enabled: true })
   await assert.rejects(store.resolved({}), /缺少密钥：DB_URL/)
   assert.equal((await store.resolved({ DB_URL: 'p' })).length, 2)

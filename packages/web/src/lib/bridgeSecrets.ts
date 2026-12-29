@@ -3,6 +3,7 @@ import { CONNECTION_SECRET_KEYS, type BridgeConnection, type Platform } from '..
 const defaults: Record<Platform, Record<string, string>> = {
   feishu: { appId: 'FEISHU_APP_ID', appSecret: 'FEISHU_APP_SECRET' },
   wecom: { botId: 'WECOM_BOT_ID', botSecret: 'WECOM_BOT_SECRET' },
+  telegram: { botToken: 'TELEGRAM_BOT_TOKEN' },
   fake: {},
 }
 
@@ -30,6 +31,7 @@ export function bridgeCredentialErrors(platform: Platform, names: Record<string,
     if (!value && !savedNames.includes(name)) errors[key] = '还没有保存这项凭据，请填写'
     if (value && key === 'appId' && !/^cli_[0-9a-fA-F]{16}$/.test(value)) errors[key] = 'App ID 是 cli_ 开头的 20 位字符，在开放平台「凭证与基础信息」里复制'
     if (key === 'appSecret' && value.startsWith('cli_')) errors[key] = '这看起来是 App ID，不是 App Secret'
+    if (value && key === 'botToken' && !/^\d{5,16}:[A-Za-z0-9_-]{20,80}$/.test(value)) errors[key] = 'Bot Token 格式应为 数字ID:密钥串（在 Telegram 搜索 @BotFather 发送 /newbot 获取）'
   }
   return errors
 }

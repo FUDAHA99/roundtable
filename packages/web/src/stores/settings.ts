@@ -20,6 +20,7 @@ export type Settings = {
     autoAiReview?: boolean
   }
   ui: { theme: 'system' | 'light' | 'dark'; locale: 'zh-CN' }
+  knowledge?: { embeddings: { enabled: boolean; baseUrl: string; model: string } }
   desktop?: { closeToTray: boolean; notifications: boolean }
   updates?: { autoCheck: boolean }
   secretsEncrypted: boolean
@@ -30,6 +31,7 @@ export type SettingsPatch = {
   executors?: Partial<Settings['executors']>
   execution?: Partial<Settings['execution']>
   ui?: Partial<Settings['ui']>
+  knowledge?: { embeddings?: { enabled?: boolean; baseUrl?: string; model?: string } }
   desktop?: { closeToTray?: boolean; notifications?: boolean }
   updates?: { autoCheck?: boolean }
 }

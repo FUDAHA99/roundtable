@@ -1,5 +1,6 @@
+import { dirname, join } from 'node:path'
 import { oneLine, type Command, type ExecutorAdapter, type ParseState } from '../adapter.js'
-import { mcpKey } from '../mcp.js'
+import { geminiMcpConfig, qwenMcpArgs } from '../mcp.js'
 import type { RunEventDraft } from '../types.js'
 
 type GeminiFamilyOptions =
@@ -27,13 +28,19 @@ export function createGeminiFamilyAdapter(options: GeminiFamilyOptions): Executo
       if (input.model) args.push('-m', input.model)
       if (input.resume) args.push('--resume', input.resume.agentSessionId)
       const command: Command = { bin: entry.bin, args, stdin: input.prompt }
-      // 保留原 settingsDirName 下的认证与历史。Gemini 无安全的单次配置入口，暂不注入 MCP。
-      // Qwen 内联 JSON，不写工作区文件或持久化密钥；密钥已由 McpStore.resolved 解出。
-      if (qwen && input.mcpServers?.length) {
-        const mcpServers = Object.fromEntries(input.mcpServers.map(server => [mcpKey(server), {
-          command: server.command, args: server.args, env: server.env,
-        }]))
-        args.push('--mcp-config', JSON.stringify({ mcpServers }))
+      if (input.mcpServers?.length) {
+        if (qwen) {
+          args.push(...qwenMcpArgs(input.mcpServers))
+        } else {
+          // Gemini CLI：写入位于工作区之外的运行期临时配置，与用户本机登录凭据合并，并在进程退出后立即销毁。
+          const tempSettingsPath = join(dirname(input.lastMessageFile), 'gemini-mcp-settings.json')
+          const cfg = geminiMcpConfig(input.mcpServers, tempSettingsPath)
+          if (cfg) {
+            command.env = cfg.env
+            command.files = cfg.files
+            command.cleanupFiles = cfg.cleanupFiles
+          }
+        }
       }
       return command
     },

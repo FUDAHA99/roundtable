@@ -2,9 +2,9 @@ import { executorLabels, getExecutorLabel, type ExecutorId } from '../executors'
 export { executorLabels, getExecutorLabel, type ExecutorId }
 
 export type Company = { id: string; name: string; slug: string; createdAt: string; updatedAt: string }
-export type Platform = 'feishu' | 'wecom' | 'fake'
-export const PLATFORM_LABELS: Record<Platform, string> = { feishu: '飞书', wecom: '企业微信', fake: '测试平台' }
-export const CONNECTION_SECRET_KEYS: Record<Platform, readonly string[]> = { feishu: ['appId', 'appSecret'], wecom: ['botId', 'botSecret'], fake: [] }
+export type Platform = 'feishu' | 'wecom' | 'telegram' | 'fake'
+export const PLATFORM_LABELS: Record<Platform, string> = { feishu: '飞书', wecom: '企业微信', telegram: 'Telegram', fake: '测试平台' }
+export const CONNECTION_SECRET_KEYS: Record<Platform, readonly string[]> = { feishu: ['appId', 'appSecret'], wecom: ['botId', 'botSecret'], telegram: ['botToken'], fake: [] }
 export type Health = { state: 'stopped' | 'connecting' | 'connected' | 'reconnecting' | 'kicked' | 'auth_failed' | 'failed'; since: string; lastEventAt?: string; detail?: string }
 export type BridgeConnection = {
   id: string; platform: Platform; name: string; enabled: boolean; domain?: 'feishu' | 'lark'
@@ -24,7 +24,15 @@ export type OutboxItem = {
   status: 'pending_approval' | 'queued' | 'sent' | 'failed' | 'discarded'; turnId?: string; attempts: number
   error?: string; sentChunks: number; replyRef?: unknown; createdAt: string; updatedAt: string
 }
-export type CompanySettings = { memory: { personaNotes: boolean } }
+export type CompanyBudgetGuard = {
+  dailyTokenLimit: number
+  warnThresholdPercent: number
+  allowManualOverride: boolean
+}
+export type CompanySettings = {
+  memory: { personaNotes: boolean }
+  budget: CompanyBudgetGuard
+}
 export type TurnSummary = { roomId: string; turnId: string; upToSeq: number; text: string; updatedAt: string; model?: string }
 export type KnowledgeSourceKind = 'folder' | 'url' | 'text' | 'meetings'
 export type KnowledgeSource = {
@@ -95,12 +103,19 @@ export type TeamTemplate = {
   updatedAt: string
 }
 export type RoomStatus = 'idle' | 'running' | 'paused' | 'converging' | 'extracting' | 'ended'
+export type RoomForkMeta = {
+  roomId: string
+  roomTitle: string
+  upToTurnId?: string
+  upToSeq: number
+}
 export type Room = Omit<TeamTemplate, 'name' | 'description' | 'builtin'> & {
   title: string
   topic: string
   status: RoomStatus
   workspace?: { path: string; isGit: boolean; verifyCommand?: string; autoVerify?: boolean }
   currentTurnId?: string
+  forkedFrom?: RoomForkMeta
 }
 export type MessageAttachment = {
   id: string
@@ -319,15 +334,21 @@ export function personaColor(id: string): string {
 }
 
 export type SecretMeta = { name: string; updatedAt: string }
+export type McpTransport = 'stdio' | 'http'
+export type McpProbedTool = { name: string; description?: string }
 export type McpServer = {
   id: string
   name: string
+  transport?: McpTransport
   command: string
   args: string[]
+  url?: string
+  headers?: Record<string, string>
   /** 值可用 "$secret:NAME" 引用公司密钥。 */
   env: Record<string, string>
   enabled: boolean
   allowInDiscussion?: boolean
+  allowedDiscussionTools?: string[]
   source?: { kind: 'builtin' } | { kind: 'plugin'; pluginId: string }
   createdAt: string
   updatedAt: string
@@ -494,10 +515,19 @@ export type TaskVerifyResult = {
   ranAt: string
 }
 
+export type DailyBudgetSummary = {
+  todayTokens: number
+  dailyTokenLimit: number
+  warnThresholdPercent: number
+  allowManualOverride: boolean
+  status: 'unlimited' | 'ok' | 'warning' | 'exceeded'
+}
+
 export type CompanyUsageReport = {
   windowDays: number | null
   totals: {
     totalTokens: number
+    todayTokens: number
     discussionTokens: number
     promptTokens: number
     completionTokens: number
@@ -506,6 +536,7 @@ export type CompanyUsageReport = {
     turns: number
     tasks: number
   }
+  dailyBudget?: DailyBudgetSummary
   byModel: Array<{
     model: string
     calls: number

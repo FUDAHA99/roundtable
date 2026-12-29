@@ -37,11 +37,19 @@ for (const adapter of [geminiAdapter, qwenAdapter]) {
       { id: 'two', name: 'echo-two', command: 'python', args: ['echo.py'], env: { LABEL: '第二个' } },
     ]
     const command = adapter.buildCommand({ ...input, mcpServers: servers }, entry)
-    assert.equal(command.files, undefined)
-    assert.equal(command.env, undefined, '保留 CLI 的认证与会话目录')
     if (adapter.id === 'gemini') {
-      assert.deepEqual(command, adapter.buildCommand(input, entry), 'Gemini 明确降级为不注入 MCP')
+      const settingsPath = command.env?.GEMINI_CLI_SYSTEM_SETTINGS_PATH
+      assert.ok(settingsPath && !settingsPath.startsWith(input.cwd), 'Gemini 临时 MCP 配置必须位于工作区之外')
+      assert.deepEqual(command.cleanupFiles, [settingsPath], '进程退出后必须立即销毁临时 MCP 配置文件')
+      assert.deepEqual(JSON.parse(command.files![settingsPath]!), {
+        mcpServers: {
+          'echo-one': { command: 'node', args: ['C:/中文/echo.js'], env: { TOKEN: 'fake-test-secret' } },
+          'echo-two': { command: 'python', args: ['echo.py'], env: { LABEL: '第二个' } },
+        },
+      })
     } else {
+      assert.equal(command.files, undefined)
+      assert.equal(command.env, undefined, '保留 CLI 的认证与会话目录')
       const index = command.args.indexOf('--mcp-config')
       assert.ok(index >= 0)
       assert.deepEqual(JSON.parse(command.args[index + 1]), { mcpServers: {

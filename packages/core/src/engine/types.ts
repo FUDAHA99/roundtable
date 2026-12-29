@@ -107,6 +107,14 @@ export const WorkspaceSchema = z.object({
 })
 export type Workspace = z.infer<typeof WorkspaceSchema>
 
+export const RoomForkMetaSchema = z.object({
+  roomId: z.string().min(1),
+  roomTitle: z.string().min(1),
+  upToTurnId: z.string().min(1).optional(),
+  upToSeq: z.number().int().min(0),
+})
+export type RoomForkMeta = z.infer<typeof RoomForkMetaSchema>
+
 export const RoomSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1, '房间标题不能为空'),
@@ -121,6 +129,8 @@ export const RoomSchema = z.object({
   workspace: WorkspaceSchema.optional(),
   /** 当前进行中的 Turn；idle / ended 时为空 */
   currentTurnId: z.string().optional(),
+  /** 若该房间是从另一间讨论室的某个历史节点分叉克隆而来，记录溯源信息（v1.3） */
+  forkedFrom: RoomForkMetaSchema.optional(),
   createdAt: IsoDate,
   updatedAt: IsoDate,
 })
@@ -209,6 +219,16 @@ export const TurnSummarySchema = z.object({
 })
 export type TurnSummary = z.infer<typeof TurnSummarySchema>
 
+export const CompanyBudgetGuardSchema = z.object({
+  /** 每日总 Token 硬熔断上限（0 表示不限制，v1.3） */
+  dailyTokenLimit: z.number().int().min(0).default(0),
+  /** 软告警百分比阈值（50..99，默认 80%） */
+  warnThresholdPercent: z.number().int().min(50).max(99).default(80),
+  /** 达到每日硬上限时是否允许创始人在界面手动强制放行（定时工作流与群聊自动触发始终硬熔断） */
+  allowManualOverride: z.boolean().default(true),
+})
+export type CompanyBudgetGuard = z.infer<typeof CompanyBudgetGuardSchema>
+
 /** 公司级设置（companies/<id>/settings.json） */
 export const CompanySettingsSchema = z.object({
   memory: z
@@ -217,6 +237,7 @@ export const CompanySettingsSchema = z.object({
       personaNotes: z.boolean().default(true),
     })
     .prefault({}),
+  budget: CompanyBudgetGuardSchema.prefault({}),
 })
 export type CompanySettings = z.infer<typeof CompanySettingsSchema>
 

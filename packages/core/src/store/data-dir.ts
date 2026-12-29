@@ -53,6 +53,7 @@ function cloneRoom(r: Room): Room {
     personaIds: [...r.personaIds],
     budget: { ...r.budget },
     ...(r.workspace ? { workspace: { ...r.workspace } } : {}),
+    ...(r.forkedFrom ? { forkedFrom: { ...r.forkedFrom } } : {}),
   }
 }
 
@@ -364,6 +365,131 @@ export class DataDir {
     this.lastSeq.delete(roomId)
     this.appendChains.delete(roomId)
     return true
+  }
+
+  /**
+   * 从源房间任意历史轮次或消息序号分叉克隆出一间平行讨论室（v1.3）：
+   * 完整继承阵容、主持人、拍板人、模式、预算、工作区及截至分叉点的消息、轮次、前情提要与图片附件，
+   * 并可选追加一条创始人的新分支假设引导发言。
+   */
+  async forkRoom(
+    sourceRoomId: string,
+    opts: {
+      title?: string
+      topic?: string
+      upToTurnId?: string
+      upToSeq?: number
+      branchNote?: string
+    } = {},
+  ): Promise<Room> {
+    const src = await this.getRoom(sourceRoomId)
+    if (!src) throw new Error(`源房间不存在：${sourceRoomId}`)
+    const [allMsgs, allTurns, allSummaries] = await Promise.all([
+      this.readMessages(sourceRoomId),
+      this.listTurns(sourceRoomId),
+      this.listSummaries(sourceRoomId),
+    ])
+
+    let cutoffSeq: number
+    if (opts.upToSeq !== undefined) {
+      cutoffSeq = Math.max(0, Math.floor(opts.upToSeq))
+    } else if (opts.upToTurnId) {
+      const targetTurn = allTurns.find((t) => t.id === opts.upToTurnId)
+      if (!targetTurn) throw new Error(`指定的分叉轮次不存在：${opts.upToTurnId}`)
+      const turnMsgs = messagesOfTurn(allMsgs, targetTurn.id, { includeTrailing: false })
+      if (turnMsgs.length > 0) {
+        cutoffSeq = turnMsgs[turnMsgs.length - 1]!.seq
+      } else {
+        const before = allMsgs.filter((m) => m.createdAt <= (targetTurn.endedAt ?? targetTurn.startedAt))
+        cutoffSeq = before.at(-1)?.seq ?? 0
+      }
+    } else {
+      cutoffSeq = allMsgs.at(-1)?.seq ?? 0
+    }
+
+    const keptMsgs = allMsgs.filter((m) => m.seq <= cutoffSeq && m.kind !== 'failed_step')
+    const actualUpToSeq = keptMsgs.at(-1)?.seq ?? 0
+    const stamp = this.now().toISOString()
+    const newRoomId = this.newId()
+    const title = opts.title?.trim() || `${src.title} · 分叉推演`
+    const topic = opts.topic !== undefined ? opts.topic : src.topic
+
+    const newRoom = await this.saveRoom(
+      RoomSchema.parse({
+        id: newRoomId,
+        title,
+        topic,
+        personaIds: [...src.personaIds],
+        ...(src.moderatorPersonaId ? { moderatorPersonaId: src.moderatorPersonaId } : {}),
+        ...(src.deciderPersonaId ? { deciderPersonaId: src.deciderPersonaId } : {}),
+        mode: src.mode,
+        budget: { ...src.budget },
+        status: 'idle',
+        ...(src.workspace ? { workspace: { ...src.workspace } } : {}),
+        forkedFrom: {
+          roomId: src.id,
+          roomTitle: src.title,
+          ...(opts.upToTurnId ? { upToTurnId: opts.upToTurnId } : {}),
+          upToSeq: actualUpToSeq,
+        },
+        createdAt: stamp,
+        updatedAt: stamp,
+      }),
+    )
+
+    if (keptMsgs.length > 0) {
+      await this.restoreMessages(
+        newRoomId,
+        keptMsgs.map((m) => ({ ...m, roomId: newRoomId })),
+      )
+    }
+
+    // 复制分叉点覆盖到的历史轮次与前情提要
+    const referencedTurnIds = new Set(keptMsgs.map((m) => m.turnId).filter((id): id is string => Boolean(id)))
+    for (const t of allTurns) {
+      if (!referencedTurnIds.has(t.id)) continue
+      await this.saveTurn({
+        ...t,
+        roomId: newRoomId,
+        endedAt: t.endedAt ?? stamp,
+        endReason: t.endReason ?? 'user_stop',
+        sessionId: undefined,
+      })
+    }
+    for (const s of allSummaries) {
+      if (s.upToSeq <= actualUpToSeq && referencedTurnIds.has(s.turnId)) {
+        await this.saveSummary({ ...s, roomId: newRoomId })
+      }
+    }
+
+    // 复制分叉历史消息中引用的图片附件，确保多模态上下文完整可阅
+    const copiedAttIds = new Set<string>()
+    for (const m of keptMsgs) {
+      for (const att of m.attachments ?? []) {
+        if (copiedAttIds.has(att.id)) continue
+        copiedAttIds.add(att.id)
+        const buf = await this.readAttachment(sourceRoomId, att)
+        if (buf) {
+          await this.saveAttachment(newRoomId, {
+            id: att.id,
+            name: att.name,
+            mime: att.mime,
+            data: buf,
+          })
+        }
+      }
+    }
+
+    if (opts.branchNote?.trim()) {
+      await this.appendMessage(newRoomId, {
+        roomId: newRoomId,
+        senderType: 'user',
+        senderName: '你',
+        content: opts.branchNote.trim(),
+      })
+    }
+
+    return (await this.getRoom(newRoomId)) ?? newRoom
   }
 
   // ---------- 消息 ----------

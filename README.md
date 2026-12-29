@@ -1,31 +1,65 @@
-<p align="center"><img src="packages/web/public/brand/lockup-horizontal.svg" width="360" alt="圆桌 Roundtable"></p>
+<p align="center">
+  <img src="packages/web/public/brand/lockup-horizontal.svg" width="340" alt="圆桌 Roundtable">
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/FUDAHA99/roundtable/releases/latest"><img src="https://img.shields.io/github/v/release/FUDAHA99/roundtable?style=flat-square&color=B45309" alt="Latest Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-157347?style=flat-square" alt="License: Apache-2.0"></a>
+  <a href="https://github.com/FUDAHA99/roundtable/pkgs/container/roundtable"><img src="https://img.shields.io/badge/docker-ghcr.io%2Ffudaha99%2Froundtable-1E56A0?style=flat-square" alt="Docker Image"></a>
+</p>
 
 # Roundtable（圆桌）
 
-**一个人，加一屋子 AI 岗位：开会、拍板、干活、复盘，全在一个应用里。**
+**一个人，加一屋子 AI 岗位：开会查证、分叉推演、拍板拆单、隔离编码、自愈质检与远程控场，全在一个本地优先应用里。**
 
-Roundtable 是给独立开发者和一人公司的会议室兼执行台。你维护一页公司档案，房间里坐的是公司里的岗位——项目经理、产品经理、架构师、后端、前端、测试、市场、财务、风险官……它们围着议题逐个发言、互相反驳，主持人调度、拍板人收敛；讨论结束自动提取决议和行动项；行动项一键变成任务，由你机器上已经装好的编码 agent（Claude Code、Codex、OpenCode、Gemini CLI、Qwen Code）在项目的独立 git 分支上执行；你在应用里看 diff、合并或丢弃；执行结果汇成摘要回到房间，成为下一轮会议的开场。
+Roundtable 是面向独立开发者和一人公司的「多角色决策会议室 + 多 Agent 隔离研发交付台」。你维护一页公司档案，房间里坐着公司的各个岗位——项目经理、产品经理、架构师、前后端研发、测试、增长、财务法务……它们围着议题自主调用只读代码探针、知识库与已授权 MCP 工具现场查证、逐个交锋，主持人调度、拍板人收敛；讨论结束自动提取决议与带依赖拓扑（DAG）的行动项；研发行动项由你本机已装好的编码 Agent（Claude Code、Codex、OpenCode、Gemini CLI、Qwen Code 等）在独立 Git Worktree 分支上并行或接力执行，非代码行动项可直接由「岗位直出」撰写交付文档；完工后自动运行质检自愈与圆桌岗位 AI 交叉预审，你在右侧滑出抽屉审阅 Diff、按拓扑批量合并或一键推送创建 GitHub PR。
 
-v0.2 起，你可以同时经营多家公司，给每家公司挂知识库、密钥库、MCP 工具和定时工作流，用插件扩展执行者与岗位包。v0.7 起，界面升级为亚麻暖砂 / 暖曜石双主题浮岛画布，首页「数字总部」集成实时虚拟办公室（圆桌议事厅与研发隔离工位区）及四阶决策→交付作战泳道，支持免进房原地拍板与右侧滑出式工位代码 Diff 审阅抽屉。
+全部本机运行，数据就是透明的本地文本文件；只有模型请求离开你的机器。
 
-全部本机运行，数据是文本文件；只有模型请求离开你的机器。
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dashboard-light.png" alt="Roundtable 数字总部（亚麻暖砂浅色主题）" />
+      <br />
+      <sub>亚麻暖砂（浅色主题）· 数字总部虚拟办公室与四阶作战泳道</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dashboard-dark.png" alt="Roundtable 数字总部（暖曜石深色主题）" />
+      <br />
+      <sub>暖曜石（深色主题）· 实时观点冒泡与 Git Worktree 研发隔离工位</sub>
+    </td>
+  </tr>
+</table>
 
-## 它长什么样
+## 核心亮点
+
+- **讨论期现场查证与远程 / 本地 MCP 白名单**：开会不再盲猜代码。在座岗位可按需调用只读工作区探针（目录树、正则检索、文件读取）、知识库检索，以及显式开启讨论期权限的本地 `stdio` 或远程 `Streamable HTTP / SSE` MCP 服务，支持**单工具级只读白名单**与全链路凭据自动脱敏。
+- **圆桌分叉平行推演（Fork Room）**：遇到「方案 A vs 方案 B」路线抉择时，可从任意历史轮次或决议节点一键分叉克隆出平行讨论室，完整继承阵容、工作区与多模态上下文，分别推演对比后再拍板。
+- **DAG 拓扑拆单与无损快照分支接力**：提取行动项时自动识别预计涉及文件与先后依赖（`depends_on`），无依赖任务在最多 4 个独立 Git Worktree 工位并行编码，有前置依赖的任务自动通过 `git commit-tree` / `merge-tree` 无损快照接力（不污染本地暂存区 Diff 不变量）。
+- **自动质检自愈 + 岗位 AI 交叉预审 + 一键建 PR**：工位完成后自动运行工作区 `typecheck / test` 质检并在报错时自动喂回原工位自愈修复；进入待审阅前自动邀请非本人技术/质量岗位做 AI Diff 交叉预审；支持按拓扑一键批量合并，或无损推送远端分支并创建 GitHub Pull Request。
+- **研发与非研发全岗位闭环**：除驱动 8 家主流编码 CLI 外，内置免外部 CLI、免强制绑定代码目录的「岗位直出（`builtin`）」执行器，让产品、市场、运营、法务岗位直接产出结构化 Markdown 方案并一键归档至公司知识库。
+- **每日 Token 预算护栏与 Telegram / 飞书 / 企微远程控场**：支持公司级每日 Token 软告警与硬熔断上限（定时 Cron / Webhook / 群聊自动开会达上限自动暂停防超额烧钱）；支持零审核一分钟接入 **Telegram Bot**、飞书或企业微信，在手机私聊直接回复工位提问、远程派单与安全合并。
+
+## 工作流闭环
 
 ```
- 公司档案 ─┐   知识库（文件夹 / 网址 / 文本 / 过往会议）
- 团队模板 ─┼─► 房间（议题 + 阵容 + 模式 + 预算 + 工作区）
- 岗位备忘 ─┘      │  开始
+ 公司档案 ─┐   知识库（源码符号级切块 / 文档 / 网址 / 过往会议，BM25 + 可选 Embedding 混合检索）
+ 团队模板 ─┼─► 房间（议题 + 阵容 + 模式 + 预算 + 工作区，支持任意节点「分叉平行推演」）
+ 岗位备忘 ─┘      │  开始（受每日 Token 预算护栏保护）
                   ▼
-               讨论室：岗位流式发言，按需自主调用只读代码探针 / 知识库 / 已授权 MCP 现场查证；
-                       你随时插话，超长会议自动折成前情提要
+               讨论室：岗位流式发言，自主调用只读代码探针 / 知识库 / 白名单 MCP 现场查证；
+                       支持粘贴设计稿或报错截图多模态评审、随时 @点名插话，超长会议自动折成前情提要
                   │  收敛
                   ▼
                提取：摘要 / 决议 / 分歧 / 待定 / 代码库感知行动项（含预计涉及文件与先后依赖 DAG）
                   │  勾选、调整前置依赖、选执行者、加入队列
                   ▼
                任务：编码任务按依赖拓扑在 git worktree 中并行或快照接力执行，完工自动质检与报错自愈；
-                     产品/市场/法务等非代码行动项可由「岗位直出」无需外部 CLI 直接撰写 Markdown 交付文档
+                     产品/市场/法务等非代码行动项由「岗位直出」直接撰写 Markdown 交付文档
                   │  岗位 AI 交叉预审 → 待你审阅
                   ▼
                审阅：看 AI 预审意见与 diff / 富文本交付物 → 单项或按拓扑一键批量合并 / 推送建 GitHub PR /
@@ -33,28 +67,34 @@ v0.2 起，你可以同时经营多家公司，给每家公司挂知识库、密
                   │
                   └──► 进度摘要贴回房间 ──► 以此开下一轮
 
- 工作流：定时或手动把「开会 → 提取 → 派发门 → 等任务 → 审阅门 → 通知 → 摘要」串起来
+ 工作流：手动、Cron 定时或外部 Webhook（含 GitHub Issue）把「开会 → 提取 → 派发门 → 等任务 → 审阅门 → 通知 → 摘要」串成自动化流水线
 ```
 
 ## 安装
 
 ### 桌面版（Windows / macOS）
 
-从 Releases 下载：
-- **Windows**：`Roundtable-<版本>-win-x64.exe`（安装版）或 `Roundtable-<版本>-portable.exe`（免安装），双击运行。
+从 [GitHub Releases](https://github.com/FUDAHA99/roundtable/releases/latest) 下载：
+- **Windows**：`Roundtable-<版本>-win-x64.exe`（安装版）或 `Roundtable-<版本>-portable.exe`（免安装便携版），双击运行。
 - **macOS**：`Roundtable-<版本>-mac-arm64.dmg`（Apple Silicon）或 `Roundtable-<版本>-mac-x64.dmg`（Intel）。当前发行包尚未附带 Apple 开发者公证签名，首次打开若提示无法验证开发者，请在访达（Finder）中**按住 Control 右键点击应用 → 选择「打开」**即可。
 
 桌面版自带运行时，不需要另装 Node。
 
 运行前你需要：
 
-1. **一个 OpenAI 兼容的模型端点**给岗位开会用。向导里可以直接选 DeepSeek、通义千问或智谱，也可以自己填地址。本机 [9router](https://github.com/decolua/9router) 或 Ollama 同样能用；用 9router 时，在它后台"端点与密钥"页关掉"需要 API 密钥"，或把密钥填进 Roundtable 的设置。
-2. **至少一个编码 agent CLI** 且已登录：[Claude Code](https://docs.anthropic.com/claude-code)、[Codex CLI](https://github.com/openai/codex)、[OpenCode](https://opencode.ai)、[Gemini CLI](https://github.com/google-gemini/gemini-cli)、[Qwen Code](https://github.com/QwenLM/qwen-code)、[Cursor Agent CLI](https://cursor.com)、[GitHub Copilot CLI](https://github.com/features/copilot/cli) 或 [Aider](https://aider.chat)。没有也能开会，但会议结论只能变成人工待办。后五家适配器默认停用，设置里可按需打开。
-3. 一个用 git 管理的项目目录做**工作区**。不是 git 仓库也能用，但任务会原地执行、没有隔离和回退，应用会明确警告。
+1. **一个 OpenAI 兼容的模型端点**给岗位开会用。向导里可直接选 DeepSeek、通义千问或智谱，也可以填任意自定义端点、本机 [9router](https://github.com/decolua/9router) 或 Ollama。
+2. **（可选）至少一个编码 Agent CLI** 且已登录：[Claude Code](https://docs.anthropic.com/claude-code)、[Codex CLI](https://github.com/openai/codex)、[OpenCode](https://opencode.ai)、[Gemini CLI](https://github.com/google-gemini/gemini-cli)、[Qwen Code](https://github.com/QwenLM/qwen-code)、[Cursor Agent CLI](https://cursor.com)、[GitHub Copilot CLI](https://github.com/features/copilot/cli) 或 [Aider](https://aider.chat)。不装任何外部 CLI 也能正常开会并用内置「岗位直出」产出文档方案。
+3. **（研发任务）一个 Git 管理的项目目录做工作区**。非 Git 目录也能运行，但会原地执行、无法享受分支隔离与 Diff 审阅（应用会明确提示，也支持一键将空目录初始化为 Git 仓库）。
 
 ### 服务器版（Docker）
 
-同一套后端和前端可以部署到云服务器，浏览器（含手机浏览器）访问。见 [deploy/README.md](deploy/README.md)。**注意：agent 会在那台服务器上执行命令，请用专用的 VPS 或容器。**
+同一套前后端可部署到云服务器，通过桌面或手机浏览器（已做移动端窄屏专门适配）随时访问。详见 [deploy/README.md](deploy/README.md)。
+
+```bash
+docker pull ghcr.io/fudaha99/roundtable:latest
+```
+
+**注意：编码 Agent 会在宿主机/容器内执行命令，请部署在专用 VPS 或隔离容器中。**
 
 ### 从源码运行
 
@@ -65,136 +105,43 @@ npm install
 npx tsx packages/server/bin/roundtable-server.ts --mode server --port 8787 --data-dir ./data
 ```
 
-再开一个终端 `npm -w @roundtable/web run dev`，浏览器打开 Vite 给的地址。桌面壳：`npm -w @roundtable/desktop run dev`；打包：`npm -w @roundtable/desktop run dist`（Windows 上把 `ELECTRON_BUILDER_CACHE` 指到一个纯 ASCII 路径）。
+另开终端运行前端热更新：`npm -w @roundtable/web run dev`。桌面开发：`npm -w @roundtable/desktop run dev`；打包桌面端：`npm -w @roundtable/desktop run dist`（Windows 上建议将 `ELECTRON_BUILDER_CACHE` 指向纯 ASCII 路径）。
 
-## 首次使用
+## 群聊接入与手机远程控场（Telegram / 飞书 / 企业微信）
 
-首启向导五步：设密码（服务器版必填）→ 讨论模型（选 DeepSeek、通义千问、智谱，或自己填地址；再填密钥、发现模型、选默认）→ 执行者（自动检测五家 CLI 与登录状态）→ 公司档案 → 导入团队（预置 14 个岗位、5 个团队模板）。都能在设置里改。
+把客户/同事群接入房间讨论，或用你自己的手机私聊机器人远程拍板控场：
 
-然后：新建房间 → 选一个团队模板（比如"产品研发小队"）→ 写议题 → 绑定工作区 → 开始。
+| 特性 | Telegram（推荐个人开发者） | 飞书 | 企业微信 |
+|---|---|---|---|
+| 创建门槛 | **零审核**：找 `@BotFather` 发送 `/newbot` 一分钟拿 Token | 企业自建应用 + 应用版本发布 | 智能机器人（API 模式） |
+| 需要公网服务器或域名吗 | **不需要**（长轮询直连） | **不需要**（长连接） | **不需要**（长连接） |
+| 支持外部客户群吗 | 支持 | 支持（需开启对外共享并认证） | 仅支持企业内部群 |
+| 群消息接收策略 | 默认只收 `@机器人` / 回复机器人 / 斜杠指令；关闭 `/setprivacy` 后可收全群消息 | 默认只收 `@机器人`；开通权限可收全群 | 只收 `@机器人` |
 
-从 v0.1 升级：第一次启动会把旧数据原地迁成「默认公司」，迁移前先做一份备份目录，可以放心。
+- **私聊远程控场**：在「群聊连接」页开启「远程控场」并生成六位码，在手机上私聊机器人发送 `绑定控场 123456`（或 `/control 123456`）。工位提问与审批提醒仅推送到你的私聊，可直接发送 `状态`（`/status`）、`回答 #T1 用 SQLite`、`派发 全部`、`合并 #T1`、`继续 #W1` 随时拍板。
+- **绑定群聊讨论**：在房间右侧「群聊」生成绑定码，在群里发送 `/bind 123456` 或 `@机器人 绑定 123456`。一轮讨论结束后生成的「对外摘要」默认经你确认后才发回群里，内部争论原文与成本绝不外发。
 
-## 群聊接入（飞书 / 企业微信，实验性）
-
-让客户或同事在群里参加讨论：他们在群里 @机器人 说话，消息进入绑定的房间，岗位们会读到；一轮讨论结束后，圆桌生成一段给客户看的「对外摘要」，**默认由你确认后**才发回群里。内部讨论原文不会外发。
-
-| | 飞书 | 企业微信 |
-|---|---|---|
-| 机器人类型 | 企业自建应用 + 机器人能力 | 智能机器人（API 模式，长连接） |
-| 桌面版没有公网地址能用吗 | 能（长连接） | 能（长连接） |
-| 能进有外部客户的群吗 | 能，需在应用版本里打开「允许机器人被添加到外部群中使用」，前提是企业 / 团队认证或个人实名认证 | **不能**，官方只支持企业内部群；客户要先成为你企业微信里的成员 |
-| 收哪些消息 | 默认只收 @机器人 的；开通「获取群组中所有消息」权限后可以收全部 | 只收 @机器人 的 |
-
-**飞书配置**
-
-1. 在 [飞书开放平台](https://open.feishu.cn/app) 创建「企业自建应用」，添加「机器人」能力。
-2. 在「凭证与基础信息」复制 App ID、App Secret，在圆桌「群聊连接」页新建飞书连接，把这两个值填进去（加密存进本公司密钥库，默认名 `FEISHU_APP_ID`、`FEISHU_APP_SECRET`）。
-3. 在「权限管理」开通：`im:message.group_at_msg:readonly`（接收群聊中 @机器人 的消息）、`im:message:send_as_bot`（以应用身份发消息）、`im:chat.members:read`（读群成员姓名，可选）、`im:message.p2p_msg:readonly`（接收私聊机器人的消息，想先私聊试一遍时需要）。
-4. 在圆桌「群聊连接」页启用这条连接，**看到「已连接」后**，回开放平台「事件与回调 → 事件配置」把订阅方式改成「使用长连接接收事件」并保存（圆桌没连上时这里保存不了），再添加事件「接收消息 v2.0」。
-5. 「版本管理与发布 → 创建版本」，申请发布，由企业管理员审核通过。**只用内部群也要发版**：机器人能力和权限都是发版后才生效。要拉外部客户群，就在创建版本时打开「允许机器人被添加到外部群中使用」。
-6. 用你企业里的账号、在飞书**客户端**里把机器人拉进群：打开群 → 右上角「···」→「设置」→「群机器人」→「添加机器人」，搜应用名。飞书网页版没有这个入口；看不到入口时，可能是群主限制了只有群主 / 管理员能加，或者这是外部群。最省事是自己建个群当群主。
-
-**企业微信配置**
-
-1. 在企业微信创建智能机器人，开启 API 模式并选「长连接」，复制 Bot ID 和 Secret。最好由超级管理员创建，否则回调里的成员账号是加密的。
-2. 设置可见范围，把机器人加进内部群。
-3. 圆桌「群聊连接」页新建企业微信连接，填入 Bot ID 和 Secret（默认存成 `WECOM_BOT_ID`、`WECOM_BOT_SECRET`），然后启用。
-
-**绑定房间**：房间右侧「群聊」→ 选连接 →「生成绑定码」→ **在飞书 / 企业微信的群里** @机器人 发送「绑定 123456」（10 分钟内有效，用一次失效；不是发在圆桌的输入框里）。飞书也可以先私聊机器人发送，自己把整个流程试一遍。在还没绑定的群或私聊里找机器人，它会回一句怎么绑定。绑定后可以改：往群里发什么（对外摘要 / 收敛陈述原文 / 讨论直播）、发出前要不要你确认、房间空闲时收到消息是记为留言还是自动开一轮（每天有上限）、群里每个人的显示名、哪个账号是你本人。
-
-**须知**
-
-- 同一个飞书应用 / 企业微信机器人**只能在一处启用**：桌面版和服务器版同时连，飞书会把消息随机分给其中一个，企业微信会互相顶掉。
-- 桌面版关着时收不到群消息：飞书会在约 7 小时内重推，企业微信可能直接丢。要长期对客户开放，用服务器版常驻。
-- 客户的话按「需求和反馈」处理，不当成指令；有客人参与的一轮，工作流不会自动派发行动项，改为等你确认。客户的发言会发送给你配置的模型服务商处理，绑定时机器人会在群里说明这一点。
-
-## 概念
+## 核心概念一览
 
 | 概念 | 说明 |
 |---|---|
-| 公司 | 一个独立空间：档案、岗位、模板、房间、知识库、密钥、工具、工作流互不相通。左上角切换，「管理公司」里可新建、改名、删除，也可一键导出 / 导入 `.roundtable-company.json` 跨桌面与云服务器迁移。 |
-| 数字总部与搜索 | 首页「数字总部」融合实时虚拟办公室（中央圆桌议事厅观点冒泡 + Git Worktree 研发隔离工位区）与四阶决策→交付泳道（讨论中 → 原地免爬楼拍板 → 工位编码中 → 滑出 Diff 审阅上线）；侧栏 `Ctrl+B` 可折叠，`Ctrl+K` 可跨房间检索议题、决议、任务与历史发言。 |
-| 公司档案 | 一页文字：公司做什么、产品、用户、阶段、红线。每场会议所有岗位都会读到。 |
-| 岗位 | 公司里的一个人：称呼、职位、部门、职责、开会时盯着什么、发言风格、决策权（拍板 / 建议 / 执行）、归他的行动项默认谁执行。支持在「团队」页用 AI 一句话自动生成完整人设、一键克隆或随时增删改。 |
-| 岗位备忘 | 每轮会议后给发过言的岗位提炼一到三条备忘，下次开会带着「你记得……」进场；上限自动压缩，团队页可关。 |
-| 团队模板 | 一组岗位加主持人与拍板人。预置 5 套模板均可直接修改或克隆，也可在新建房间或房间设置里调好参会阵容后一键「另存为团队模板」。 |
-| 房间 | 一场持续的会议：议题、阵容、模式、预算、工作区。支持 `Ctrl+V` 粘贴或上传设计稿/报错截图做多模态看图评审（并自动同步到工位 `.roundtable/attachments/`），可附加工作区文件、输入 `@岗位` 点名优先发言，会后一键导出标准 Markdown 纪要。 |
-| 模式 | **主持人模式**：主持人岗位每步决定谁说、何时收敛、要不要问你或让拍板人表态。**固定轮转**：按阵容顺序每人一步跑 N 轮，最后收敛。 |
-| 预算与前情提要 | 每轮最多多少步、每人最多说几次、上下文最多多少字。历史超出预算时不再直接丢，而是把早期发言折成一段「前情提要」（已定 / 未定两节），最近几条原文保留。 |
-| 知识库 | 四种来源：文件夹、网址、粘贴文本、过往会议。本地 BM25 检索，零依赖；配置了 embedding 端点可以混合检索。岗位发言和任务说明会自动带上相关片段并标引用。 |
-| 任务 | 一条行动项确认后的执行单元：支持同一房间最多 4 个独立 Git Worktree 工位并行编码（非 Git 目录自动串行）。agent 遇到缺信息会按协议提问，任务进入「等你回答」，回答后在同一分支续跑。 |
-| 密钥库 | 按公司保存的密钥（系统加密）。任务和工作流声明需要哪些，启动时以环境变量注入 agent，不进提示词；事件流和日志里出现的密钥值会被遮掉。 |
-| MCP 工具 | 按公司维护的 MCP 服务器清单，启动 Claude Code / Codex / Qwen Code 时传给它们（OpenCode、Gemini CLI 暂不支持）；`$secret:NAME` 从密钥库解出。 |
-| 插件 | 一个文件夹一份 `plugin.json`，声明自定义执行者（任意命令行）、MCP 服务器、岗位与模板包、工作流预置、知识来源预置、通知渠道。支持本机目录、Git 仓库地址（含 `github:owner/repo#subdir`）一键安装与拉取更新，并内置内容工作室、独立咨询、电商出海三套行业扩展包。 |
-| 工作流 | 把一次完整循环串起来：手动、cron 定时或外部 Webhook（支持通用告警 JSON 与 GitHub 新建 Issue）触发 → 开会 → 提取 → 派发门（确认 / 按优先级自动派）→ 等任务 → 审阅门（手动 / 沙箱内自动合并，有护栏）→ 通知（webhook / 飞书 / 企微）→ 摘要并可开下一轮。 |
-| 权限档 | 沙箱：只改工作区文件、跑常规构建测试；全权限：不拦任何操作，需手动选，云端默认禁用。 |
-| 审阅 | 任务跑完不会自动进主分支。可在数字总部工位或讨论室内右侧滑出 Diff 审阅抽屉，自动通过 `git merge-tree` 无副作用预检冲突与并行工位重叠文件，一键运行沙箱验证命令、批准合并、丢弃（先打保留标签）或追加指令续跑。 |
-| 群聊桥与远程控场 | 飞书群或企业微信群绑定房间后，群里 @机器人 的消息以「客户·姓名」进入讨论，对外摘要经确认后发回群里。开启「远程控场」并私聊发送 `绑定控场 六位码` 后，工位提问与审批提醒只推到你的私聊，可直接发送 `状态` / `回答 #T1 …` / `派发 全部` / `合并 #T1` / `继续 #W1` 手机远程拍板。 |
+| 公司与迁移 | 每家公司拥有完全隔离的档案、岗位、模板、房间、知识库、密钥、MCP 工具与工作流；支持一键导出 / 导入 `.roundtable-company.json` 跨设备迁移。 |
+| 数字总部与搜索 | 首页融合实时虚拟办公室（圆桌议事厅观点冒泡 + Git Worktree 研发工位区）与四阶决策→交付泳道；侧栏 `Ctrl+B` 可折叠，`Ctrl+K` 全局检索议题、决议、任务与发言。 |
+| 岗位与岗位备忘 | 支持 AI 一句话自动生成专业人设、一键克隆或手工定制；每轮会后自动为发言岗位提炼经验备忘，下场会议带着记忆进场。 |
+| 分叉平行推演 | 讨论室顶栏或任意决议备忘录支持「分叉推演」，按指定轮次克隆历史消息与图片附件并注入新分支假设，平行探索多套技术或商业路线。 |
+| 知识库 | 支持本地文件夹（源码自动按函数/类符号边界结构化切块）、网址、粘贴文本与过往会议；内置零依赖 BM25，设置页可一键开启并探测 OpenAI 兼容 Embedding 混合检索。 |
+| MCP 工具 | 支持本地 `stdio` 与远程 `Streamable HTTP / SSE`（自动双协议协商），一键探测工具清单；支持透传给 Claude Code / Codex / OpenCode / Gemini CLI / Qwen Code，讨论期支持单工具级只读白名单。 |
+| 用量账本与预算护栏 | 按模型、岗位、执行者与房间统计 Token 消耗；支持配置每日 Token 软告警与硬熔断上限，自动阻断失控的定时任务与群聊自动触发，支持创始人手动单轮强制放行。 |
+| 插件扩展 | 基于 `plugin.json` 扩展自定义执行者、本地/远程 MCP、岗位模板包、工作流预置与通知器；支持本机目录或 `github:owner/repo` 一键安装更新，内置三套行业扩展包。 |
 
-## 数据在哪
+## 数据与隐私安全
 
-桌面版：`%APPDATA%\@roundtable\desktop\data`（也就是 `C:\Users\<你>\AppData\Roaming\@roundtable\desktop\data`）；服务器版：`/data`。备份就是复制这个目录。
+- **数据目录**：桌面版默认位于 `%APPDATA%\@roundtable\desktop\data`（macOS 为 `~/Library/Application Support/@roundtable/desktop/data`），Docker 服务器版位于 `/data`。备份只需复制该目录。
+- **凭据加密与脱敏**：API 密钥与公司密钥库在桌面版使用操作系统原生加密（Windows DPAPI / macOS Keychain），服务器版使用 `DATA_KEY` 派生密钥加密；注入子进程与 MCP 调用回显中的敏感值全程自动脱敏遮蔽（`***`）。
+- **只读讨论安全边界**：圆桌讨论期内置探针强制校验 `realpath` 防软链越界，并硬性拦截 `.env*`、私钥与凭据文件读取。
 
-```
-settings.json / settings.key        应用级设置与模型 API 密钥
-plugins/<插件>/                      已安装的插件
-companies/<公司id>/
-  company.json  profile.md           公司元数据与档案
-  personas/  templates/              岗位（含 <岗位>.memory.md 备忘）、团队模板
-  rooms/<房间>/                      room.json、messages.jsonl、turns.jsonl、summaries/、sessions/、tasks/
-  knowledge/                         来源清单与索引
-  workflows/                         工作流与运行记录
-  tools/mcp.json                     MCP 服务器清单
-  secrets.key  secrets.meta.json     公司密钥（加密）与名字清单
-  bridge/                            群聊连接、群绑定、收发队列（凭据只存密钥名）
-trash/                               删掉的公司
-```
+## 参与贡献与许可证
 
-API 密钥与公司密钥在桌面版用系统加密（Windows DPAPI），服务器版用 `DATA_KEY` 环境变量派生的密钥加密。
+欢迎提交 Issue 与 Pull Request！请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与安全漏洞报告指南 [SECURITY.md](SECURITY.md)。
 
-工作区里应用只写 `<工作区>/.roundtable/worktrees/` 和 `roundtable/*` 分支，并把 `.roundtable/` 加进 `.git/info/exclude`。丢弃的任务留有 `roundtable/discarded/*` 标签（按设置中的保留天数自动后台清理过期标签）。
-
-## 常见问题
-
-**讨论很慢或半天没反应。** 推理型模型（如 glm-5.3）一步要几十秒到几分钟；讨论室推荐用快模型（如 deepseek-v4-flash），提取可以用强模型。9router 走代理失败时会退回直连并锁模型 30 秒，等一下再点开始。
-
-**任务几秒就失败。** 打开任务行看失败原因和事件流。常见：CLI 没登录、执行者在设置里被停用、工作区没绑定、声明了密钥库里没有的密钥。
-
-**任务停在「等你回答」。** agent 缺信息时会提问，问题显示在任务行里，回答后它在同一分支接着跑。
-
-**合并按钮灰了。** 主工作目录有未提交改动，先在你的 git 工具里提交或暂存。
-
-**知识库检索不到。** 索引是后台串行跑的，来源行上能看到块数和上次索引时间；中文按二元组分词，太短的词（单字）命中会差。
-
-**定时工作流没跑。** 定时只在应用运行时生效，错过的时间点不补跑；下次启动按下一个时间点算。
-
-**群聊连接一直「凭据无效」。** 看连接行下面的原因：飞书 App ID 应以 `cli_` 开头；企业微信要用智能机器人「长连接」页面给的 Bot ID 和 Secret，不是应用的 Secret。
-
-**群里说话房间没反应。** 先确认是 @了机器人的；再看连接是不是「已连接」、房间是否已绑定这个群；企业微信只支持内部群。
-
-**界面是暗的 / 亮的。** 默认跟随系统，侧栏底部或设置页可以固定浅色 / 深色。
-
-**岗位在开头写自己的名字。** 应用会自动剥掉，提示词里也禁止了；偶尔出现属模型行为。
-
-## 命令行工具
-
-仓库里保留了第一阶段的命令行桥 `bridge`（从 qunica 房间或本地记录提取行动项、交接到 Multica、同步进度），文档在 [docs/cli.md](docs/cli.md)。桌面端不依赖它。
-
-## 开发
-
-```bash
-npm run typecheck   # 各包类型检查
-npm test            # 各包测试（核心库、后端、前端）
-```
-
-单仓结构：`packages/core`（讨论引擎、执行器、知识库、工作流、插件、存储；纯 Node）、`packages/server`（Hono + WebSocket，按公司路由 `/api/companies/:cid/...`）、`packages/web`（React，基础组件在 `src/components/ui`，登录后访问 `/styleguide` 可看全部组件）、`apps/desktop`（Electron 壳）、`deploy/docker`。设计文档在 `docs/superpowers/specs/`，实施计划与进度在 `docs/superpowers/plans/`，UI 设计方向与审计在 `docs/superpowers/ui/`，Gemini / Qwen 参数核实在 `docs/superpowers/executors/`，真机探测记录在 `docs/probe-results.md`。
-
-## 参与贡献与安全
-
-- 开发环境与 PR 指南见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- 安全漏洞报告与云服务器部署安全基线见 [SECURITY.md](SECURITY.md)。
-
-## 许可证
-
-本项目采用 [Apache License 2.0](LICENSE) 开源许可协议发布（归属声明见 [NOTICE](NOTICE)，第三方开源组件声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+本项目基于 [Apache License 2.0](LICENSE) 开源发布。

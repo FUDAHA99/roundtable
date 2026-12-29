@@ -29,6 +29,7 @@ import { GitError, initEmptyWorkspace, WorkspaceInitError } from '@roundtable/co
 import { detectWorkspaceVerifyCommands } from '@roundtable/core/review/verify'
 import { EXTRACT_FILE, writeAtomic } from '@roundtable/core/store'
 import type { DataDir } from '@roundtable/core/store/data-dir'
+import { evaluateDailyBudget } from '@roundtable/core/store/usage-stats'
 import { COMPANY_PREFIX as P, rt, type CompanyEnv } from '../company-context.js'
 import { ApiError } from '../errors.js'
 
@@ -93,6 +94,15 @@ const RoomPatch = z.object({
   deciderPersonaId: z.string().min(1).nullable().optional(),
   mode: RoomModeSchema.optional(),
   budget: BudgetSchema.partial().optional(),
+})
+
+const RoomForkBody = z.object({
+  title: z.string().trim().max(120).optional(),
+  topic: z.string().max(20_000).optional(),
+  upToTurnId: z.string().min(1).optional(),
+  upToSeq: z.number().int().min(0).optional(),
+  branchNote: z.string().max(20_000).optional(),
+  autoStart: z.boolean().optional(),
 })
 
 const MessagesQuery = z.object({
@@ -370,6 +380,63 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
 
   app.get(`${P}/rooms/:id`, zValidator('param', IdParam, onInvalid), async (c) => c.json(await mustRoom(rt(c).data, c.req.valid('param').id)))
 
+  /** 从现有房间任意历史节点分叉克隆出平行讨论室（v1.3） */
+  app.post(`${P}/rooms/:id/fork`, zValidator('param', IdParam, onInvalid), zValidator('json', RoomForkBody, onInvalid), async (c) => {
+    const sourceId = c.req.valid('param').id
+    const body = c.req.valid('json')
+    const runtime = rt(c)
+    await mustRoom(runtime.data, sourceId)
+    let forked: Room
+    try {
+      forked = await runtime.data.forkRoom(sourceId, {
+        title: body.title,
+        topic: body.topic,
+        upToTurnId: body.upToTurnId,
+        upToSeq: body.upToSeq,
+        branchNote: body.branchNote,
+      })
+    } catch (e) {
+      throw ApiError.badRequest((e as Error).message, 'fork_failed')
+    }
+
+    let autoStarted = false
+    let autoStartBlockedReason: string | undefined
+    if (body.autoStart && forked.personaIds.length > 0 && (await llmReady())) {
+      const budgetRes = await evaluateDailyBudget({ data: runtime.data, tasks: runtime.tasks, trigger: 'manual' })
+      if (budgetRes.blocked) {
+        autoStartBlockedReason = budgetRes.reason
+      } else {
+        const started = new Promise<void>((resolve, reject) => {
+          const off = runtime.engine.on('status', (e) => {
+            if (e.roomId === forked.id && e.status === 'running') {
+              off()
+              resolve()
+            }
+          })
+          runtime.engine.start(forked.id).catch((err: Error) => {
+            off()
+            reject(err)
+          })
+        })
+        try {
+          await started
+          autoStarted = true
+          forked = await mustRoom(runtime.data, forked.id)
+        } catch (err) {
+          autoStartBlockedReason = (err as Error).message
+        }
+      }
+    }
+    return c.json(
+      {
+        room: forked,
+        autoStarted,
+        ...(autoStartBlockedReason ? { autoStartBlockedReason } : {}),
+      },
+      201,
+    )
+  })
+
   app.put(`${P}/rooms/:id`, zValidator('param', IdParam, onInvalid), zValidator('json', RoomPatch, onInvalid), async (c) => {
     const id = c.req.valid('param').id
     const patch = c.req.valid('json')
@@ -500,19 +567,26 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
   // ---------- 讨论控制 ----------
   app.post(`${P}/rooms/:id/engine/start`, zValidator('param', IdParam, onInvalid), async (c) => {
     const id = c.req.valid('param').id
-    const room = await mustRoom(rt(c).data, id)
-    if (rt(c).engine.isRunning(id)) throw ApiError.conflict('这个房间正在讨论中', 'room_running')
+    const runtime = rt(c)
+    const room = await mustRoom(runtime.data, id)
+    if (runtime.engine.isRunning(id)) throw ApiError.conflict('这个房间正在讨论中', 'room_running')
     if (room.personaIds.length === 0) throw ApiError.badRequest('房间阵容为空，先选几个岗位', 'empty_roster')
     await assertLlmReady()
+    const rawBody = (await c.req.json().catch(() => undefined)) as { force?: unknown } | undefined
+    const force = rawBody?.force === true || c.req.query('force') === '1'
+    const budgetRes = await evaluateDailyBudget({ data: runtime.data, tasks: runtime.tasks, trigger: 'manual', force })
+    if (budgetRes.blocked) {
+      throw new ApiError(429, 'daily_budget_exceeded', budgetRes.reason ?? '已触发每日 Token 预算护栏')
+    }
     // 开一轮是长任务：这里只等它真正启动（状态变 running），之后靠 WebSocket 推进度
     const started = new Promise<void>((resolve, reject) => {
-      const off = rt(c).engine.on('status', (e) => {
+      const off = runtime.engine.on('status', (e) => {
         if (e.roomId === id && e.status === 'running') {
           off()
           resolve()
         }
       })
-      rt(c).engine.start(id).catch((e: Error) => {
+      runtime.engine.start(id).catch((e: Error) => {
         off()
         reject(e)
       })
@@ -522,7 +596,7 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     } catch (e) {
       throw ApiError.conflict((e as Error).message, 'start_failed')
     }
-    const after = await mustRoom(rt(c).data, id)
+    const after = await mustRoom(runtime.data, id)
     return c.json({ ok: true, turnId: after.currentTurnId }, 202)
   })
 
@@ -535,10 +609,17 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
 
   app.post(`${P}/rooms/:id/engine/resume`, zValidator('param', IdParam, onInvalid), async (c) => {
     const id = c.req.valid('param').id
-    await mustRoom(rt(c).data, id)
+    const runtime = rt(c)
+    await mustRoom(runtime.data, id)
     await assertLlmReady()
+    const rawBody = (await c.req.json().catch(() => undefined)) as { force?: unknown } | undefined
+    const force = rawBody?.force === true || c.req.query('force') === '1'
+    const budgetRes = await evaluateDailyBudget({ data: runtime.data, tasks: runtime.tasks, trigger: 'manual', force })
+    if (budgetRes.blocked) {
+      throw new ApiError(429, 'daily_budget_exceeded', budgetRes.reason ?? '已触发每日 Token 预算护栏')
+    }
     try {
-      await rt(c).engine.resume(id)
+      await runtime.engine.resume(id)
     } catch (e) {
       throw ApiError.conflict((e as Error).message, 'resume_failed')
     }

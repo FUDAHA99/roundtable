@@ -636,5 +636,10 @@
 
 @media (max-width: 768px) {
   .header, .footer { padding: 10px 12px; }
+  .header { max-height: 52%; }
+  .footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .line, .filePillsBar, .deliverableToolbar, .deliverableContent { padding-left: 12px; padding-right: 12px; }
+  .filePillsBar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .filePillsBar::-webkit-scrollbar { display: none; }
+  .continueInput, .compactInput { font-size: 16px !important; }
 }

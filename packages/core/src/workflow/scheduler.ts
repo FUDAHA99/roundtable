@@ -57,7 +57,7 @@ export class WorkflowScheduler {
           continue
         }
         try {
-          await this.deps.runner.start(wf.id)
+          await this.deps.runner.start(wf.id, undefined, { trigger: 'auto' })
           started.push(wf.id)
           this.log(`定时启动工作流「${wf.name}」`)
         } catch (e) {

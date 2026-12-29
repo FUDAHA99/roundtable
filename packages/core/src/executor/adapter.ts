@@ -40,6 +40,8 @@ export type Command = {
   env?: Record<string, string>
   /** 启动前要写好的文件（路径 → 内容），声明式执行者用它把提示词落成文件 */
   files?: Record<string, string>
+  /** 子进程退出后立即销毁的临时文件路径（例如含已解出凭据的临时 MCP 配置文件） */
+  cleanupFiles?: string[]
 }
 
 /** 适配器解析时可跨行携带的状态（例如拼接流式分片、记住会话 id） */

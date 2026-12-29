@@ -5,15 +5,21 @@ import { z } from 'zod'
 
 const IsoDate = z.string().min(1)
 
-export const PlatformSchema = z.enum(['feishu', 'wecom', 'fake'])
+export const PlatformSchema = z.enum(['feishu', 'wecom', 'telegram', 'fake'])
 export type Platform = z.infer<typeof PlatformSchema>
 
-export const PLATFORM_LABELS: Record<Platform, string> = { feishu: '飞书', wecom: '企业微信', fake: '测试平台' }
+export const PLATFORM_LABELS: Record<Platform, string> = {
+  feishu: '飞书',
+  wecom: '企业微信',
+  telegram: 'Telegram',
+  fake: '测试平台',
+}
 
 /** 平台凭据只存公司密钥名（$secret 的名字），不存值 */
 export const CONNECTION_SECRET_KEYS: Record<Platform, readonly string[]> = {
   feishu: ['appId', 'appSecret'],
   wecom: ['botId', 'botSecret'],
+  telegram: ['botToken'],
   fake: [],
 }
 

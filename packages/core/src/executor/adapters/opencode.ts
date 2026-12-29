@@ -1,4 +1,5 @@
 import { oneLine, type ExecutorAdapter } from '../adapter.js'
+import { opencodeMcpEnv } from '../mcp.js'
 import type { RunEventDraft } from '../types.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -14,7 +15,8 @@ export const opencodeAdapter: ExecutorAdapter = {
     if (input.resume) args.push('-s', input.resume.agentSessionId)
     // 本机 run --help 只列出 message 位置参数，按该入口传入提示词。
     args.push(input.prompt)
-    return { bin: entry.bin, args, stdin: input.prompt }
+    const env = input.mcpServers?.length ? opencodeMcpEnv(input.mcpServers) : undefined
+    return { bin: entry.bin, args, stdin: input.prompt, ...(env && Object.keys(env).length > 0 ? { env } : {}) }
   },
 
   parseLine(line, state) {

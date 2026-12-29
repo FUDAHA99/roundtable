@@ -1,12 +1,12 @@
 import { companyPath } from '../stores/company'
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError } from '../api/client'
 import { describeError } from '../api/errors'
 import { normalizeBindingCommand } from '../lib/bridgeBinding'
 import { applyMentionPick, filterMentionPersonas, findActiveMention, type MentionRange } from '../lib/mentionInput'
 import { useShell } from '../components/shell/ShellContext'
-import { PLATFORM_LABELS, personaColor, statusLabels, type Message, type MessageAttachment, type Persona, type Task, type Turn } from '../api/types'
+import { PLATFORM_LABELS, personaColor, statusLabels, type Message, type MessageAttachment, type Persona, type Room, type Task, type Turn } from '../api/types'
 import { emptyRoomBridge, useBridgeStore } from '../stores/bridge'
 import { healthTone, healthLabels } from '../components/BridgeHealth'
 import type { connectWs } from '../api/ws'
@@ -19,7 +19,7 @@ import { useRoundtableStore } from '../stores/roundtable'
 import { useSettingsStore } from '../stores/settings'
 import { useSummariesStore } from '../stores/summaries'
 import { useTasksStore } from '../stores/tasks'
-import { Button, Dialog, EmptyState, IconButton, Icon, InlineAlert, Panel, StatusBadge, Textarea } from '../components/ui'
+import { Button, Dialog, EmptyState, Field, IconButton, Icon, InlineAlert, Input, Panel, Select, StatusBadge, Switch, Textarea } from '../components/ui'
 import styles from './RoomPage.module.css'
 
 const endReasons: Record<NonNullable<Turn['endReason']>, string> = { converged: '收敛', budget: '预算用尽', user_stop: '已结束', error: '出错' }
@@ -32,6 +32,8 @@ type Props = {
 }
 type DisplayMessage = Pick<Message, 'id' | 'senderId' | 'senderName' | 'senderType' | 'content' | 'createdAt' | 'kind' | 'refs' | 'origin' | 'attachments' | 'toolCalls'> & {
   roomId?: string
+  seq?: number
+  turnId?: string
   activeTool?: ActiveToolCall
 }
 
@@ -62,6 +64,7 @@ function MessageBubble({
   reviewReadyTask,
   onStart,
   onOpenReview,
+  onForkAt,
   onPreviewImage,
 }: {
   message: DisplayMessage
@@ -74,6 +77,7 @@ function MessageBubble({
   reviewReadyTask?: Task
   onStart?: () => void
   onOpenReview?: (task: Task) => void
+  onForkAt?: (opts: { upToSeq?: number; upToTurnId?: string }) => void
   onPreviewImage?: (img: { name: string; url: string }) => void
 }) {
   if (message.kind === 'digest') {
@@ -134,11 +138,23 @@ function MessageBubble({
           {isConvergence && (
             <div className={styles.memoHeader}>
               <span className={styles.messageLabel}>✦ 圆桌决议备忘录</span>
-              {reviewReadyTask && onOpenReview && !reviewReadyTask.inPlace && (
-                <button type="button" className={styles.memoReviewBtn} onClick={() => onOpenReview(reviewReadyTask)}>
-                  展开工位代码变更{stat ? ` (+${stat.insertions}/-${stat.deletions})` : ''} →
-                </button>
-              )}
+              <div className={styles.memoHeaderActions}>
+                {onForkAt && (message.seq || message.turnId) && (
+                  <button
+                    type="button"
+                    className={styles.memoForkBtn}
+                    title="以此轮结论为基线分叉出一间平行讨论室，推演对比另一套方案"
+                    onClick={() => onForkAt({ upToSeq: message.seq, upToTurnId: message.turnId })}
+                  >
+                    ⑂ 从此轮分叉推演
+                  </button>
+                )}
+                {reviewReadyTask && onOpenReview && !reviewReadyTask.inPlace && (
+                  <button type="button" className={styles.memoReviewBtn} onClick={() => onOpenReview(reviewReadyTask)}>
+                    展开工位代码变更{stat ? ` (+${stat.insertions}/-${stat.deletions})` : ''} →
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {isQuestion && <span className={styles.messageLabel}>⏳ 主持人提问，请拍板回复</span>}
@@ -176,6 +192,7 @@ export function RoomPage(props: Props) {
 }
 
 function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTask }: Props) {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const bridge = useBridgeStore((state) => state.rooms[roomId] ?? emptyRoomBridge)
   useEffect(() => {
@@ -215,7 +232,17 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [budgetExceededAction, setBudgetExceededAction] = useState<'start' | 'resume' | null>(null)
   const [modelError, setModelError] = useState('')
+  const [forkDialog, setForkDialog] = useState<{
+    title: string
+    baseline: string
+    upToSeq?: number
+    branchNote: string
+    autoStart: boolean
+  } | null>(null)
+  const [forking, setForking] = useState(false)
+  const [forkError, setForkError] = useState('')
   const settings = useSettingsStore((state) => state.settings)
   const loadSettings = useSettingsStore((state) => state.load)
   useEffect(() => { void loadSettings().catch(() => {}) }, [loadSettings])
@@ -370,26 +397,93 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
   }
 
-  async function control(action: string) {
+  async function control(action: string, forceBudget = false) {
     if (busyCommand.current) return
     if ((action === 'start' || action === 'resume') && noModel) return
     busyCommand.current = true
     setControlsOpen(false)
     setCommand(action)
     setActionError('')
+    setBudgetExceededAction(null)
     if (action === 'start' || action === 'resume') setModelError('')
     try {
-      await api(`${companyPath()}/rooms/${encodeURIComponent(roomId)}/engine/${action}`, { method: 'POST' })
+      await api(`${companyPath()}/rooms/${encodeURIComponent(roomId)}/engine/${action}`, {
+        method: 'POST',
+        ...(forceBudget ? { body: JSON.stringify({ force: true }) } : {}),
+      })
       if (active.current) await refresh()
     } catch (error) {
       if (active.current) {
         if (error instanceof ApiError && error.code === 'llm_not_configured') void loadSettings().catch(() => {})
-        if (error instanceof ApiError && (error.code === 'llm_unreachable' || error.code === 'llm_not_configured')) setModelError(describeError(error))
-        else setActionError(describeError(error))
+        if (error instanceof ApiError && error.code === 'daily_budget_exceeded' && (action === 'start' || action === 'resume')) {
+          setBudgetExceededAction(action)
+          setActionError(describeError(error))
+        } else if (error instanceof ApiError && (error.code === 'llm_unreachable' || error.code === 'llm_not_configured')) {
+          setModelError(describeError(error))
+        } else {
+          setActionError(describeError(error))
+        }
       }
     } finally {
       busyCommand.current = false
       if (active.current) setCommand('')
+    }
+  }
+
+  function openForkDialog(preset?: { upToSeq?: number; upToTurnId?: string }) {
+    if (!room) return
+    setControlsOpen(false)
+    setForkError('')
+    setForkDialog({
+      title: `${room.title} · 方案 B 推演`,
+      baseline: preset?.upToTurnId ? `turn:${preset.upToTurnId}` : preset?.upToSeq ? `seq:${preset.upToSeq}` : 'latest',
+      upToSeq: preset?.upToSeq,
+      branchNote: '',
+      autoStart: !noModel,
+    })
+  }
+
+  async function submitFork(event: FormEvent) {
+    event.preventDefault()
+    if (!forkDialog || forking || !room) return
+    setForking(true)
+    setForkError('')
+    try {
+      const payload: {
+        title?: string
+        upToTurnId?: string
+        upToSeq?: number
+        branchNote?: string
+        autoStart?: boolean
+      } = {
+        title: forkDialog.title.trim() || `${room.title} · 分叉推演`,
+        ...(forkDialog.branchNote.trim() ? { branchNote: forkDialog.branchNote.trim() } : {}),
+        autoStart: forkDialog.autoStart && !noModel,
+      }
+      if (forkDialog.baseline.startsWith('turn:')) {
+        payload.upToTurnId = forkDialog.baseline.slice(5)
+      } else if (forkDialog.baseline.startsWith('seq:')) {
+        payload.upToSeq = Number(forkDialog.baseline.slice(4))
+      }
+      const res = await api<{ room: Room; autoStarted: boolean; autoStartBlockedReason?: string }>(
+        `${companyPath()}/rooms/${encodeURIComponent(roomId)}/fork`,
+        { method: 'POST', body: JSON.stringify(payload) },
+      )
+      if (!active.current) return
+      useRoundtableStore.getState().upsertRoom(res.room)
+      setForkDialog(null)
+      onToast(
+        res.autoStartBlockedReason
+          ? `已创建分叉讨论室（未自动开会：${res.autoStartBlockedReason}）`
+          : res.autoStarted
+            ? '已创建分叉讨论室并自动开始推演'
+            : '已创建分叉讨论室',
+      )
+      void navigate(`/rooms/${encodeURIComponent(res.room.id)}`)
+    } catch (cause) {
+      if (active.current) setForkError(describeError(cause))
+    } finally {
+      if (active.current) setForking(false)
     }
   }
 
@@ -561,6 +655,16 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
           <StatusBadge tone={room.status === 'paused' ? 'warning' : ['running', 'converging', 'extracting'].includes(room.status) ? 'info' : 'neutral'} dot={room.status === 'running'}>
             {statusLabels[room.status]}
           </StatusBadge>
+          {room.forkedFrom && (
+            <Link
+              to={`/rooms/${encodeURIComponent(room.forkedFrom.roomId)}`}
+              className={styles.forkSourceTag}
+              title={`分叉自「${room.forkedFrom.roomTitle}」（继承前 ${room.forkedFrom.upToSeq} 条发言），点击跳回源房间对比`}
+            >
+              <Icon name="fork" />
+              分叉自 {room.forkedFrom.roomTitle}
+            </Link>
+          )}
           {room.workspace && (
             <span className={styles.workspaceTag} title={room.workspace.path}>
               <Icon name="folder" />
@@ -590,6 +694,7 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
           <div className={styles.controlsWrap} ref={controls}>
             <IconButton ref={moreRef} size="sm" className={styles.controlsToggle} label="讨论控制菜单" aria-expanded={controlsOpen} aria-controls="discussion-controls" onClick={() => setControlsOpen(!controlsOpen)}><Icon name="menu" /></IconButton>
             <div id="discussion-controls" className={`${styles.controls} ${controlsOpen ? styles.controlsOpen : ''}`}>
+              <Button size="sm" type="button" variant="ghost" icon={<Icon name="fork" />} disabled={loading} title="复制当前阵容与上下文，分叉出平行房间推演另一套方案" onClick={() => openForkDialog()}>分叉推演</Button>
               <Button size="sm" type="button" variant="ghost" icon={<Icon name="download" />} disabled={exporting || loading} onClick={() => void exportMarkdown()}>{exporting ? '导出中…' : '导出纪要'}</Button>
               {(room.status === 'idle' || room.status === 'ended') && <Button size="sm" type="button" variant="primary" icon={<Icon name="play" />} disabled={Boolean(command) || loading || noModel} title={noModel ? '先在设置里选择讨论模型' : undefined} onClick={() => void control('start')}>{command === 'start' ? '正在开始…' : '开始讨论'}</Button>}
               {room.status === 'running' && <><Button size="sm" type="button" icon={<Icon name="pause" />} disabled={Boolean(command)} onClick={() => void control('pause')}>暂停</Button><Button size="sm" type="button" variant="secondary" disabled={Boolean(command)} onClick={() => void control('converge')}>要求收敛</Button></>}
@@ -603,7 +708,34 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
 
       {modelError && <div className={styles.alertStrip}><InlineAlert tone="danger">{modelError} <Link to="/settings">去设置检查</Link></InlineAlert></div>}
       {loadError && <div className={styles.alertStrip}><InlineAlert tone="danger" actions={<Button size="sm" onClick={() => void refresh()}>重新加载</Button>}>{loadError}</InlineAlert></div>}
-      {actionError && <div className={styles.alertStrip}><InlineAlert tone="danger" actions={<IconButton label="关闭错误提示" size="sm" variant="ghost" onClick={() => setActionError('')}><Icon name="x" /></IconButton>}>{actionError}</InlineAlert></div>}
+      {actionError && (
+        <div className={styles.alertStrip}>
+          <InlineAlert
+            tone={budgetExceededAction ? 'warning' : 'danger'}
+            actions={
+              budgetExceededAction ? (
+                <>
+                  <Button size="sm" variant="primary" disabled={Boolean(command)} onClick={() => void control(budgetExceededAction, true)}>
+                    本轮强制放行
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => void navigate('/usage')}>
+                    去调整预算
+                  </Button>
+                  <IconButton label="关闭提示" size="sm" variant="ghost" onClick={() => { setActionError(''); setBudgetExceededAction(null) }}>
+                    <Icon name="x" />
+                  </IconButton>
+                </>
+              ) : (
+                <IconButton label="关闭错误提示" size="sm" variant="ghost" onClick={() => setActionError('')}>
+                  <Icon name="x" />
+                </IconButton>
+              )
+            }
+          >
+            {actionError}
+          </InlineAlert>
+        </div>
+      )}
       {notice && <div className={styles.alertStrip}><InlineAlert tone="info">{notice}</InlineAlert></div>}
       {summaryError && <div className={styles.alertStrip}><InlineAlert tone="danger" actions={<Button size="sm" onClick={() => setSummaryReload((value) => value + 1)}>重试</Button>}>前情提要加载失败：{summaryError}</InlineAlert></div>}
 
@@ -695,6 +827,7 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
                 reviewReadyTask={reviewReadyTask}
                 onStart={() => void control('start')}
                 onOpenReview={onReviewTask}
+                onForkAt={openForkDialog}
                 onPreviewImage={setLightbox}
               />
             ))}
@@ -832,6 +965,66 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
       </form>
 
       {attaching && room.workspace && <WorkspaceFilePicker roomId={roomId} open={attaching} onClose={() => setAttaching(false)} onAttached={(msg, count) => { acceptMessage(msg); scrollToBottom(); onToast(`已附加 ${count} 个工作区文件`) }} />}
+      {forkDialog && (
+        <Dialog
+          open
+          title="分叉平行推演室"
+          description="完整继承本房间的参会岗位阵容、工作区与历史讨论上下文，克隆出独立分支推演另一套备选方案。"
+          onClose={() => { if (!forking) setForkDialog(null) }}
+        >
+          <form className={styles.forkForm} onSubmit={(e) => void submitFork(e)}>
+            <Field label="新分叉讨论室标题">
+              <Input
+                required
+                maxLength={120}
+                value={forkDialog.title}
+                onChange={(e) => setForkDialog({ ...forkDialog, title: e.target.value })}
+              />
+            </Field>
+            <Field label="历史上下文截断节点">
+              <Select
+                value={forkDialog.baseline}
+                onChange={(e) => setForkDialog({ ...forkDialog, baseline: e.target.value })}
+              >
+                <option value="latest">继承当前全部发言（共 {messages.length} 条）</option>
+                {forkDialog.upToSeq !== undefined && forkDialog.baseline === `seq:${forkDialog.upToSeq}` && (
+                  <option value={`seq:${forkDialog.upToSeq}`}>截断至所选备忘录节点（前 {forkDialog.upToSeq} 条发言）</option>
+                )}
+                {turns.map((t, idx) => (
+                  <option key={t.id} value={`turn:${t.id}`}>
+                    截断至第 {idx + 1} 轮结束（{t.steps} 步{t.endReason ? ` · ${endReasons[t.endReason]}` : ''}）
+                  </option>
+                ))}
+                <option value="seq:0">仅复制议题与阵容（清空历史消息从零重推）</option>
+              </Select>
+            </Field>
+            <Field label="本分支推演假设 / 转向指令（可选，作为创始人首条发言注入）">
+              <Textarea
+                rows={3}
+                value={forkDialog.branchNote}
+                onChange={(e) => setForkDialog({ ...forkDialog, branchNote: e.target.value })}
+                placeholder="例如：这一分支我们假设完全不上云端数据库，改用纯本地 SQLite + 导出文件方案，重新评估架构成本与风险。"
+              />
+            </Field>
+            {!noModel && (
+              <Switch
+                checked={forkDialog.autoStart}
+                onChange={() => setForkDialog({ ...forkDialog, autoStart: !forkDialog.autoStart })}
+                label="创建后立即自动开启新一轮圆桌推演"
+              />
+            )}
+            {forkError && <InlineAlert tone="danger">{forkError}</InlineAlert>}
+            <div className={styles.forkDialogActions}>
+              <Button variant="primary" type="submit" busy={forking} disabled={!forkDialog.title.trim()}>
+                创建分叉房间
+              </Button>
+              <Button variant="ghost" type="button" disabled={forking} onClick={() => setForkDialog(null)}>
+                取消
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
       {lightbox && (
         <Dialog open title={lightbox.name} onClose={() => setLightbox(null)}>
           <img src={lightbox.url} alt={lightbox.name} className={styles.lightboxImg} />

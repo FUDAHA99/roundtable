@@ -21,14 +21,14 @@ export type ControlCommand =
   | { kind: 'discard'; target: string }
   | { kind: 'continue_workflow'; target: string }
 
-/** 识别私聊「绑定控场 123456」或「控场绑定 123456」（兼容全角数字与开头 @机器人） */
+/** 识别私聊「绑定控场 123456」「控场绑定 123456」或 Telegram「/control 123456」（兼容全角数字与开头 @机器人） */
 export function parseControlBindCommand(text: string, opts: { gluedMention?: boolean } = {}): string | undefined {
   if (text.length > 120) return undefined
   const normalized = text.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).trim()
   const withoutMention = opts.gluedMention
-    ? normalized.replace(/^[@＠][^\s@＠]+?(?=(?:绑定控场|控场绑定)|\s)/u, '').trim()
+    ? normalized.replace(/^[@＠][^\s@＠]+?(?=(?:绑定控场|控场绑定|\/control|\/bind_control)|\s)/iu, '').trim()
     : normalized.replace(/^(?:[@＠][^\s@＠，、：:,;；]+\s*)+/u, '').trim()
-  const m = withoutMention.match(/^(?:绑定控场|控场绑定)[\s:：,，、]*(\d{6})[\s。！!.]*$/u)
+  const m = withoutMention.match(/^\/?(?:绑定控场|控场绑定|control(?:@[A-Za-z0-9_]{3,64})?|bind_control(?:@[A-Za-z0-9_]{3,64})?)[\s:：,，、]*(\d{6})[\s。！!.]*$/iu)
   return m?.[1]
 }
 
@@ -52,7 +52,9 @@ export function parseControlCommand(raw: string): ControlCommand | undefined {
     .replace(/，/g, ',')
     .trim()
   if (!text) return undefined
-  const body = text.startsWith('/') ? text.slice(1).trim() : text
+  const rawBody = text.startsWith('/') ? text.slice(1).trim() : text
+  // 兼容 Telegram 群聊斜杠命令自动附加的 @BotUsername（例如 `/status@MyBot` 或 `/merge@MyBot #T1`）
+  const body = rawBody.replace(/^([A-Za-z_]+)@[A-Za-z0-9_]{3,64}(?=\s|$)/, '$1')
 
   if (/^(?:状态|待办|status)$/iu.test(body)) {
     return { kind: 'status' }

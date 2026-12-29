@@ -102,6 +102,9 @@
   .drawer.drawerOpen { display: block; }
   .drawerHeading { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
 }
+@media (max-width: 900px) {
+  .mainStageSplit > .roomView { display: none; }
+}
 @media (max-width: 768px) {
   .floatingSheet { margin: 0; border-radius: 0; border: 0; box-shadow: none; }
   .columnsCollapsed .floatingSheet { margin-left: 0; }
@@ -114,9 +117,10 @@
   .collapsedBar, .collapseBtn { display: none; }
   .discussion { height: 100%; padding-bottom: env(safe-area-inset-bottom); }
   .content { padding-bottom: env(safe-area-inset-bottom); }
-  .sidebar, .drawer { position: fixed; top: var(--titlebar-offset); bottom: 0; width: min(88vw, 300px); z-index: calc(var(--z-drawer) + 1); padding-top: max(var(--space-3), env(safe-area-inset-top)); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); box-shadow: var(--shadow-dialog); background: var(--sheet-bg); }
+  .sidebar, .drawer { position: fixed; top: var(--titlebar-offset); bottom: 0; z-index: calc(var(--z-drawer) + 1); padding-top: max(var(--space-3), env(safe-area-inset-top)); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); box-shadow: var(--shadow-dialog); background: var(--sheet-bg); }
+  .sidebar { width: min(86vw, 290px); }
+  .drawer { width: min(96vw, 408px); right: 0; padding-right: max(var(--panel-padding), env(safe-area-inset-right)); }
   .sidebar, .sidebarHiddenDesktop { display: none; left: 0; padding-left: max(var(--space-3), env(safe-area-inset-left)); }
-  .drawer { padding-right: max(var(--panel-padding), env(safe-area-inset-right)); }
   .sidebar.drawerOpen { display: flex; }
   .drawerClose { display: inline-flex; }
   .welcome { padding: var(--space-3); }

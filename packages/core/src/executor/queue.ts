@@ -14,7 +14,7 @@ import type { ExecutorAdapter, ExecutorEntry } from './adapter.js'
 import type { StagedTaskAttachment } from './brief.js'
 import { BUILTIN_WRITER_ID, type BuiltinDeliverableRunner } from './builtin-writer.js'
 import { composeAnswerInstruction, detectHelpRequest } from './help.js'
-import { SECRET_REF_RE, type ResolvedMcpServer } from './mcp.js'
+import { extractSensitiveMcpValues, SECRET_REF_RE, type ResolvedMcpServer } from './mcp.js'
 import { runAgentProcess } from './process.js'
 import { createRedactor, redactEvent } from './redact.js'
 import {
@@ -602,7 +602,11 @@ export class TaskQueue {
       else return void (await fail(`缺少密钥：${ref}（执行者环境变量 ${k} 引用）`))
     }
     const command = { ...command0, env: { ...adapterEnv, ...secretEnv } }
-    const redactAll = createRedactor([...Object.values(secretEnv), ...Object.values(refValues).filter((v): v is string => !!v), ...mcpServers.flatMap((s) => Object.values(s.env))])
+    const redactAll = createRedactor([
+      ...Object.values(secretEnv),
+      ...Object.values(refValues).filter((v): v is string => !!v),
+      ...extractSensitiveMcpValues(mcpServers),
+    ])
 
     const startedAt = this.now().toISOString()
     const redact = redactAll
@@ -769,7 +773,7 @@ export class TaskQueue {
               },
               entry,
             )
-            const fixCmd = { ...fixCmd0, env: { ...adapterEnv, ...secretEnv } }
+            const fixCmd = { ...fixCmd0, env: { ...adapterEnv, ...(fixCmd0.env ?? {}), ...secretEnv } }
             const fixRun: Run = {
               id: fixRunId,
               taskId: activeTask.id,
