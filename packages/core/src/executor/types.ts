@@ -71,7 +71,9 @@ export type TaskDeliverable = z.infer<typeof TaskDeliverableSchema>
 export const TaskResultSchema = z.object({
   /** agent 的最后一条消息 */
   summary: z.string().default(''),
-  diffStat: z.object({ files: z.number().int().min(0), insertions: z.number().int().min(0), deletions: z.number().int().min(0) }).default({ files: 0, insertions: 0, deletions: 0 }),
+  diffStat: z
+    .object({ files: z.number().int().min(0), insertions: z.number().int().min(0), deletions: z.number().int().min(0) })
+    .default({ files: 0, insertions: 0, deletions: 0 }),
   changedFiles: z.array(z.string()).default([]),
   exitCode: z.number().int().nullable(),
   durationMs: z.number().int().min(0),

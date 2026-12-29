@@ -68,7 +68,12 @@ export function registerKnowledgeRoutes(app: Hono<CompanyEnv>): void {
 
   app.post(`${K}/sources/:id/reindex`, zValidator('param', IdParam, onInvalid), (c) => {
     try {
-      void rt(c).knowledge.reindex(c.req.valid('param').id).catch(() => undefined)
+      const id = c.req.valid('param').id
+      void rt(c)
+        .knowledge.reindex(id)
+        .catch((err: unknown) => {
+          console.warn(`[roundtable] 重建知识来源 ${id} 索引失败：${(err as Error).message}`)
+        })
     } catch (e) {
       throw toApiError(e)
     }
@@ -76,15 +81,27 @@ export function registerKnowledgeRoutes(app: Hono<CompanyEnv>): void {
   })
 
   app.post(`${K}/reindex`, (c) => {
-    void rt(c).knowledge.reindex().catch(() => undefined)
+    void rt(c)
+      .knowledge.reindex()
+      .catch((err: unknown) => {
+        console.warn(`[roundtable] 重建全部知识来源索引失败：${(err as Error).message}`)
+      })
     return c.json({ ok: true }, 202)
   })
 
-  app.get(`${K}/search`, zValidator('query', z.object({ q: z.string().min(1, '检索词不能为空'), limit: z.coerce.number().int().min(1).max(50).default(6) }), onInvalid), async (c) => {
-    const { q, limit } = c.req.valid('query')
-    const hits = await rt(c).knowledge.search(q, limit)
-    return c.json({ hits: hits.map(({ id, ...rest }) => ({ chunkId: id, ...rest })) })
-  })
+  app.get(
+    `${K}/search`,
+    zValidator(
+      'query',
+      z.object({ q: z.string().min(1, '检索词不能为空'), limit: z.coerce.number().int().min(1).max(50).default(6) }),
+      onInvalid,
+    ),
+    async (c) => {
+      const { q, limit } = c.req.valid('query')
+      const hits = await rt(c).knowledge.search(q, limit)
+      return c.json({ hits: hits.map(({ id, ...rest }) => ({ chunkId: id, ...rest })) })
+    },
+  )
 
   app.get(`${K}/status`, (c) => c.json(rt(c).knowledge.status()))
 

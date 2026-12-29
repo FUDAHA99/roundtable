@@ -5,9 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  createFileSource, parseJsonlTranscript, parseMarkdownTranscript, renderTranscriptMarkdown,
-} from '../src/source/file.js'
+import { createFileSource, parseJsonlTranscript, parseMarkdownTranscript, renderTranscriptMarkdown } from '../src/source/file.js'
 
 const dirs: string[] = []
 async function tmp(): Promise<string> {
@@ -22,7 +20,10 @@ test('parseMarkdownTranscript 解析标题、发言人和角色', async () => {
   const t = parseMarkdownTranscript(md)
   assert.equal(t.title, 'STW 支付方案讨论')
   assert.equal(t.messages.length, 5)
-  assert.deepEqual(t.messages.map((m) => m.role), ['human', 'moderator', 'agent', 'agent', 'moderator'])
+  assert.deepEqual(
+    t.messages.map((m) => m.role),
+    ['human', 'moderator', 'agent', 'agent', 'moderator'],
+  )
   assert.equal(t.messages[2].speaker, '技术视角')
   assert.match(t.messages[2].text, /out_trade_no/)
 })
@@ -34,7 +35,9 @@ test('parseMarkdownTranscript 没有标题时用默认', () => {
 })
 
 test('parseJsonlTranscript 首行可为标题', () => {
-  const t = parseJsonlTranscript('{"title":"T"}\n{"speaker":"A","role":"agent","text":"x"}\n\n{"speaker":"我","role":"human","text":"y","at":"2026-09-28T00:00:00Z"}')
+  const t = parseJsonlTranscript(
+    '{"title":"T"}\n{"speaker":"A","role":"agent","text":"x"}\n\n{"speaker":"我","role":"human","text":"y","at":"2026-09-28T00:00:00Z"}',
+  )
   assert.equal(t.title, 'T')
   assert.equal(t.messages.length, 2)
   assert.equal(t.messages[1].at, '2026-09-28T00:00:00Z')
@@ -62,7 +65,10 @@ test('parseMarkdownTranscript 去掉开头的 UTF-8 BOM', () => {
 
 test('parseMarkdownTranscript 只有空白的 "## " 不算发言人，制表符分隔算', () => {
   const t = parseMarkdownTranscript('## A\n第一段\n##   \n第二段\n##\tB\n第三段')
-  assert.deepEqual(t.messages.map((m) => m.speaker), ['A', 'B'])
+  assert.deepEqual(
+    t.messages.map((m) => m.speaker),
+    ['A', 'B'],
+  )
   assert.match(t.messages[0].text, /第一段[\s\S]*第二段/)
   assert.equal(t.messages[1].text, '第三段')
 })

@@ -2,11 +2,7 @@
 import type { Hono } from 'hono'
 import type { Workflow } from '@roundtable/core/workflow/types'
 import { WorkflowError } from '@roundtable/core/workflow/store'
-import {
-  constantTimeTokenEquals,
-  MAX_WEBHOOK_BYTES,
-  parseWebhookPayload,
-} from '@roundtable/core/workflow/webhook'
+import { constantTimeTokenEquals, MAX_WEBHOOK_BYTES, parseWebhookPayload } from '@roundtable/core/workflow/webhook'
 import type { CompanyRuntime, CompanyRuntimes } from '../companies.js'
 import type { CompanyEnv } from '../company-context.js'
 import { ApiError } from '../errors.js'
@@ -34,7 +30,11 @@ async function readBoundedText(req: Request, maxBytes: number): Promise<string> 
       if (!value) continue
       total += value.byteLength
       if (total > maxBytes) {
-        await reader.cancel().catch(() => {})
+        try {
+          await reader.cancel()
+        } catch {
+          // 流在超限时已被对端关闭可忽略
+        }
         throw new ApiError(413, 'payload_too_large', `Webhook 请求体不能超过 ${Math.floor(maxBytes / 1024)} KB`)
       }
       chunks.push(value)

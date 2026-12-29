@@ -11,7 +11,8 @@ export type OutboundMessage = {
   replyRef?: unknown
 }
 
-export type SendErrorCode = 'rate_limited' | 'not_in_chat' | 'forbidden' | 'muted' | 'content_rejected' | 'too_long' | 'auth' | 'network' | 'unknown'
+export type SendErrorCode =
+  'rate_limited' | 'not_in_chat' | 'forbidden' | 'muted' | 'content_rejected' | 'too_long' | 'auth' | 'network' | 'unknown'
 export type SendResult = { ok: true } | { ok: false; code: SendErrorCode; message: string; retryAfterMs?: number; platformCode?: number }
 
 /** 这些错误重试也没用，说明群绑定坏了（机器人被移出群、没权限、凭据失效），要主人处理 */
@@ -45,7 +46,10 @@ export interface ChatAdapter {
   credentialKey?(): string | undefined
 }
 
-export type AdapterFactory = (connection: BridgeConnection, resolveSecret: (name: string) => Promise<string | undefined>) => Promise<ChatAdapter>
+export type AdapterFactory = (
+  connection: BridgeConnection,
+  resolveSecret: (name: string) => Promise<string | undefined>,
+) => Promise<ChatAdapter>
 
 export class AdapterConfigError extends Error {
   constructor(message: string) {

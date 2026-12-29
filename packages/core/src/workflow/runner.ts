@@ -73,13 +73,16 @@ export class WorkflowRunner {
 
   /** 这个工作流是否有未结束的运行（同一工作流不并发） */
   async hasOpenRun(workflowId: string): Promise<boolean> {
-    return (await this.deps.store.listRuns(workflowId)).some((r) => r.status === 'running' || r.status === 'waiting_approval' || r.status === 'waiting_input')
+    return (await this.deps.store.listRuns(workflowId)).some(
+      (r) => r.status === 'running' || r.status === 'waiting_approval' || r.status === 'waiting_input',
+    )
   }
 
   /** 开一次运行：建房间、开会；返回时会议已在后台进行 */
   async start(workflowId: string, input?: string, opts: { trigger?: 'manual' | 'auto' } = {}): Promise<WorkflowRun> {
     const wf = await this.deps.store.mustGet(workflowId)
-    if (await this.hasOpenRun(workflowId)) throw new WorkflowError('conflict', '这个工作流还有一次运行没结束（等你确认 / 回答，或正在进行）')
+    if (await this.hasOpenRun(workflowId))
+      throw new WorkflowError('conflict', '这个工作流还有一次运行没结束（等你确认 / 回答，或正在进行）')
     if (this.deps.checkBudget) {
       const budgetRes = await this.deps.checkBudget(opts.trigger ?? 'manual')
       if (budgetRes.blocked) throw new WorkflowError('conflict', budgetRes.reason ?? '已达每日 Token 预算上限')
@@ -127,10 +130,16 @@ export class WorkflowRunner {
 
   async cancel(runId: string): Promise<WorkflowRun> {
     const run = await this.deps.store.mustGetRun(runId)
-    if (run.status === 'done' || run.status === 'failed' || run.status === 'cancelled') throw new WorkflowError('conflict', '这次运行已经结束')
+    if (run.status === 'done' || run.status === 'failed' || run.status === 'cancelled')
+      throw new WorkflowError('conflict', '这次运行已经结束')
     this.cancelled.add(runId)
     if (run.phase === 'meeting') this.deps.engine.stop(run.roomId)
-    const next = await this.save({ ...run, status: 'cancelled', endedAt: this.now().toISOString(), log: [...run.log, `${this.stamp()} 用户取消`] })
+    const next = await this.save({
+      ...run,
+      status: 'cancelled',
+      endedAt: this.now().toISOString(),
+      log: [...run.log, `${this.stamp()} 用户取消`],
+    })
     return next
   }
 
@@ -142,7 +151,14 @@ export class WorkflowRunner {
   /** 进程启动时：进行中的运行记失败（会议与任务进度本身由各自模块恢复） */
   async recoverOnBoot(): Promise<void> {
     for (const run of await this.deps.store.listRuns()) {
-      if (run.status === 'running') await this.save({ ...run, status: 'failed', endedAt: this.now().toISOString(), error: '应用重启，运行中断', log: [...run.log, `${this.stamp()} 应用重启，运行中断`] })
+      if (run.status === 'running')
+        await this.save({
+          ...run,
+          status: 'failed',
+          endedAt: this.now().toISOString(),
+          error: '应用重启，运行中断',
+          log: [...run.log, `${this.stamp()} 应用重启，运行中断`],
+        })
     }
   }
 
@@ -209,7 +225,13 @@ export class WorkflowRunner {
     } catch (e) {
       if (this.isCancelled(runId)) return
       const message = (e as Error).message
-      run = await this.save({ ...run, status: 'failed', endedAt: this.now().toISOString(), error: message, log: [...run.log, `${this.stamp()} 失败：${message}`] })
+      run = await this.save({
+        ...run,
+        status: 'failed',
+        endedAt: this.now().toISOString(),
+        error: message,
+        log: [...run.log, `${this.stamp()} 失败：${message}`],
+      })
       await this.notifyStatus(wf, run, `失败：${message}`)
     }
   }
@@ -234,9 +256,20 @@ export class WorkflowRunner {
     const stamp = this.now().toISOString()
     let workspace: Room['workspace']
     if (meeting.workspacePath) {
-      const s = await stat(meeting.workspacePath).catch(() => undefined)
+      let s
+      try {
+        s = await stat(meeting.workspacePath)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') throw err
+      }
       if (!s?.isDirectory()) throw new WorkflowError('invalid_input', `工作区目录不存在：${meeting.workspacePath}`)
-      workspace = { path: meeting.workspacePath, isGit: await stat(join(meeting.workspacePath, '.git')).then(() => true, () => false) }
+      workspace = {
+        path: meeting.workspacePath,
+        isGit: await stat(join(meeting.workspacePath, '.git')).then(
+          () => true,
+          () => false,
+        ),
+      }
     }
     const room = RoomSchema.parse({
       id: this.newId(),
@@ -271,7 +304,12 @@ export class WorkflowRunner {
     if (this.isCancelled(run.id)) return run
     if (turn.endReason === 'error') throw new Error('会议因连续出错提前结束')
     if (turn.endReason === 'user_stop') throw new Error('会议被用户停止')
-    return this.save({ ...run, turnId: turn.id, phase: 'extract', log: [...run.log, `${this.stamp()} 会议结束（${turn.steps} 步，${turn.endReason}）`] })
+    return this.save({
+      ...run,
+      turnId: turn.id,
+      phase: 'extract',
+      log: [...run.log, `${this.stamp()} 会议结束（${turn.steps} 步，${turn.endReason}）`],
+    })
   }
 
   private async phaseExtract(run: WorkflowRun): Promise<WorkflowRun> {
@@ -281,7 +319,13 @@ export class WorkflowRunner {
       const turn = run.turnId ? await this.deps.data.getTurn(run.roomId, run.turnId) : undefined
       if (turn?.sessionId) {
         const extract = await readRoomExtract(this.deps.data, run.roomId, turn.sessionId)
-        if (extract) return this.save({ ...run, sessionId: turn.sessionId, phase: 'enqueue', log: [...run.log, `${this.stamp()} 提取完成：${extract.action_items.length} 条行动项`] })
+        if (extract)
+          return this.save({
+            ...run,
+            sessionId: turn.sessionId,
+            phase: 'enqueue',
+            log: [...run.log, `${this.stamp()} 提取完成：${extract.action_items.length} 条行动项`],
+          })
       }
       if (Date.now() > deadline) throw new Error('提取超时或失败（房间里没有出现提取结果）')
       await sleep(this.pollMs)
@@ -293,9 +337,14 @@ export class WorkflowRunner {
     if (!extract) throw new Error('读不到提取结果')
     const step = wf.steps.enqueue
     // 有群聊客人参与的一轮：客人的话可能把要求塞进行动项，自动派发改为等你确认（防提示词注入变成执行器动作）
-    const withGuests = step.mode === 'auto' && (await this.deps.data.readTurnMessages(run.roomId, extract.turnId)).some((m) => m.senderType === 'guest')
+    const withGuests =
+      step.mode === 'auto' && (await this.deps.data.readTurnMessages(run.roomId, extract.turnId)).some((m) => m.senderType === 'guest')
     if (step.mode === 'confirm' || withGuests) {
-      const next = await this.save({ ...run, status: 'waiting_approval', log: [...run.log, `${this.stamp()} ${withGuests ? '这一轮有群聊客人参与，行动项改为等你确认派发' : '等你确认派发哪些行动项'}`] })
+      const next = await this.save({
+        ...run,
+        status: 'waiting_approval',
+        log: [...run.log, `${this.stamp()} ${withGuests ? '这一轮有群聊客人参与，行动项改为等你确认派发' : '等你确认派发哪些行动项'}`],
+      })
       await this.notifyStatus(wf, next, `${extract.action_items.length} 条行动项等你确认派发`)
       return { run: next, stop: true }
     }
@@ -304,7 +353,12 @@ export class WorkflowRunner {
     const drafts = this.autoDrafts(extract, personas, wf, !!room?.workspace)
     const created = drafts.length > 0 ? await this.deps.queue.enqueue(run.roomId, drafts) : []
     const skipped = extract.action_items.length - drafts.length
-    const next = await this.save({ ...run, taskIds: created.map((t) => t.id), phase: 'tasks', log: [...run.log, `${this.stamp()} 自动派发 ${created.length} 个任务${skipped > 0 ? `，${skipped} 条留给你确认` : ''}`] })
+    const next = await this.save({
+      ...run,
+      taskIds: created.map((t) => t.id),
+      phase: 'tasks',
+      log: [...run.log, `${this.stamp()} 自动派发 ${created.length} 个任务${skipped > 0 ? `，${skipped} 条留给你确认` : ''}`],
+    })
     return { run: next, stop: false }
   }
 
@@ -356,7 +410,12 @@ export class WorkflowRunner {
         )
       const open = tasks.filter((t) => !TERMINAL_TASK.includes(t.status) && !isBlockedByFailedDep(t))
       if (open.length === 0) {
-        return this.save({ ...run, status: 'running', phase: 'review', log: [...run.log, `${this.stamp()} 任务全部结束：${summarizeStatuses(tasks)}`] })
+        return this.save({
+          ...run,
+          status: 'running',
+          phase: 'review',
+          log: [...run.log, `${this.stamp()} 任务全部结束：${summarizeStatuses(tasks)}`],
+        })
       }
       const asking = open.filter((t) => t.status === 'needs_input')
       if (asking.length > 0 && asking.length === open.length && !waitingNotified) {
@@ -395,7 +454,12 @@ export class WorkflowRunner {
     }
     const pending = tasks.filter((t) => t.status === 'needs_review')
     if (pending.length > 0) {
-      const next = await this.save({ ...run, status: 'waiting_approval', phase: 'review', log: [...log, `${this.stamp()} ${pending.length} 个任务等你审阅`] })
+      const next = await this.save({
+        ...run,
+        status: 'waiting_approval',
+        phase: 'review',
+        log: [...log, `${this.stamp()} ${pending.length} 个任务等你审阅`],
+      })
       await this.notifyStatus(wf, next, `${pending.length} 个任务等你审阅合并`)
       return { run: next, stop: true }
     }
@@ -409,7 +473,8 @@ export class WorkflowRunner {
     if (t.inPlace) return '原地执行，没有可合并的分支'
     if (t.result?.exitCode !== 0) return `退出码 ${t.result?.exitCode ?? '未知'}`
     if (!t.result || t.result.diffStat.files === 0) return '没有改动'
-    if (when?.maxFiles !== undefined && t.result.diffStat.files > when.maxFiles) return `改了 ${t.result.diffStat.files} 个文件，超过上限 ${when.maxFiles}`
+    if (when?.maxFiles !== undefined && t.result.diffStat.files > when.maxFiles)
+      return `改了 ${t.result.diffStat.files} 个文件，超过上限 ${when.maxFiles}`
     if (when?.requireTestsCommand) {
       if (!t.worktreePath) return '没有 worktree，无法跑测试'
       const runTests = this.deps.runTests ?? defaultRunTests
@@ -429,7 +494,14 @@ export class WorkflowRunner {
       const lastDigest = [...messages].reverse().find((m) => m.kind === 'digest')
       const personas = new Map((await this.deps.data.listPersonas()).map((p) => [p.id, p]))
       const content = renderTaskDigest(tasks, { now: this.now(), roomTitle: room.title, since: lastDigest?.createdAt, personas })
-      const message = await this.deps.data.appendMessage(run.roomId, { roomId: run.roomId, turnId: room.currentTurnId, senderType: 'system', senderName: '系统', content, kind: 'digest' })
+      const message = await this.deps.data.appendMessage(run.roomId, {
+        roomId: run.roomId,
+        turnId: room.currentTurnId,
+        senderType: 'system',
+        senderName: '系统',
+        content,
+        kind: 'digest',
+      })
       this.deps.emitMessage?.(run.roomId, message)
       log.push(`${this.stamp()} 进度摘要已贴回房间`)
       if (wf.steps.digest.startNextTurn && !this.deps.engine.isRunning(run.roomId)) {
@@ -437,7 +509,13 @@ export class WorkflowRunner {
         log.push(`${this.stamp()} 已开下一轮讨论`)
       }
     }
-    const next = await this.save({ ...run, status: 'done', phase: 'done', endedAt: this.now().toISOString(), log: [...log, `${this.stamp()} 运行完成`] })
+    const next = await this.save({
+      ...run,
+      status: 'done',
+      phase: 'done',
+      endedAt: this.now().toISOString(),
+      log: [...log, `${this.stamp()} 运行完成`],
+    })
     await this.notifyStatus(wf, next, '运行完成')
     return next
   }
@@ -446,7 +524,16 @@ export class WorkflowRunner {
     const n = wf.steps.notify
     if (!n) return
     const status = run.status
-    const key = status === 'done' ? 'done' : status === 'failed' ? 'failed' : status === 'waiting_input' ? 'waiting_input' : status === 'waiting_approval' ? 'waiting_approval' : undefined
+    const key =
+      status === 'done'
+        ? 'done'
+        : status === 'failed'
+          ? 'failed'
+          : status === 'waiting_input'
+            ? 'waiting_input'
+            : status === 'waiting_approval'
+              ? 'waiting_approval'
+              : undefined
     if (!key || !n.on.includes(key)) return
     const def = this.deps.notifiers.get(n.channelId)
     if (!def) {
@@ -454,7 +541,11 @@ export class WorkflowRunner {
       return
     }
     const room = await this.deps.data.getRoom(run.roomId)
-    const text = [`【${this.deps.company.name}】工作流「${wf.name}」${STATUS_LABEL[status]}`, `房间：${room?.title ?? run.roomId}`, detail].join('\n')
+    const text = [
+      `【${this.deps.company.name}】工作流「${wf.name}」${STATUS_LABEL[status]}`,
+      `房间：${room?.title ?? run.roomId}`,
+      detail,
+    ].join('\n')
     const r = await this.deps.notify(def, text)
     if (!r.ok) this.log(`通知发送失败（${def.name}）：${r.error ?? '未知原因'}`)
   }

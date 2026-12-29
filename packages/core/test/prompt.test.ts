@@ -12,25 +12,38 @@ import {
 import { PersonaSchema, type Message } from '../src/engine/types.js'
 
 const architect = PersonaSchema.parse({
-  id: 'architect', name: '陈工', title: '技术负责人', department: 'engineering',
+  id: 'architect',
+  name: '陈工',
+  title: '技术负责人',
+  department: 'engineering',
   responsibilities: ['划定服务边界', '评估技术方案', '制定接口约定'],
   concerns: ['扩容成本', '故障隔离', '回滚条件'],
-  style: '先说明约束，再给出取舍依据。', authority: 'advise',
-  createdAt: '2026-09-30T00:00:00.000Z', updatedAt: '2026-09-30T00:00:00.000Z',
+  style: '先说明约束，再给出取舍依据。',
+  authority: 'advise',
+  createdAt: '2026-09-30T00:00:00.000Z',
+  updatedAt: '2026-09-30T00:00:00.000Z',
 })
 const pm = { ...architect, id: 'pm', name: '林珊', title: '项目经理', department: 'management' as const }
 const product = { ...architect, id: 'product', name: '周然', title: '产品经理', department: 'product' as const }
 const ctx: PromptContext = {
   company: '我们为小店提供库存工具。\n目前只有两名开发，优先复用已有服务。',
   room: { title: '库存版本评审', topic: '是否在本周上线低库存提醒', mode: 'moderator' },
-  roster: [pm, product, architect], moderator: pm, decider: product,
+  roster: [pm, product, architect],
+  moderator: pm,
+  decider: product,
 }
-const personas = new Map(ctx.roster.map(persona => [persona.id, persona]))
+const personas = new Map(ctx.roster.map((persona) => [persona.id, persona]))
 
 function message(seq: number, fields: Partial<Message> = {}): Message {
   return {
-    id: `m${seq}`, roomId: 'room', seq, senderType: 'persona', senderId: architect.id,
-    senderName: architect.name, content: `第${seq}条发言`, createdAt: '2026-09-30T00:00:00.000Z',
+    id: `m${seq}`,
+    roomId: 'room',
+    seq,
+    senderType: 'persona',
+    senderId: architect.id,
+    senderName: architect.name,
+    content: `第${seq}条发言`,
+    createdAt: '2026-09-30T00:00:00.000Z',
     ...fields,
   }
 }
@@ -57,9 +70,15 @@ test('岗位提示词包含身份、职责、关注点、公司原文、议题�
 })
 
 test('岗位提示词默认 300 字，空公司不输出公司档案标题', () => {
-  const prompt = buildPersonaSystemPrompt(architect, {
-    ...ctx, company: '', room: { ...ctx.room, mode: 'round_robin' },
-  }, { spokenCount: 0 })
+  const prompt = buildPersonaSystemPrompt(
+    architect,
+    {
+      ...ctx,
+      company: '',
+      room: { ...ctx.room, mode: 'round_robin' },
+    },
+    { spokenCount: 0 },
+  )
   assert.match(prompt, /不超过 300 字/)
   assert.match(prompt, /已经发言 0 次/)
   assert.match(prompt, /轮流发言/)
@@ -68,7 +87,9 @@ test('岗位提示词默认 300 字，空公司不输出公司档案标题', () 
 
 test('自定义 systemPrompt 放在开头，保留上下文和规则，主持人提示在最后', () => {
   const prompt = buildPersonaSystemPrompt({ ...architect, systemPrompt: '自定义身份：只核对服务边界。' }, ctx, {
-    spokenCount: 3, maxChars: 120, instruction: '请补充回滚触发条件。',
+    spokenCount: 3,
+    maxChars: 120,
+    instruction: '请补充回滚触发条件。',
   })
   assert.match(prompt, /^自定义身份：只核对服务边界。/)
   assert.doesNotMatch(prompt, /你是陈工|发言风格：/)
@@ -84,7 +105,10 @@ test('自定义 systemPrompt 放在开头，保留上下文和规则，主持人
 test('岗位提示词解释三类决策权', () => {
   assert.match(buildPersonaSystemPrompt({ ...architect, authority: 'decide' }, ctx, { spokenCount: 0 }), /分歧充分后由你定/)
   assert.match(buildPersonaSystemPrompt(architect, ctx, { spokenCount: 0 }), /提供专业建议和依据/)
-  assert.match(buildPersonaSystemPrompt({ ...architect, authority: 'execute' }, ctx, { spokenCount: 0 }), /行动项落到你头上时说清你需要什么/)
+  assert.match(
+    buildPersonaSystemPrompt({ ...architect, authority: 'execute' }, ctx, { spokenCount: 0 }),
+    /行动项落到你头上时说清你需要什么/,
+  )
 })
 
 test('本场指定拍板人时，advise 岗位也获得明确的本场拍板权', () => {
@@ -144,12 +168,16 @@ test('阵容表一行一个岗位，包含称呼、职位与职责', () => {
 })
 
 test('历史格式区分岗位、主持人、用户和系统，未超限不加省略行', () => {
-  const history = renderHistory([
-    message(1, { content: '需要确认接口。' }),
-    message(2, { senderType: 'moderator', senderId: pm.id, content: '请继续。' }),
-    message(3, { senderType: 'user', content: '本周上线。' }),
-    message(4, { senderType: 'system', content: '讨论已开始。' }),
-  ], personas, 1000)
+  const history = renderHistory(
+    [
+      message(1, { content: '需要确认接口。' }),
+      message(2, { senderType: 'moderator', senderId: pm.id, content: '请继续。' }),
+      message(3, { senderType: 'user', content: '本周上线。' }),
+      message(4, { senderType: 'system', content: '讨论已开始。' }),
+    ],
+    personas,
+    1000,
+  )
   assert.match(history, /^\[陈工·技术负责人\]：需要确认接口。/)
   assert.match(history, /\[林珊·项目经理\]：请继续。/)
   assert.match(history, /\[你\]：本周上线。/)
@@ -158,10 +186,14 @@ test('历史格式区分岗位、主持人、用户和系统，未超限不加�
 })
 
 test('未知或缺失的 senderId 用记录的称呼回退', () => {
-  const history = renderHistory([
-    message(1, { senderId: 'deleted', senderName: '旧同事', content: '原结论。' }),
-    message(2, { senderId: undefined, senderName: '临时主持', content: '新结论。' }),
-  ], personas, 1000)
+  const history = renderHistory(
+    [
+      message(1, { senderId: 'deleted', senderName: '旧同事', content: '原结论。' }),
+      message(2, { senderId: undefined, senderName: '临时主持', content: '新结论。' }),
+    ],
+    personas,
+    1000,
+  )
   assert.match(history, /^\[旧同事\]：原结论。/)
   assert.match(history, /\[临时主持\]：新结论。$/)
 })
@@ -182,11 +214,11 @@ test('历史截断移除最早的整条消息，计入提示长度并保留最�
 })
 
 test('省略行计入预算后必要时继续移除旧消息，省略数量正确', () => {
-  const history = renderHistory([
-    message(1, { content: '最早发言'.repeat(20) }),
-    message(2, { content: '中间发言'.repeat(5) }),
-    message(3, { content: '最新。' }),
-  ], personas, 45)
+  const history = renderHistory(
+    [message(1, { content: '最早发言'.repeat(20) }), message(2, { content: '中间发言'.repeat(5) }), message(3, { content: '最新。' })],
+    personas,
+    45,
+  )
   assert.match(history, /^（更早的 2 条发言已省略）\n/)
   assert.doesNotMatch(history, /最早发言|中间发言/)
   assert.match(history, /最新。$/)

@@ -51,11 +51,15 @@ async function tmp(): Promise<string> {
 after(() => Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))))
 
 /** 用真实文件名和真实 schema 的形状写出一个会话目录；name 决定目录名（sessionTitleOf 的兜底来源） */
-async function session(items: IssueItem[], opts: { transcript?: string | null; extract?: Extract | null; name?: string } = {}): Promise<string> {
+async function session(
+  items: IssueItem[],
+  opts: { transcript?: string | null; extract?: Extract | null; name?: string } = {},
+): Promise<string> {
   const root = await tmp()
   const dir = join(root, opts.name ?? '2026-09-28-支付方案')
   await mkdir(dir)
-  if (opts.transcript !== null) await writeFile(join(dir, TRANSCRIPT_FILE), opts.transcript ?? '# 支付方案讨论\n\n## 主持人\n开始\n', 'utf8')
+  if (opts.transcript !== null)
+    await writeFile(join(dir, TRANSCRIPT_FILE), opts.transcript ?? '# 支付方案讨论\n\n## 主持人\n开始\n', 'utf8')
   if (opts.extract !== null) await writeFile(join(dir, EXTRACT_FILE), JSON.stringify(opts.extract ?? extract, null, 2), 'utf8')
   const state: IssueState = { items }
   await writeFile(join(dir, ISSUES_FILE), JSON.stringify(state, null, 2), 'utf8')
@@ -121,14 +125,27 @@ test('happy path：all → 三项都 created 并带 multica key，预检只跑�
 
   assert.deepEqual(summary, { attempted: 3, created: 3, failed: 0, skipped: 0 })
   const state = await readIssueState(dir)
-  assert.deepEqual(state.items.map((i) => [i.status, i.multica?.key]), [['created', 'STW-1'], ['created', 'STW-2'], ['created', 'STW-3']])
+  assert.deepEqual(
+    state.items.map((i) => [i.status, i.multica?.key]),
+    [
+      ['created', 'STW-1'],
+      ['created', 'STW-2'],
+      ['created', 'STW-3'],
+    ],
+  )
   assert.ok(state.items.every((i) => i.step === undefined && i.error === undefined && i.createdAt))
 
   assert.deepEqual(brief(calls), [
     'workspace list',
-    'issue create', 'issue assign', 'issue status',
-    'issue create', 'issue assign', 'issue status',
-    'issue create', 'issue assign', 'issue status',
+    'issue create',
+    'issue assign',
+    'issue status',
+    'issue create',
+    'issue assign',
+    'issue status',
+    'issue create',
+    'issue assign',
+    'issue status',
   ])
   assert.equal(calls.filter((c) => c.args[0] === 'workspace').length, 1)
   // 标题来自 transcript.md 的一级标题，落到描述文件的来源行里
@@ -178,7 +195,12 @@ test('q 退出：预检之外不调 CLI，issues.json 不变', async () => {
 })
 
 test('已 created 的项不会再发 create；只处理剩下的', async () => {
-  const done: IssueItem = { ...proposed[0], status: 'created', multica: { issueId: 'old', key: 'STW-9' }, createdAt: '2026-09-27T00:00:00.000Z' }
+  const done: IssueItem = {
+    ...proposed[0],
+    status: 'created',
+    multica: { issueId: 'old', key: 'STW-9' },
+    createdAt: '2026-09-27T00:00:00.000Z',
+  }
   const dir = await session([done, proposed[1]])
   const { runner, calls } = fakeRunner()
   const { io } = scriptedIo(['all'])
@@ -186,7 +208,10 @@ test('已 created 的项不会再发 create；只处理剩下的', async () => {
 
   assert.deepEqual(summary, { attempted: 1, created: 2, failed: 0, skipped: 0 })
   const creates = calls.filter((c) => c.args[1] === 'create')
-  assert.deepEqual(creates.map((c) => argAfter(c.args, '--title')), ['订单列表分页'])
+  assert.deepEqual(
+    creates.map((c) => argAfter(c.args, '--title')),
+    ['订单列表分页'],
+  )
   const [a1, a2] = (await readIssueState(dir)).items
   assert.deepEqual(a1, done, '已创建项原样保留')
   assert.equal(a2.multica?.key, 'STW-1')
@@ -206,7 +231,13 @@ test('全部已 created 时直接提示，不碰 multica 也不进入交互', as
 })
 
 test('failed 项可被选中，并从记录的那一步续做，不重复 create', async () => {
-  const failed: IssueItem = { ...proposed[0], status: 'failed', step: 'assign', multica: { issueId: 'id-7', key: 'STW-7' }, error: 'agent not found' }
+  const failed: IssueItem = {
+    ...proposed[0],
+    status: 'failed',
+    step: 'assign',
+    multica: { issueId: 'id-7', key: 'STW-7' },
+    error: 'agent not found',
+  }
   const dir = await session([failed, proposed[1]])
   const { runner, calls } = fakeRunner()
   const { io, printed } = scriptedIo(['1'])
@@ -229,15 +260,29 @@ test('部分选择：未选中的记 skipped 并显示 –；下次 handoff 可�
   const io1 = scriptedIo(['2'])
   const s1 = await handoffCommand(dir, { config: cfg, io: io1.io, runner: first.runner })
   assert.deepEqual(s1, { attempted: 1, created: 1, failed: 0, skipped: 2 })
-  assert.deepEqual((await readIssueState(dir)).items.map((i) => i.status), ['skipped', 'created', 'skipped'])
+  assert.deepEqual(
+    (await readIssueState(dir)).items.map((i) => i.status),
+    ['skipped', 'created', 'skipped'],
+  )
   assert.match(io1.printed.join('\n'), /–/)
 
   const second = fakeRunner()
   const io2 = scriptedIo(['all'])
   const s2 = await handoffCommand(dir, { config: cfg, io: io2.io, runner: second.runner })
   assert.deepEqual(s2, { attempted: 2, created: 3, failed: 0, skipped: 0 })
-  assert.deepEqual(brief(second.calls), ['workspace list', 'issue create', 'issue assign', 'issue status', 'issue create', 'issue assign', 'issue status'])
-  assert.deepEqual((await readIssueState(dir)).items.map((i) => i.status), ['created', 'created', 'created'])
+  assert.deepEqual(brief(second.calls), [
+    'workspace list',
+    'issue create',
+    'issue assign',
+    'issue status',
+    'issue create',
+    'issue assign',
+    'issue status',
+  ])
+  assert.deepEqual(
+    (await readIssueState(dir)).items.map((i) => i.status),
+    ['created', 'created', 'created'],
+  )
   assert.match(io2.printed.join('\n'), /上次跳过/)
 })
 
@@ -297,7 +342,10 @@ test('预检 auth 失败：中文提示运行 multica login，不建任何 issue
   const { runner, calls } = fakeRunner({ precheck })
   const { io, asked } = scriptedIo(['all'])
 
-  await assert.rejects(handoffCommand(dir, { config: cfg, io, runner }), (e: Error) => /multica login/.test(e.message) && /未登录|会话已过期/.test(e.message))
+  await assert.rejects(
+    handoffCommand(dir, { config: cfg, io, runner }),
+    (e: Error) => /multica login/.test(e.message) && /未登录|会话已过期/.test(e.message),
+  )
   assert.deepEqual(brief(calls), ['workspace list'])
   assert.equal(asked(), 0)
   assert.equal(await readFile(join(dir, ISSUES_FILE), 'utf8'), before)
@@ -344,7 +392,11 @@ test('issues.json 里的项在 extract.json 找不到时报两个文件不一致
 test('config 传文件路径时走 loadConfig', async () => {
   const dir = await session(proposed)
   const cfgFile = join(await tmp(), 'cfg.json')
-  await writeFile(cfgFile, JSON.stringify({ llm: { baseUrl: 'x', model: 'm' }, multica: { defaultAgent: 'pm', projectId: 'from-file' } }), 'utf8')
+  await writeFile(
+    cfgFile,
+    JSON.stringify({ llm: { baseUrl: 'x', model: 'm' }, multica: { defaultAgent: 'pm', projectId: 'from-file' } }),
+    'utf8',
+  )
   const { runner, calls } = fakeRunner()
   const { io } = scriptedIo(['1'])
   await handoffCommand(dir, { config: cfgFile, io, runner })
@@ -395,7 +447,13 @@ test('created 项的行动项从 extract.json 消失不算两个文件不一致�
 })
 
 test('failed 在 assign 的项改标题：新标题只写进 issues.json，并提示不会改 multica 里的标题', async () => {
-  const failed: IssueItem = { ...proposed[0], status: 'failed', step: 'assign', multica: { issueId: 'id-7', key: 'STW-7' }, error: 'agent not found' }
+  const failed: IssueItem = {
+    ...proposed[0],
+    status: 'failed',
+    step: 'assign',
+    multica: { issueId: 'id-7', key: 'STW-7' },
+    error: 'agent not found',
+  }
   const dir = await session([failed])
   const { runner, calls } = fakeRunner()
   const { io, printed } = scriptedIo(['e1', '新标题', 'a1 other-agent', '1'])

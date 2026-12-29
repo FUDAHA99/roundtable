@@ -20,13 +20,18 @@ export function registerMemoryRoutes(app: Hono<CompanyEnv>): void {
     return c.json({ text: await memory.read(id) })
   })
 
-  app.put(`${P}/personas/:id/memory`, zValidator('param', IdParam, onInvalid), zValidator('json', z.object({ text: z.string().max(200_000) }), onInvalid), async (c) => {
-    const { data, memory } = rt(c)
-    const id = c.req.valid('param').id
-    if (!(await data.getPersona(id))) throw ApiError.notFound('没有这个岗位')
-    await memory.write(id, c.req.valid('json').text)
-    return c.json({ text: await memory.read(id) })
-  })
+  app.put(
+    `${P}/personas/:id/memory`,
+    zValidator('param', IdParam, onInvalid),
+    zValidator('json', z.object({ text: z.string().max(200_000) }), onInvalid),
+    async (c) => {
+      const { data, memory } = rt(c)
+      const id = c.req.valid('param').id
+      if (!(await data.getPersona(id))) throw ApiError.notFound('没有这个岗位')
+      await memory.write(id, c.req.valid('json').text)
+      return c.json({ text: await memory.read(id) })
+    },
+  )
 
   app.delete(`${P}/personas/:id/memory`, zValidator('param', IdParam, onInvalid), async (c) => {
     const { data, memory } = rt(c)

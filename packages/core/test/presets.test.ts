@@ -7,10 +7,16 @@ const timestamp = '2026-09-30T00:00:00.000Z'
 
 test('预置岗位包含 14 个唯一 id，岗位身份与权限符合约定', () => {
   assert.equal(PRESET_PERSONAS.length, 14)
-  assert.equal(new Set(PRESET_PERSONAS.map(persona => persona.id)).size, 14)
+  assert.equal(new Set(PRESET_PERSONAS.map((persona) => persona.id)).size, 14)
   assert.deepEqual(
-    PRESET_PERSONAS.map(({ id, name, title, department, authority, defaultExecutor }) =>
-      [id, name, title, department, authority, defaultExecutor]),
+    PRESET_PERSONAS.map(({ id, name, title, department, authority, defaultExecutor }) => [
+      id,
+      name,
+      title,
+      department,
+      authority,
+      defaultExecutor,
+    ]),
     [
       ['ceo', '方总', 'CEO / 创始人', 'management', 'decide', 'human'],
       ['pm', '林珊', '项目经理', 'management', 'advise', 'human'],
@@ -43,10 +49,16 @@ test('全部预置岗位通过 schema 校验且职责、关注点与时间戳完
 
 test('预置模板包含 5 个唯一 id 且阵容、主持、拍板和模式符合约定', () => {
   assert.equal(PRESET_TEMPLATES.length, 5)
-  assert.equal(new Set(PRESET_TEMPLATES.map(template => template.id)).size, 5)
+  assert.equal(new Set(PRESET_TEMPLATES.map((template) => template.id)).size, 5)
   assert.deepEqual(
-    PRESET_TEMPLATES.map(({ id, name, personaIds, moderatorPersonaId, deciderPersonaId, mode }) =>
-      [id, name, personaIds, moderatorPersonaId, deciderPersonaId, mode]),
+    PRESET_TEMPLATES.map(({ id, name, personaIds, moderatorPersonaId, deciderPersonaId, mode }) => [
+      id,
+      name,
+      personaIds,
+      moderatorPersonaId,
+      deciderPersonaId,
+      mode,
+    ]),
     [
       ['dev_squad', '产品研发小队', ['pm', 'product', 'architect', 'backend', 'frontend', 'qa'], 'pm', 'product', 'moderator'],
       ['tech_review', '技术评审', ['architect', 'backend', 'frontend', 'devops', 'qa', 'red_team'], 'architect', 'architect', 'moderator'],
@@ -66,11 +78,11 @@ test('全部预置模板通过 schema 校验并使用独立的默认预算', () 
     assert.equal(template.createdAt, timestamp)
     assert.equal(template.updatedAt, timestamp)
   }
-  assert.equal(new Set(PRESET_TEMPLATES.map(template => template.budget)).size, 5)
+  assert.equal(new Set(PRESET_TEMPLATES.map((template) => template.budget)).size, 5)
 })
 
 test('模板引用的岗位均存在且主持人与拍板人在阵容中', () => {
-  const personaIds = new Set(PRESET_PERSONAS.map(persona => persona.id))
+  const personaIds = new Set(PRESET_PERSONAS.map((persona) => persona.id))
   for (const template of PRESET_TEMPLATES) {
     for (const id of template.personaIds) assert.ok(personaIds.has(id), `${template.id}: ${id}`)
     assert.equal(new Set(template.personaIds).size, template.personaIds.length)

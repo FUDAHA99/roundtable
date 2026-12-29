@@ -34,7 +34,12 @@ const FIELDS_HINT = '若字段名有变请修改 src/source/qunica.ts 的字段�
  * 有 status 表示已收到响应（非 2xx、读响应体失败、或响应不是预期形状）。
  */
 export class QunicaError extends Error {
-  constructor(message: string, readonly endpoint: string, readonly status?: number, options?: ErrorOptions) {
+  constructor(
+    message: string,
+    readonly endpoint: string,
+    readonly status?: number,
+    options?: ErrorOptions,
+  ) {
     super(message, options)
     this.name = 'QunicaError'
   }
@@ -188,7 +193,9 @@ async function api(baseUrl: string, path: string, init: ApiInit, fetchImpl: type
     text = await res.text()
   } catch (e) {
     const hint = isTimeout(e) ? `：超过 ${timeoutMs}ms 未读完响应` : ''
-    throw new QunicaError(`qunica ${method} ${path} 读取响应失败（已收到 ${res.status}）：${reasonOf(e)}${hint}`, path, res.status, { cause: e })
+    throw new QunicaError(`qunica ${method} ${path} 读取响应失败（已收到 ${res.status}）：${reasonOf(e)}${hint}`, path, res.status, {
+      cause: e,
+    })
   }
   if (!res.ok) {
     throw new QunicaError(describeFailure(res.status, method, path, text, init.tokenEnv ?? DEFAULT_TOKEN_ENV), path, res.status)
@@ -273,7 +280,9 @@ function oldestOf(page: QunicaMessage[]): QunicaMessage {
   const times = page.map((m) => parseMs(m.createdAt))
   if (times.some(Number.isNaN)) return page[0]
   let best = 0
-  times.forEach((t, i) => { if (t < times[best]) best = i })
+  times.forEach((t, i) => {
+    if (t < times[best]) best = i
+  })
   return page[best]
 }
 
@@ -352,14 +361,20 @@ export function createQunicaSource(opts: QunicaSourceOpts): TranscriptSource {
       for (const m of pages.flat()) {
         if (m.senderType === undefined || !['user', 'agent', 'system'].includes(m.senderType)) {
           const got = m.senderType === undefined ? '缺失' : `是 ${JSON.stringify(m.senderType)}`
-          warnOnce(`sender_type:${m.senderType}`, `qunica 消息的 sender_type ${got}（预期 user / agent / system），按 agent 处理；${FIELDS_HINT}`)
+          warnOnce(
+            `sender_type:${m.senderType}`,
+            `qunica 消息的 sender_type ${got}（预期 user / agent / system），按 agent 处理；${FIELDS_HINT}`,
+          )
         }
         if (m.senderType === 'system') continue
         if (m.messageType === undefined) {
           warnOnce('message_type', `qunica 消息缺少 message_type 字段，按文本处理；${FIELDS_HINT}`)
         } else if (m.messageType !== 'text') continue
         if (m.content !== undefined && m.content !== null && typeof m.content !== 'string') {
-          warnOnce('content', `qunica 文本消息的 content 不是字串（${excerpt(JSON.stringify(m.content))}），已跳过；若内容是结构化的，${FIELDS_HINT}`)
+          warnOnce(
+            'content',
+            `qunica 文本消息的 content 不是字串（${excerpt(JSON.stringify(m.content))}），已跳过；若内容是结构化的，${FIELDS_HINT}`,
+          )
         }
         const text = typeof m.content === 'string' ? m.content.trim() : ''
         if (!text) continue

@@ -59,11 +59,17 @@ test('岗位 CRUD：保存补默认值、按文件名排序、删除返回是否
   const saved = await dir.savePersona(persona('p2', { style: undefined as unknown as string }))
   assert.equal(saved.style, '', '缺省字段被 schema 补上')
   await dir.savePersona(persona('p1'))
-  assert.deepEqual((await dir.listPersonas()).map((p) => p.id), ['p1', 'p2'])
+  assert.deepEqual(
+    (await dir.listPersonas()).map((p) => p.id),
+    ['p1', 'p2'],
+  )
   assert.equal((await dir.getPersona('p1'))?.title, '技术负责人')
   assert.equal(await dir.getPersona('nope'), undefined)
   await appendFile(join(dir.root, 'personas', 'bad.json'), '{"id":"bad"}', 'utf8')
-  assert.deepEqual((await dir.listPersonas()).map((p) => p.id), ['p1', 'p2'])
+  assert.deepEqual(
+    (await dir.listPersonas()).map((p) => p.id),
+    ['p1', 'p2'],
+  )
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /岗位 bad\.json 不合法/)
   assert.equal(await dir.deletePersona('p1'), true)
@@ -93,7 +99,10 @@ test('房间：保存读取、列表按 updatedAt 倒序、updateRoom 自动改 
   const { dir } = await fresh()
   await dir.saveRoom(room('r1', { updatedAt: '2026-09-30T01:00:00.000Z' }))
   await dir.saveRoom(room('r2', { updatedAt: '2026-09-30T02:00:00.000Z' }))
-  assert.deepEqual((await dir.listRooms()).map((r) => r.id), ['r2', 'r1'])
+  assert.deepEqual(
+    (await dir.listRooms()).map((r) => r.id),
+    ['r2', 'r1'],
+  )
   const updated = await dir.updateRoom('r1', (r) => ({ ...r, status: 'running' }))
   assert.equal(updated.status, 'running')
   assert.equal(updated.updatedAt, at)
@@ -102,21 +111,41 @@ test('房间：保存读取、列表按 updatedAt 倒序、updateRoom 自动改 
   assert.equal(await dir.getRoom('r1'), undefined)
   await assert.rejects(stat(dir.roomDir('r1')))
   assert.equal(await dir.deleteRoom('r1'), false)
-  await assert.rejects(dir.updateRoom('nope', (r) => r), /房间不存在/)
+  await assert.rejects(
+    dir.updateRoom('nope', (r) => r),
+    /房间不存在/,
+  )
 })
 
 test('消息：seq 从 1 递增、补 id 与 createdAt、afterSeq 与 limit、跨实例继续递增', async () => {
   const { dir } = await fresh()
   await dir.saveRoom(room('r1'))
   const a = await dir.appendMessage('r1', { roomId: 'r1', senderType: 'user', senderName: '你', content: '一' })
-  const b = await dir.appendMessage('r1', { roomId: 'r1', turnId: 't1', senderType: 'persona', senderId: 'p1', senderName: '老周', content: '二', model: 'm' })
+  const b = await dir.appendMessage('r1', {
+    roomId: 'r1',
+    turnId: 't1',
+    senderType: 'persona',
+    senderId: 'p1',
+    senderName: '老周',
+    content: '二',
+    model: 'm',
+  })
   assert.deepEqual([a.seq, b.seq], [1, 2])
   assert.equal(a.id, 'id-1')
   assert.equal(a.createdAt, at)
-  assert.deepEqual((await dir.readMessages('r1', 1)).map((m) => m.content), ['二'])
-  assert.deepEqual((await dir.readMessages('r1', 0, 1)).map((m) => m.content), ['一'])
+  assert.deepEqual(
+    (await dir.readMessages('r1', 1)).map((m) => m.content),
+    ['二'],
+  )
+  assert.deepEqual(
+    (await dir.readMessages('r1', 0, 1)).map((m) => m.content),
+    ['一'],
+  )
   // 开会前留下的「一」没挂轮次，归属它之后第一条带轮次消息所在的 t1（engine/turn-messages.ts）
-  assert.deepEqual((await dir.readTurnMessages('r1', 't1')).map((m) => m.seq), [1, 2])
+  assert.deepEqual(
+    (await dir.readTurnMessages('r1', 't1')).map((m) => m.seq),
+    [1, 2],
+  )
 
   const again = new DataDir(dir.root, { now: () => new Date(at) })
   const c = await again.appendMessage('r1', { roomId: 'r1', senderType: 'system', senderName: '系统', content: '三', kind: 'digest' })
@@ -126,10 +155,15 @@ test('消息：seq 从 1 递增、补 id 与 createdAt、afterSeq 与 limit、�
 test('消息：100 条并发追加 seq 连续不重复，文件行数一致', async () => {
   const { dir } = await fresh()
   const results = await Promise.all(
-    Array.from({ length: 100 }, (_, i) => dir.appendMessage('r1', { roomId: 'r1', senderType: 'user', senderName: '你', content: `m${i}` })),
+    Array.from({ length: 100 }, (_, i) =>
+      dir.appendMessage('r1', { roomId: 'r1', senderType: 'user', senderName: '你', content: `m${i}` }),
+    ),
   )
   const seqs = results.map((m) => m.seq).sort((x, y) => x - y)
-  assert.deepEqual(seqs, Array.from({ length: 100 }, (_, i) => i + 1))
+  assert.deepEqual(
+    seqs,
+    Array.from({ length: 100 }, (_, i) => i + 1),
+  )
   const lines = (await readFile(join(dir.roomDir('r1'), 'messages.jsonl'), 'utf8')).trim().split('\n')
   assert.equal(lines.length, 100)
   assert.equal((await dir.readMessages('r1')).length, 100)
@@ -141,7 +175,10 @@ test('消息：坏行跳过并告警，其余照常；一条不合法的追加�
   await appendFile(join(dir.roomDir('r1'), 'messages.jsonl'), '不是json\n{"seq":"x"}\n', 'utf8')
   const fresh2 = new DataDir(dir.root, { warn: (m) => warnings.push(m) })
   const msgs = await fresh2.readMessages('r1')
-  assert.deepEqual(msgs.map((m) => m.content), ['一'])
+  assert.deepEqual(
+    msgs.map((m) => m.content),
+    ['一'],
+  )
   assert.equal(warnings.length, 2)
   assert.match(warnings[0], /第 2 行不是 JSON/)
   assert.match(warnings[1], /第 3 行不合法/)
@@ -154,9 +191,24 @@ test('轮次：追加快照，同 id 以最后一条为准，按 startedAt 排�
   const { dir } = await fresh()
   await dir.saveTurn({ id: 't1', roomId: 'r1', startedAt: '2026-09-30T01:00:00.000Z', steps: 0, moderatorCalls: 0, tokens: 0 })
   await dir.saveTurn({ id: 't2', roomId: 'r1', startedAt: '2026-09-30T02:00:00.000Z', steps: 0, moderatorCalls: 0, tokens: 0 })
-  await dir.saveTurn({ id: 't1', roomId: 'r1', startedAt: '2026-09-30T01:00:00.000Z', endedAt: at, endReason: 'converged', steps: 5, moderatorCalls: 2, tokens: 1200 })
+  await dir.saveTurn({
+    id: 't1',
+    roomId: 'r1',
+    startedAt: '2026-09-30T01:00:00.000Z',
+    endedAt: at,
+    endReason: 'converged',
+    steps: 5,
+    moderatorCalls: 2,
+    tokens: 1200,
+  })
   const turns = await dir.listTurns('r1')
-  assert.deepEqual(turns.map((t) => [t.id, t.steps, t.endReason]), [['t1', 5, 'converged'], ['t2', 0, undefined]])
+  assert.deepEqual(
+    turns.map((t) => [t.id, t.steps, t.endReason]),
+    [
+      ['t1', 5, 'converged'],
+      ['t2', 0, undefined],
+    ],
+  )
   assert.equal((await dir.getTurn('r1', 't1'))?.tokens, 1200)
 })
 

@@ -15,7 +15,11 @@ type Markdown = Parameters<Client['sendMessage']>[1]
 const at = '2026-10-04T08:00:00.000Z'
 const DAY_MS = 24 * 60 * 60 * 1000
 const connection = BridgeConnectionSchema.parse({
-  id: 'w1', platform: 'wecom', name: '企微测试', createdAt: at, updatedAt: at,
+  id: 'w1',
+  platform: 'wecom',
+  name: '企微测试',
+  createdAt: at,
+  updatedAt: at,
   secretNames: { botId: 'WECOM_BOT_ID', botSecret: 'WECOM_BOT_SECRET' },
 })
 const resolveSecret = async (name: string) => ({ WECOM_BOT_ID: 'bot-1', WECOM_BOT_SECRET: 'secret-1' })[name]
@@ -30,7 +34,9 @@ class FakeClient extends EventEmitter {
   failure?: unknown
   connectFailure?: Error
 
-  constructor(readonly options: ConstructorParameters<WecomSdk['WSClient']>[0]) { super() }
+  constructor(readonly options: ConstructorParameters<WecomSdk['WSClient']>[0]) {
+    super()
+  }
   connect() {
     this.connectCount++
     if (this.connectFailure) throw this.connectFailure
@@ -58,32 +64,64 @@ class FakeClient extends EventEmitter {
 
 function frame(over: Record<string, unknown> = {}) {
   return {
-    cmd: 'aibot_msg_callback', headers: { req_id: 'req-1' },
-    body: { msgid: 'msg-1', aibotid: 'bot-1', chatid: 'group-1', chattype: 'group', from: { userid: 'user-1' }, msgtype: 'text', text: { content: '@圆桌 你好 @同事' }, ...over },
+    cmd: 'aibot_msg_callback',
+    headers: { req_id: 'req-1' },
+    body: {
+      msgid: 'msg-1',
+      aibotid: 'bot-1',
+      chatid: 'group-1',
+      chattype: 'group',
+      from: { userid: 'user-1' },
+      msgtype: 'text',
+      text: { content: '@圆桌 你好 @同事' },
+      ...over,
+    },
   }
 }
 
 async function setup(onMessage?: AdapterSink['onMessage']) {
-  let client!: FakeClient
+  const created: FakeClient[] = []
   const clock = { time: Date.parse(at) }
   const received: InboundMessage[] = []
   const health: Health[] = []
-  const sink: AdapterSink = { onMessage: onMessage ?? (async (message) => { received.push(message) }), onHealth: (h) => { health.push(h) } }
-  const loadSdk = async (): Promise<WecomSdk> => ({ WSClient: class extends FakeClient {
-    constructor(options: ConstructorParameters<WecomSdk['WSClient']>[0]) { super(options); client = this }
-  } })
+  const sink: AdapterSink = {
+    onMessage:
+      onMessage ??
+      (async (message) => {
+        received.push(message)
+      }),
+    onHealth: (h) => {
+      health.push(h)
+    },
+  }
+  const loadSdk = async (): Promise<WecomSdk> => ({
+    WSClient: class extends FakeClient {
+      constructor(options: ConstructorParameters<WecomSdk['WSClient']>[0]) {
+        super(options)
+        created.push(this)
+      }
+    },
+  })
   const adapter = await wecomAdapterFactory({ loadSdk, now: () => new Date(clock.time) })(connection, resolveSecret)
-  return { client, clock, received, health, sink, adapter }
+  return { client: created[0]!, clock, received, health, sink, adapter }
 }
 
 test('缺失凭据先报 AdapterConfigError，包含逻辑键和密钥名，不加载 SDK', async () => {
   let loaded = false
-  const factory = wecomAdapterFactory({ loadSdk: async () => { loaded = true; return { WSClient: FakeClient } } })
-  await assert.rejects(factory(connection, async () => undefined), (error: unknown) => {
-    assert.ok(error instanceof AdapterConfigError)
-    for (const key of ['botId', 'botSecret', 'WECOM_BOT_ID', 'WECOM_BOT_SECRET']) assert.ok(error.message.includes(key))
-    return true
+  const factory = wecomAdapterFactory({
+    loadSdk: async () => {
+      loaded = true
+      return { WSClient: FakeClient }
+    },
   })
+  await assert.rejects(
+    factory(connection, async () => undefined),
+    (error: unknown) => {
+      assert.ok(error instanceof AdapterConfigError)
+      for (const key of ['botId', 'botSecret', 'WECOM_BOT_ID', 'WECOM_BOT_SECRET']) assert.ok(error.message.includes(key))
+      return true
+    },
+  )
   await assert.rejects(factory({ ...connection, secretNames: {} }, resolveSecret), /botId.*botSecret/)
   assert.equal(loaded, false)
 })
@@ -172,9 +210,16 @@ test('群聊 text：msgid、chatid、内部成员、开头 @、原始回调帧�
   const callback = frame({ create_time: Date.parse(at) / 1000 - 10 })
   await client.receive('message.text', callback)
   assert.deepEqual(InboundMessageSchema.parse(received[0]), {
-    platform: 'wecom', connectionId: 'w1', externalId: 'msg-1', chatId: 'group-1', chatType: 'group',
-    sender: { id: 'user-1', internal: true, isBot: false }, text: '你好 @同事', mentionsBot: true,
-    sentAt: '2026-10-04T07:59:50.000Z', replyRef: { frame: callback, receivedAt: at },
+    platform: 'wecom',
+    connectionId: 'w1',
+    externalId: 'msg-1',
+    chatId: 'group-1',
+    chatType: 'group',
+    sender: { id: 'user-1', internal: true, isBot: false },
+    text: '你好 @同事',
+    mentionsBot: true,
+    sentAt: '2026-10-04T07:59:50.000Z',
+    replyRef: { frame: callback, receivedAt: at },
   })
   assert.equal(adapter.health().lastEventAt, at)
   await client.receive('message.text', frame({ text: { content: '保留正文 @同事' } }))
@@ -192,11 +237,19 @@ test('群聊 text：msgid、chatid、内部成员、开头 @、原始回调帧�
 test('mixed 按原顺序拼文字和图片；单聊忽略 chatid，使用 userid；媒体占位', async () => {
   const { adapter, client, sink, received } = await setup()
   await adapter.connect(sink)
-  await client.receive('message.mixed', frame({ msgtype: 'mixed', mixed: { msg_item: [
-    { msgtype: 'text', text: { content: '@未知机器人 看这张' } },
-    { msgtype: 'image', image: { url: 'https://unused.invalid/image' } },
-    { msgtype: 'text', text: { content: '请确认' } },
-  ] } }))
+  await client.receive(
+    'message.mixed',
+    frame({
+      msgtype: 'mixed',
+      mixed: {
+        msg_item: [
+          { msgtype: 'text', text: { content: '@未知机器人 看这张' } },
+          { msgtype: 'image', image: { url: 'https://unused.invalid/image' } },
+          { msgtype: 'text', text: { content: '请确认' } },
+        ],
+      },
+    }),
+  )
   assert.equal(received[0].text, '看这张[图片]请确认')
   await client.receive('message.text', frame({ chattype: 'single', text: { content: '单聊内容' } }))
   assert.equal(received[1].chatId, 'user-1')
@@ -212,13 +265,20 @@ test('mixed 按原顺序拼文字和图片；单聊忽略 chatid，使用 userid
 
 test('等待 onMessage 完成才更新处理时间；处理异常被记录，EventEmitter 不出现未处理拒绝', async (t) => {
   let release!: () => void
-  const pending = new Promise<void>((resolve) => { release = resolve })
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
   let fail = false
-  const { adapter, client, sink } = await setup(async () => { if (fail) throw new Error('落盘失败'); await pending })
+  const { adapter, client, sink } = await setup(async () => {
+    if (fail) throw new Error('落盘失败')
+    await pending
+  })
   const log = t.mock.method(console, 'warn', () => {})
   await adapter.connect(sink)
   let done = false
-  const processing = client.receive('message.text', frame()).then(() => { done = true })
+  const processing = client.receive('message.text', frame()).then(() => {
+    done = true
+  })
   await setImmediate()
   assert.equal(done, false)
   assert.equal(adapter.health().lastEventAt, undefined)
@@ -258,7 +318,13 @@ test('24 小时内 reply，恰好到期及之后 sendMessage；replyRef 支持�
 test('无效、缺失或未来的 replyRef 回退主动发送；文本按 markdown 原样发出，不加反斜杠转义', async () => {
   const { adapter, client, sink } = await setup()
   await adapter.connect(sink)
-  for (const replyRef of [null, {}, { frame: frame(), receivedAt: 'bad' }, { frame: {}, receivedAt: at }, { frame: frame(), receivedAt: '2099-01-01' }]) {
+  for (const replyRef of [
+    null,
+    {},
+    { frame: frame(), receivedAt: 'bad' },
+    { frame: {}, receivedAt: at },
+    { frame: frame(), receivedAt: '2099-01-01' },
+  ]) {
     await adapter.send({ ...outbound, replyRef })
   }
   assert.equal(client.sends.length, 5)
@@ -272,18 +338,29 @@ test('发送错误：resolve 与 reject 回执都保留原码，频控、不在�
   const { adapter, client, sink } = await setup()
   await adapter.connect(sink)
   const cases: Array<[number, string, SendErrorCode]> = [
-    [45009, 'api freq out of limit', 'rate_limited'], [40050, 'chatid not found', 'not_in_chat'],
-    [48002, 'no permission', 'forbidden'], [45002, 'content too long', 'too_long'],
-    [40014, 'invalid token', 'auth'], [999999, 'unrecognized failure', 'unknown'],
+    [45009, 'api freq out of limit', 'rate_limited'],
+    [40050, 'chatid not found', 'not_in_chat'],
+    [48002, 'no permission', 'forbidden'],
+    [45002, 'content too long', 'too_long'],
+    [40014, 'invalid token', 'auth'],
+    [999999, 'unrecognized failure', 'unknown'],
     // 未确认机器人专属编号，不编造码表；只测试错误说明明确时的分类。
-    [-12345, 'bot is not in the group', 'not_in_chat'], [-12345, 'user has not sent a message to bot', 'not_in_chat'],
-    [-12345, 'out of visibility scope', 'forbidden'], [-12345, 'network timeout', 'network'],
+    [-12345, 'bot is not in the group', 'not_in_chat'],
+    [-12345, 'user has not sent a message to bot', 'not_in_chat'],
+    [-12345, 'out of visibility scope', 'forbidden'],
+    [-12345, 'network timeout', 'network'],
   ]
   for (const [errcode, errmsg, code] of cases) {
     for (const rejected of [false, true]) {
       client.result = { errcode, errmsg }
       client.failure = rejected ? { headers: { req_id: 'send-1' }, errcode, errmsg } : undefined
-      assert.deepEqual(await adapter.send(outbound), { ok: false, code, message: errmsg, platformCode: errcode, ...(code === 'rate_limited' ? { retryAfterMs: 60000 } : {}) })
+      assert.deepEqual(await adapter.send(outbound), {
+        ok: false,
+        code,
+        message: errmsg,
+        platformCode: errcode,
+        ...(code === 'rate_limited' ? { retryAfterMs: 60000 } : {}),
+      })
     }
   }
 })
@@ -292,9 +369,17 @@ test('reply 失败同样映射；网络异常和超时为 network，未知异常
   const { adapter, client, sink, received } = await setup()
   await adapter.connect(sink)
   await client.receive('message.text', frame())
-  for (const failure of [new Error('Reply ack timeout (5000ms) for reqId: req-1'), new Error('WebSocket not connected, unable to send data'), Object.assign(new Error('broken pipe'), { code: 'ECONNRESET' })]) {
+  for (const failure of [
+    new Error('Reply ack timeout (5000ms) for reqId: req-1'),
+    new Error('WebSocket not connected, unable to send data'),
+    Object.assign(new Error('broken pipe'), { code: 'ECONNRESET' }),
+  ]) {
     client.failure = failure
-    assert.deepEqual(await adapter.send({ ...outbound, replyRef: received[0].replyRef }), { ok: false, code: 'network', message: failure.message })
+    assert.deepEqual(await adapter.send({ ...outbound, replyRef: received[0].replyRef }), {
+      ok: false,
+      code: 'network',
+      message: failure.message,
+    })
   }
   client.failure = { errcode: 45009, errmsg: 'api freq out of limit' }
   const result = await adapter.send({ ...outbound, replyRef: received[0].replyRef })

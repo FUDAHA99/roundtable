@@ -63,7 +63,10 @@ export type LlmClient = {
 }
 
 export class LlmJsonError extends Error {
-  constructor(message: string, readonly raw: string) {
+  constructor(
+    message: string,
+    readonly raw: string,
+  ) {
     super(message)
     this.name = 'LlmJsonError'
   }
@@ -84,10 +87,7 @@ function braceSlice(text: string): string | null {
   return start === -1 || end <= start ? null : text.slice(start, end + 1)
 }
 
-export function parseJsonLoose<T>(
-  schema: z.ZodType<T>,
-  text: string,
-): { ok: true; value: T } | { ok: false; error: string } {
+export function parseJsonLoose<T>(schema: z.ZodType<T>, text: string): { ok: true; value: T } | { ok: false; error: string } {
   const candidates = [...new Set([text.trim(), extractJsonBlock(text), braceSlice(text)])].filter((c): c is string => !!c)
   let lastError = '回复里没有 JSON'
   for (const c of candidates) {
@@ -144,9 +144,7 @@ export function summarizeToolArgs(args: Record<string, unknown>, maxLen = 120): 
   if (preferredKey && entries.length === 1) {
     return String(args[preferredKey]).trim().slice(0, maxLen)
   }
-  const text = entries
-    .map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`)
-    .join(', ')
+  const text = entries.map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ')
   return text.length > maxLen ? `${text.slice(0, maxLen)}…` : text
 }
 
@@ -174,9 +172,7 @@ function makeOpenAiStream(cfg: LlmConfig, fetchImpl?: typeof fetch): StreamFn {
   })
   return async (req) => {
     const model = req.model ?? cfg.model
-    const lastUserIdx = req.images && req.images.length > 0
-      ? req.messages.map((m) => m.role).lastIndexOf('user')
-      : -1
+    const lastUserIdx = req.images && req.images.length > 0 ? req.messages.map((m) => m.role).lastIndexOf('user') : -1
     const apiMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
       { role: 'system', content: req.system },
       ...req.messages.map((m, idx): OpenAI.Chat.Completions.ChatCompletionMessageParam => {
@@ -189,9 +185,7 @@ function makeOpenAiStream(cfg: LlmConfig, fetchImpl?: typeof fetch): StreamFn {
             ],
           }
         }
-        return m.role === 'user'
-          ? { role: 'user', content: m.content }
-          : { role: 'assistant', content: m.content }
+        return m.role === 'user' ? { role: 'user', content: m.content } : { role: 'assistant', content: m.content }
       }),
     ]
 
@@ -309,9 +303,7 @@ function makeOpenAiStream(cfg: LlmConfig, fetchImpl?: typeof fetch): StreamFn {
         break
       }
 
-      const orderedCalls = [...pendingCalls.entries()]
-        .sort((a, b) => a[0] - b[0])
-        .map(([, v]) => v)
+      const orderedCalls = [...pendingCalls.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)
 
       conversation.push({
         role: 'assistant',
@@ -347,7 +339,7 @@ function makeOpenAiStream(cfg: LlmConfig, fetchImpl?: typeof fetch): StreamFn {
         req.onToolStart?.({ id: call.id, name: call.name, label: def?.label, argsSummary })
         const t0 = Date.now()
         let ok = true
-        let output = ''
+        let output: string
         if (!def) {
           ok = false
           output = `错误：未知工具 "${call.name}"`
@@ -390,10 +382,7 @@ function makeOpenAiStream(cfg: LlmConfig, fetchImpl?: typeof fetch): StreamFn {
   }
 }
 
-export function createLlm(
-  cfg: LlmConfig,
-  deps: { complete?: CompleteFn; stream?: StreamFn; fetchImpl?: typeof fetch } = {},
-): LlmClient {
+export function createLlm(cfg: LlmConfig, deps: { complete?: CompleteFn; stream?: StreamFn; fetchImpl?: typeof fetch } = {}): LlmClient {
   const complete = deps.complete ?? makeOpenAiComplete(cfg, deps.fetchImpl)
   const stream = deps.stream ?? makeOpenAiStream(cfg, deps.fetchImpl)
   const fetchImpl = deps.fetchImpl ?? fetch

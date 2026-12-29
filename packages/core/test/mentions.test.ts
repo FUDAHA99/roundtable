@@ -49,11 +49,20 @@ const ROSTER: Persona[] = [
 ]
 
 test('extractMentionedPersonas：支持称呼/职位/全角＠/紧贴中文，排除代码块与邮箱地址', () => {
-  const hit1 = extractMentionedPersonas('@老周帮我看下索引，另外 ＠前端工程师 也评估下接口，`@陈总` 和 ```ts\n// @陈总\n``` 不算，邮箱 dev@Alex.com 和 @Alexander 也不算', ROSTER)
-  assert.deepEqual(hit1.map((p) => p.id), ['p3', 'p2'])
+  const hit1 = extractMentionedPersonas(
+    '@老周帮我看下索引，另外 ＠前端工程师 也评估下接口，`@陈总` 和 ```ts\n// @陈总\n``` 不算，邮箱 dev@Alex.com 和 @Alexander 也不算',
+    ROSTER,
+  )
+  assert.deepEqual(
+    hit1.map((p) => p.id),
+    ['p3', 'p2'],
+  )
 
   const hit2 = extractMentionedPersonas('请 @Alex 和 @老周 再确认一下 @老周', ROSTER)
-  assert.deepEqual(hit2.map((p) => p.id), ['p2', 'p3'])
+  assert.deepEqual(
+    hit2.map((p) => p.id),
+    ['p2', 'p3'],
+  )
 })
 
 test('nextMentionedPersona：按点名顺序逐个返回未回应岗位，全部回应或超步数上限后返回 undefined', () => {
@@ -67,10 +76,7 @@ test('nextMentionedPersona：按点名顺序逐个返回未回应岗位，全部
     createdAt: '2026-12-04T01:00:00.000Z',
   }
 
-  assert.equal(
-    nextMentionedPersona({ history: [baseMsg], roster: ROSTER, spoken: new Map(), maxStepsPerPersona: 3 })?.id,
-    'p3',
-  )
+  assert.equal(nextMentionedPersona({ history: [baseMsg], roster: ROSTER, spoken: new Map(), maxStepsPerPersona: 3 })?.id, 'p3')
 
   const afterFirst = [
     baseMsg,
@@ -85,17 +91,17 @@ test('nextMentionedPersona：按点名顺序逐个返回未回应岗位，全部
       createdAt: '2026-12-04T01:01:00.000Z',
     },
   ]
-  assert.equal(
-    nextMentionedPersona({ history: afterFirst, roster: ROSTER, spoken: new Map([['p3', 1]]), maxStepsPerPersona: 3 })?.id,
-    'p1',
-  )
+  assert.equal(nextMentionedPersona({ history: afterFirst, roster: ROSTER, spoken: new Map([['p3', 1]]), maxStepsPerPersona: 3 })?.id, 'p1')
 
   // 若 p1 已达到 maxStepsPerPersona 上限，则跳过并返回 undefined
   assert.equal(
     nextMentionedPersona({
       history: afterFirst,
       roster: ROSTER,
-      spoken: new Map([['p3', 1], ['p1', 3]]),
+      spoken: new Map([
+        ['p3', 1],
+        ['p1', 3],
+      ]),
       maxStepsPerPersona: 3,
     }),
     undefined,

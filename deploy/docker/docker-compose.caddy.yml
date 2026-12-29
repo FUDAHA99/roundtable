@@ -4,7 +4,7 @@
 services:
   roundtable:
     environment:
-      TRUST_PROXY: "1"
+      TRUST_PROXY: '1'
 
   caddy:
     image: caddy:2-alpine
@@ -12,12 +12,12 @@ services:
     depends_on:
       - roundtable
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
     environment:
       ROUNDTABLE_DOMAIN: ${ROUNDTABLE_DOMAIN:?请在 .env 中填写 ROUNDTABLE_DOMAIN 域名}
-    command: ["caddy", "reverse-proxy", "--from", "${ROUNDTABLE_DOMAIN}", "--to", "roundtable:8787"]
+    command: ['caddy', 'reverse-proxy', '--from', '${ROUNDTABLE_DOMAIN}', '--to', 'roundtable:8787']
     volumes:
       - roundtable-caddy-data:/data
       - roundtable-caddy-config:/config

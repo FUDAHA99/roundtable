@@ -6,11 +6,20 @@ import { useSecretsStore } from '../src/stores/secrets'
 const originalFetch = globalThis.fetch
 const store = () => useSecretsStore.getState()
 const secret = { name: 'API_KEY', updatedAt: '2026-09-30T00:00:00Z' }
-beforeEach(() => { useCompanyStore.setState({ currentId: 'company-a' }); store().reset() })
-afterEach(() => { globalThis.fetch = originalFetch; store().reset() })
+beforeEach(() => {
+  useCompanyStore.setState({ currentId: 'company-a' })
+  store().reset()
+})
+afterEach(() => {
+  globalThis.fetch = originalFetch
+  store().reset()
+})
 
 test('load 读取公司密钥元数据', async () => {
-  globalThis.fetch = async (path) => { assert.equal(path, '/api/companies/company-a/secrets'); return Response.json({ secrets: [secret] }) }
+  globalThis.fetch = async (path) => {
+    assert.equal(path, '/api/companies/company-a/secrets')
+    return Response.json({ secrets: [secret] })
+  }
   await store().load()
   assert.deepEqual(store().secrets, [secret])
   assert.equal(store().loading, false)
@@ -32,7 +41,8 @@ test('set 使用 PUT 和 value 请求体，新增或替换元数据', async () =
 test('remove 成功后移除密钥', async () => {
   useSecretsStore.setState({ secrets: [secret] })
   globalThis.fetch = async (path, init) => {
-    assert.equal(path, '/api/companies/company-a/secrets/API_KEY'); assert.equal(init?.method, 'DELETE')
+    assert.equal(path, '/api/companies/company-a/secrets/API_KEY')
+    assert.equal(init?.method, 'DELETE')
     return Response.json({ ok: true })
   }
   await store().remove(secret.name)
@@ -46,7 +56,8 @@ test('reset 清空状态，切公司阻止旧加载和写入回填', async () =>
   const loading = store().load()
   const saving = store().set('API_KEY', 'private-value')
   useCompanyStore.getState().select('company-b')
-  responses[0](Response.json({ secrets: [secret] })); responses[1](Response.json(secret))
+  responses[0](Response.json({ secrets: [secret] }))
+  responses[1](Response.json(secret))
   await Promise.all([loading, saving])
   assert.deepEqual(store().secrets, [])
   assert.equal(store().loading, false)
@@ -55,7 +66,14 @@ test('reset 清空状态，切公司阻止旧加载和写入回填', async () =>
 
 test('加载期间保存和删除不被旧列表覆盖', async () => {
   let respond!: (response: Response) => void
-  globalThis.fetch = async (_path, init) => init?.method === 'PUT' ? Response.json(secret) : init?.method === 'DELETE' ? Response.json({ ok: true }) : new Promise((resolve) => { respond = resolve })
+  globalThis.fetch = async (_path, init) =>
+    init?.method === 'PUT'
+      ? Response.json(secret)
+      : init?.method === 'DELETE'
+        ? Response.json({ ok: true })
+        : new Promise((resolve) => {
+            respond = resolve
+          })
   const pending = store().load()
   await store().set(secret.name, 'value')
   await store().remove('OLD_KEY')

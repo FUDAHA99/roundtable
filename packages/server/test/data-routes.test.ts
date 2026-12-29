@@ -109,7 +109,9 @@ test('工作区绑定：目录不存在 400；存在时记录 isGit；null 解�
 
 test('讨论控制：start 202 带 turnId，跑完后消息可读、turns 有结束原因；空阵容 400；重复 start 409', async () => {
   const { req, json, engine } = await ctx()
-  const room = await (await json('/api/rooms', 'POST', { title: 'x', personaIds: ['backend', 'qa'], mode: 'round_robin', budget: { rounds: 1 } })).json()
+  const room = await (
+    await json('/api/rooms', 'POST', { title: 'x', personaIds: ['backend', 'qa'], mode: 'round_robin', budget: { rounds: 1 } })
+  ).json()
   const empty = await (await json('/api/rooms', 'POST', { title: 'e', personaIds: [] })).json()
   assert.equal((await json(`/api/rooms/${empty.id}/engine/start`, 'POST')).status, 400)
 
@@ -119,8 +121,14 @@ test('讨论控制：start 202 带 turnId，跑完后消息可读、turns 有结
   const { turnId } = await start.json()
   assert.ok(turnId)
   await ended
-  const msgs = (await (await req(`/api/rooms/${room.id}/messages?afterSeq=0`)).json()).messages as Array<{ senderName: string; content: string }>
-  assert.deepEqual(msgs.map((m) => m.senderName), ['老赵', '何静'])
+  const msgs = (await (await req(`/api/rooms/${room.id}/messages?afterSeq=0`)).json()).messages as Array<{
+    senderName: string
+    content: string
+  }>
+  assert.deepEqual(
+    msgs.map((m) => m.senderName),
+    ['老赵', '何静'],
+  )
   const turns = (await (await req(`/api/rooms/${room.id}/turns`)).json()).turns as Array<{ id: string; endReason: string }>
   assert.equal(turns[0].id, turnId)
   assert.equal(turns[0].endReason, 'converged')
@@ -208,7 +216,14 @@ test('工作区绑定 init：有文件的目录 400 workspace_not_empty 且不�
   assert.equal(fullBody.code, 'workspace_not_empty')
   assert.match(fullBody.message, /index\.js/)
   assert.match(fullBody.message, /git init/)
-  assert.equal(await runGit(project, ['rev-parse', '--git-dir']).then(() => 'repo', () => 'none'), 'none', '拒绝时不留下 .git')
+  assert.equal(
+    await runGit(project, ['rev-parse', '--git-dir']).then(
+      () => 'repo',
+      () => 'none',
+    ),
+    'none',
+    '拒绝时不留下 .git',
+  )
 
   const unborn = await mkdtemp(join(tmpdir(), 'rt-bind-unborn-'))
   await runGit(unborn, ['init', '-q'])

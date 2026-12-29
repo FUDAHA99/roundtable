@@ -16,7 +16,11 @@ import { spawn } from 'node:child_process'
 export type MulticaCliErrorCode = 'not_found' | 'auth' | 'cli_error' | 'parse_error' | 'timeout'
 
 export class MulticaCliError extends Error {
-  constructor(message: string, readonly code: MulticaCliErrorCode, readonly stderr?: string) {
+  constructor(
+    message: string,
+    readonly code: MulticaCliErrorCode,
+    readonly stderr?: string,
+  ) {
     super(message)
     this.name = 'MulticaCliError'
   }
@@ -92,11 +96,16 @@ function exec(bin: string, args: string[], opts: RunOpts): Promise<ExecResult> {
   const timeoutMs = opts.timeoutMs ?? 60_000
   return new Promise((resolve, reject) => {
     let settled = false
-    let timer: NodeJS.Timeout | undefined
-    const settle = (fn: () => void) => {
+    const timer = setTimeout(() => {
+      settle(() => {
+        child.kill('SIGKILL')
+        reject(new MulticaCliError(`multica 超过 ${timeoutMs}ms 没有返回`, 'timeout'))
+      })
+    }, timeoutMs)
+    function settle(fn: () => void) {
       if (settled) return
       settled = true
-      if (timer) clearTimeout(timer)
+      clearTimeout(timer)
       fn()
     }
 
@@ -111,12 +120,6 @@ function exec(bin: string, args: string[], opts: RunOpts): Promise<ExecResult> {
 
     let stdout = ''
     let stderr = ''
-    timer = setTimeout(() => {
-      settle(() => {
-        child.kill('SIGKILL')
-        reject(new MulticaCliError(`multica 超过 ${timeoutMs}ms 没有返回`, 'timeout'))
-      })
-    }, timeoutMs)
 
     child.stdout!.setEncoding('utf8')
     child.stderr!.setEncoding('utf8')

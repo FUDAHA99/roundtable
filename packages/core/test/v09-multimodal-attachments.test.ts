@@ -12,7 +12,7 @@ import type { RunEventDraft } from '../src/executor/types.js'
 import { KnowledgeService } from '../src/knowledge/service.js'
 import type { LlmClient, StreamRequest } from '../src/llm.js'
 import { McpStore } from '../src/executor/mcp.js'
-import { gitInit, runGit, stagedFiles } from '../src/review/git.js'
+import { gitInit, stagedFiles } from '../src/review/git.js'
 import { exportCompanyBundle, importCompanyBundle } from '../src/store/company-bundle.js'
 import { DataDir } from '../src/store/data-dir.js'
 import { TaskStore } from '../src/store/task-store.js'
@@ -20,10 +20,7 @@ import { WorkflowStore } from '../src/workflow/store.js'
 
 const at = '2026-12-14T10:30:00.000Z'
 // 1x1 透明 PNG
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-  'base64',
-)
+const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 
 test('图片附件校验、落盘与公司包导出导入完整带走', async () => {
   const dir1 = await mkdtemp(join(tmpdir(), 'rt-att-src-'))
@@ -34,10 +31,7 @@ test('图片附件校验、落盘与公司包导出导入完整带走', async ()
     data1.saveAttachment('r1', { name: 'bad.svg', mime: 'image/svg+xml', data: Buffer.from('<svg/>') }),
     /只支持 PNG、JPG、WebP/,
   )
-  await assert.rejects(
-    data1.saveAttachment('r1', { name: 'empty.png', mime: 'image/png', data: Buffer.alloc(0) }),
-    /不能为空/,
-  )
+  await assert.rejects(data1.saveAttachment('r1', { name: 'empty.png', mime: 'image/png', data: Buffer.alloc(0) }), /不能为空/)
   await assert.rejects(
     data1.saveAttachment('r1', { name: 'huge.png', mime: 'image/png', data: Buffer.alloc(5 * 1024 * 1024 + 1, 1) }),
     /超过 5 MB/,
@@ -151,7 +145,9 @@ test('多模态组装与纯文本降级：配置看图模型时向可用岗位�
   const fakeLlm: LlmClient = {
     ping: async () => {},
     chatText: async () => '摘要',
-    chatJson: async () => { throw new Error('unused') },
+    chatJson: async () => {
+      throw new Error('unused')
+    },
     chatStream: async (req) => {
       seenRequests.push({ model: req.model, content: req.messages[0]!.content, images: req.images })
       req.onDelta('收到图片意见')
@@ -274,7 +270,10 @@ test('透传给编码工位：图片复制到 worktree 的 .roundtable/attachmen
     assert.match(css, new RegExp(`read ${TINY_PNG.byteLength} bytes`))
     // 验证 .roundtable/attachments/ 被 info/exclude 排除，只暂存了业务文件 fix.css
     const staged = await stagedFiles(done.worktreePath!)
-    assert.deepEqual(staged.map((f) => f.path), ['fix.css'])
+    assert.deepEqual(
+      staged.map((f) => f.path),
+      ['fix.css'],
+    )
     assert.equal(room.id, 'r1')
   } finally {
     await queue.shutdown()

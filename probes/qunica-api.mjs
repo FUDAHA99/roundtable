@@ -17,8 +17,12 @@ async function api(path, { method = 'GET', token, body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const text = await res.text()
-  let json = null
-  try { json = JSON.parse(text) } catch {}
+  let json
+  try {
+    json = JSON.parse(text)
+  } catch {
+    json = null
+  }
   return { status: res.status, json, text }
 }
 
@@ -52,11 +56,24 @@ async function main() {
     console.log('messages:', msgs.status, '条数', msgs.json?.length)
     const first = msgs.json?.[0]
     if (first) console.log('  字段:', Object.keys(first).join(', '))
-    if (first) console.log('  样本:', JSON.stringify({ sender_type: first.sender_type, message_type: first.message_type, created_at: first.created_at, content: String(first.content).slice(0, 60) }))
+    if (first)
+      console.log(
+        '  样本:',
+        JSON.stringify({
+          sender_type: first.sender_type,
+          message_type: first.message_type,
+          created_at: first.created_at,
+          content: String(first.content).slice(0, 60),
+        }),
+      )
     const members = await api(`/groups/${groupId}/members`, { token })
     console.log('members:', members.status, (members.json ?? []).map((m) => `${m.user_id}=${m.display_name}`).join(', '))
     if (doPost) {
-      const post = await api(`/groups/${groupId}/messages`, { method: 'POST', token, body: { content: '[roundtable-bridge 探测消息，可忽略]', attachments: [] } })
+      const post = await api(`/groups/${groupId}/messages`, {
+        method: 'POST',
+        token,
+        body: { content: '[roundtable-bridge 探测消息，可忽略]', attachments: [] },
+      })
       console.log('post:', post.status, Object.keys(post.json ?? {}))
     }
   }

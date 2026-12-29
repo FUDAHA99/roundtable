@@ -15,15 +15,9 @@ export type CreateDeps = {
 }
 
 export function renderDescription(a: ActionItem, sessionTitle: string, date: string): string {
-  return [
-    a.description.trim(),
-    '',
-    '## 为什么这样定',
-    a.rationale.trim(),
-    '',
-    `来源：roundtable 讨论「${sessionTitle}」${date}`,
-    '',
-  ].join('\n')
+  return [a.description.trim(), '', '## 为什么这样定', a.rationale.trim(), '', `来源：roundtable 讨论「${sessionTitle}」${date}`, ''].join(
+    '\n',
+  )
 }
 
 export function buildCreateArgs(item: IssueItem, a: ActionItem, cfg: Config, descFile: string): string[] {
@@ -47,9 +41,7 @@ const ORDER: Step[] = ['create', 'assign', 'todo']
 function parseCreated(raw: unknown): z.infer<typeof IssueCreatedSchema> {
   const r = IssueCreatedSchema.safeParse(raw)
   if (r.success) return r.data
-  const shape = raw && typeof raw === 'object'
-    ? `顶层字段：${Object.keys(raw).join(', ') || '（空对象）'}`
-    : `返回值是 ${typeof raw}`
+  const shape = raw && typeof raw === 'object' ? `顶层字段：${Object.keys(raw).join(', ') || '（空对象）'}` : `返回值是 ${typeof raw}`
   throw new MulticaCliError(
     `issue create 返回的 JSON 里没有可用的 id 字段（${shape}）：${z.prettifyError(r.error)}。issue 可能已在 multica 建好，重试前请先到 multica 里核对，避免重复创建`,
     'parse_error',

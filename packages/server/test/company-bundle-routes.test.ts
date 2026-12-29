@@ -10,11 +10,13 @@ test('company-bundle 路由：导出当前公司迁移包并通过 /api/companie
     await rt.secrets.set('OPENAI_API_KEY', 'sk-super-secret-value-never-export')
 
     const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string }>
-    const room = await (await json(`${base}/rooms`, 'POST', {
-      title: '首版架构敲定',
-      topic: '确定技术栈选型',
-      templateId: templates[0]!.id,
-    })).json()
+    const room = await (
+      await json(`${base}/rooms`, 'POST', {
+        title: '首版架构敲定',
+        topic: '确定技术栈选型',
+        templateId: templates[0]!.id,
+      })
+    ).json()
     await json(`${base}/rooms/${room.id}/engine/interject`, 'POST', { text: '统一采用 TypeScript 全栈' })
 
     const exportRes = await req(`${base}/export?includeRooms=1`)

@@ -35,7 +35,12 @@ async function ctx() {
         adapters: { codex: adapter },
         resolveEntry: async () => ({ bin: process.execPath, args: ['-e', SUCCESS] }),
         buildPrompt: ({ task }) => task.title,
-        emit: (e) => emit(e.type === 'task:status' ? { type: 'task:status', roomId: e.roomId, task: e.task } : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event }),
+        emit: (e) =>
+          emit(
+            e.type === 'task:status'
+              ? { type: 'task:status', roomId: e.roomId, task: e.task }
+              : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event },
+          ),
         idleTimeoutMs: 10_000,
       }),
   })
@@ -68,7 +73,10 @@ test('审阅接口：diff → merge 进主分支并清理 → digest 贴回房�
 
   const diff = await (await req(`/api/tasks/${id}/diff`)).json()
   assert.equal(diff.stat.files, 1)
-  assert.deepEqual(diff.files.map((f: { path: string }) => f.path), ['README.md'])
+  assert.deepEqual(
+    diff.files.map((f: { path: string }) => f.path),
+    ['README.md'],
+  )
   assert.match(diff.patch, /\+## 许可证/)
 
   const merge = await json(`/api/tasks/${id}/merge`, 'POST')

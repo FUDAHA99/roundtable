@@ -18,10 +18,7 @@ export function constantTimeTokenEquals(expected: string | undefined, actual: st
 }
 
 export type ParsedWebhookPayload =
-  | { kind: 'pong' }
-  | { kind: 'ignored'; reason: string }
-  | { kind: 'trigger'; input: string }
-  | { kind: 'bad_request'; message: string }
+  { kind: 'pong' } | { kind: 'ignored'; reason: string } | { kind: 'trigger'; input: string } | { kind: 'bad_request'; message: string }
 
 function truncateInput(text: string): string {
   const trimmed = text.trim()
@@ -37,9 +34,7 @@ function formatGithubIssue(payload: Record<string, unknown>): string | undefined
   const issue = payload.issue
   if (!isRecord(issue) || typeof issue.title !== 'string') return undefined
   const num = typeof issue.number === 'number' ? `#${issue.number}` : ''
-  const repo = isRecord(payload.repository) && typeof payload.repository.full_name === 'string'
-    ? payload.repository.full_name
-    : ''
+  const repo = isRecord(payload.repository) && typeof payload.repository.full_name === 'string' ? payload.repository.full_name : ''
   const header = `[GitHub Issue${repo ? ` ${repo}` : ''}${num ? ` ${num}` : ''}] ${issue.title.trim()}`
   const meta: string[] = []
   if (typeof issue.html_url === 'string' && issue.html_url) meta.push(`链接：${issue.html_url}`)
@@ -106,11 +101,15 @@ export function parseWebhookPayload(opts: {
           return { kind: 'trigger', input: truncateInput(parsed[key]) }
         }
       }
-      const title = typeof parsed.title === 'string' ? parsed.title.trim()
-        : typeof parsed.subject === 'string' ? parsed.subject.trim() : ''
-      const detail = typeof parsed.body === 'string' ? parsed.body.trim()
-        : typeof parsed.description === 'string' ? parsed.description.trim()
-        : typeof parsed.message === 'string' ? parsed.message.trim() : ''
+      const title = typeof parsed.title === 'string' ? parsed.title.trim() : typeof parsed.subject === 'string' ? parsed.subject.trim() : ''
+      const detail =
+        typeof parsed.body === 'string'
+          ? parsed.body.trim()
+          : typeof parsed.description === 'string'
+            ? parsed.description.trim()
+            : typeof parsed.message === 'string'
+              ? parsed.message.trim()
+              : ''
       if (title || detail) {
         return { kind: 'trigger', input: truncateInput([title, detail].filter(Boolean).join('\n\n')) }
       }

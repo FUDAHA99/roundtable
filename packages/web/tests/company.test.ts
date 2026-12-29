@@ -11,13 +11,23 @@ const originalFetch = globalThis.fetch
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 beforeEach(() => {
   const values = new Map<string, string>()
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => { values.set(key, value) },
-    removeItem: (key: string) => { values.delete(key) },
-    clear: () => values.clear(), key: (index: number) => [...values.keys()][index] ?? null,
-    get length() { return values.size },
-  } })
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value)
+      },
+      removeItem: (key: string) => {
+        values.delete(key)
+      },
+      clear: () => values.clear(),
+      key: (index: number) => [...values.keys()][index] ?? null,
+      get length() {
+        return values.size
+      },
+    },
+  })
   useCompanyStore.setState({ companies: [], currentId: null, loaded: false })
   useRoundtableStore.getState().reset()
   useTasksStore.getState().reset()
@@ -76,11 +86,19 @@ test('删除当前公司切换到剩下的第一家，并发送确认名称', as
   }
   await useCompanyStore.getState().remove('b', 'b')
   assert.equal(useCompanyStore.getState().currentId, 'a')
-  assert.deepEqual(useCompanyStore.getState().companies.map((item) => item.id), ['a', 'c'])
+  assert.deepEqual(
+    useCompanyStore.getState().companies.map((item) => item.id),
+    ['a', 'c'],
+  )
 })
 
 test('前缀编码公司 ID，存储不可用仍可切换', () => {
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('不可用') } })
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new Error('不可用')
+    },
+  })
   useCompanyStore.getState().select('公司/a b')
   assert.equal(companyPath(), `/api/companies/${encodeURIComponent('公司/a b')}`)
 })

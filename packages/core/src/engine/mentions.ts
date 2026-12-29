@@ -6,9 +6,7 @@ const ASCII_WORD_RE = /[A-Za-z0-9_]/
 
 /** 剥离围栏代码块与行内代码，避免代码中的 @decorator 或 @scope/pkg 被误判为点名 */
 export function stripCodeSpans(text: string): string {
-  return text
-    .replace(/`{3,}[\s\S]*?`{3,}/g, ' ')
-    .replace(/`[^`\r\n]+`/g, ' ')
+  return text.replace(/`{3,}[\s\S]*?`{3,}/g, ' ').replace(/`[^`\r\n]+`/g, ' ')
 }
 
 function isAsciiToken(token: string): boolean {
@@ -105,7 +103,5 @@ export function nextMentionedPersona(args: NextMentionArgs): Persona | undefined
     }
   }
 
-  return mentioned.find(
-    (p) => !repliedAfter.has(p.id) && (spoken.get(p.id) ?? 0) < maxStepsPerPersona,
-  )
+  return mentioned.find((p) => !repliedAfter.has(p.id) && (spoken.get(p.id) ?? 0) < maxStepsPerPersona)
 }

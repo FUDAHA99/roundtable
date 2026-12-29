@@ -13,13 +13,20 @@ const errors = []
 const captures = []
 try {
   let storage
-  try { storage = JSON.parse(await readFile(`${shots}/state.json`, 'utf8')) } catch { /* 首次运行通过一次性地址登录。 */ }
+  try {
+    storage = JSON.parse(await readFile(`${shots}/state.json`, 'utf8'))
+  } catch {
+    /* 首次运行通过一次性地址登录。 */
+  }
   const context = await browser.newContext({ baseURL, storageState: storage, viewport: { width: 1440, height: 1000 } })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   if (!storage) await page.goto(process.argv[3])
   else await page.goto('/')
-  await page.evaluate(() => { localStorage.setItem('rt.wizardDone', '1'); localStorage.removeItem('rt.theme') })
+  await page.evaluate(() => {
+    localStorage.setItem('rt.wizardDone', '1')
+    localStorage.removeItem('rt.theme')
+  })
   await context.storageState({ path: `${shots}/state.json` })
   const request = async (path, data, method = 'POST') => {
     const response = await context.request.fetch(path, { method, ...(data === undefined ? {} : { data }) })
@@ -29,7 +36,9 @@ try {
   const { companies } = await request('/api/companies', undefined, 'GET')
   const root = `/api/companies/${companies[0].id}`
   const old = await request(`${root}/bridge/connections`, undefined, 'GET')
-  for (const c of old.connections) if (c.platform === 'fake' && c.name.startsWith('客户协作测试 ')) await request(`${root}/bridge/connections/${c.id}`, undefined, 'DELETE')
+  for (const c of old.connections)
+    if (c.platform === 'fake' && c.name.startsWith('客户协作测试 '))
+      await request(`${root}/bridge/connections/${c.id}`, undefined, 'DELETE')
   await page.goto('/bridge')
   await page.getByRole('heading', { name: '群聊连接', exact: true }).waitFor()
   await page.getByRole('button', { name: '新建连接', exact: true }).click()
@@ -55,12 +64,29 @@ try {
   await codeNode.waitFor()
   const code = await codeNode.textContent()
   await page.screenshot({ path: `${shots}/bind-code.png`, fullPage: true })
-  await request(`${root}/bridge/connections/${connection.id}/fake-inbound`, { text: `绑定 ${code}`, chatId: 'chat-1-' + room.id, senderId: 'boss', internal: true })
+  await request(`${root}/bridge/connections/${connection.id}/fake-inbound`, {
+    text: `绑定 ${code}`,
+    chatId: 'chat-1-' + room.id,
+    senderId: 'boss',
+    internal: true,
+  })
   await page.getByText('已绑定', { exact: true }).waitFor()
-  await request(`${root}/bridge/connections/${connection.id}/fake-inbound`, { text: '希望第一版先支持客户需求确认，交付时间可以安排在下周吗？', chatId: 'chat-1-' + room.id, senderId: 'customer-wang', senderName: '王总', internal: false })
+  await request(`${root}/bridge/connections/${connection.id}/fake-inbound`, {
+    text: '希望第一版先支持客户需求确认，交付时间可以安排在下周吗？',
+    chatId: 'chat-1-' + room.id,
+    senderId: 'customer-wang',
+    senderName: '王总',
+    internal: false,
+  })
   await page.getByRole('article', { name: '客户·王总的发言' }).waitFor()
   await page.getByText('客户·王总 在群里留言了，开始讨论时会带上', { exact: true }).waitFor()
-  await request(`${root}/bridge/connections/${connection.id}/fake-inbound`, { text: '我补充一下验收要求：移动端需要完整展示讨论结论与客户留言。', chatId: 'chat-1-' + room.id, senderId: 'colleague-li', senderName: '李四', internal: true })
+  await request(`${root}/bridge/connections/${connection.id}/fake-inbound`, {
+    text: '我补充一下验收要求：移动端需要完整展示讨论结论与客户留言。',
+    chatId: 'chat-1-' + room.id,
+    senderId: 'colleague-li',
+    senderName: '李四',
+    internal: true,
+  })
   await page.getByRole('article', { name: '同事·李四的发言' }).waitFor()
   await page.getByText('群聊策略与发言人', { exact: true }).click()
   await page.getByLabel('客户·王总的别名', { exact: true }).fill('王经理')
@@ -102,12 +128,43 @@ try {
   // 未接模型：只在浏览器拦截响应验证审批控件，不冒充服务端生成摘要或平台送达。
   const at = new Date().toISOString()
   let fixtureItems = [
-    { id: 'fixture-approval', bindingId: state.binding.id, roomId: room.id, kind: 'summary', text: '建议下周交付第一版。请确认移动端验收范围，团队会据此安排下一步。', status: 'pending_approval', attempts: 0, sentChunks: 0, createdAt: at, updatedAt: at },
-    { id: 'fixture-failed', bindingId: state.binding.id, roomId: room.id, kind: 'convergence', text: '已确认需求范围，等待补充验收清单。', status: 'failed', error: '网络暂时不可用，请检查连接后重试。', attempts: 1, sentChunks: 0, createdAt: at, updatedAt: at },
+    {
+      id: 'fixture-approval',
+      bindingId: state.binding.id,
+      roomId: room.id,
+      kind: 'summary',
+      text: '建议下周交付第一版。请确认移动端验收范围，团队会据此安排下一步。',
+      status: 'pending_approval',
+      attempts: 0,
+      sentChunks: 0,
+      createdAt: at,
+      updatedAt: at,
+    },
+    {
+      id: 'fixture-failed',
+      bindingId: state.binding.id,
+      roomId: room.id,
+      kind: 'convergence',
+      text: '已确认需求范围，等待补充验收清单。',
+      status: 'failed',
+      error: '网络暂时不可用，请检查连接后重试。',
+      attempts: 1,
+      sentChunks: 0,
+      createdAt: at,
+      updatedAt: at,
+    },
   ]
-  await page.route(`**${root}/rooms/${room.id}/bridge`, async (route) => { const response = await route.fetch(); const body = await response.json(); await route.fulfill({ response, json: { ...body, outbox: [...fixtureItems, ...body.outbox] } }) })
+  await page.route(`**${root}/rooms/${room.id}/bridge`, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: { ...body, outbox: [...fixtureItems, ...body.outbox] } })
+  })
   let approvedText
-  await page.route('**/bridge/outbox/fixture-approval/approve', async (route) => { approvedText = route.request().postDataJSON().text; fixtureItems[0] = { ...fixtureItems[0], text: approvedText, status: 'sent' }; await route.fulfill({ json: { item: fixtureItems[0] } }) })
+  await page.route('**/bridge/outbox/fixture-approval/approve', async (route) => {
+    approvedText = route.request().postDataJSON().text
+    fixtureItems[0] = { ...fixtureItems[0], text: approvedText, status: 'sent' }
+    await route.fulfill({ json: { item: fixtureItems[0] } })
+  })
   for (const theme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: theme })
     for (const width of [1440, 390]) {
@@ -135,6 +192,25 @@ try {
   await page.getByLabel('发给群里的正文').waitFor({ state: 'hidden' })
   assert.equal(approvedText, '编辑后确认：下周交付第一版，验收范围以清单为准。')
   assert.deepEqual(errors, [])
-  await writeFile(`${shots}/result.json`, JSON.stringify({ roomId: room.id, connectionId: connection.id, captures, errors, modelDiscussion: 'skipped: no model configured', pendingApproval: 'real outbox empty; editing and approval request verified separately with browser response fixture and store tests' }, null, 2))
-  console.log(`通过：真实 fake 连接、绑定码、WS 绑定与客人消息、留言 Toast、别名保存、自动回执历史；${captures.length + 1} 张截图；无页面异常。`)
-} finally { await browser.close() }
+  await writeFile(
+    `${shots}/result.json`,
+    JSON.stringify(
+      {
+        roomId: room.id,
+        connectionId: connection.id,
+        captures,
+        errors,
+        modelDiscussion: 'skipped: no model configured',
+        pendingApproval:
+          'real outbox empty; editing and approval request verified separately with browser response fixture and store tests',
+      },
+      null,
+      2,
+    ),
+  )
+  console.log(
+    `通过：真实 fake 连接、绑定码、WS 绑定与客人消息、留言 Toast、别名保存、自动回执历史；${captures.length + 1} 张截图；无页面异常。`,
+  )
+} finally {
+  await browser.close()
+}

@@ -43,11 +43,11 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## 三个持久化数据卷
 
-| 卷名 | 挂载路径 | 内容 |
-|---|---|---|
-| `roundtable-data` | `/data` | 全局设置、加密密钥库（`DATA_KEY` 派生加密）、多家公司的档案/岗位/房间/知识库/工作流/群聊收发队列 |
-| `roundtable-workspaces` | `/workspaces` | 你的项目 Git 仓库工作区（进容器 `docker compose exec roundtable bash` 执行 `git clone`，房间工作区填 `/workspaces/<项目名>`） |
-| `roundtable-home` | `/home/roundtable` | 各编码 CLI 的交互登录凭据（`.claude`、`.codex`、`.config/opencode`、`.gemini`、`.qwen`、`.cursor`、`.copilot`）、`.gitconfig` 与 `.ssh`，**重建或升级容器不会丢失登录态** |
+| 卷名                    | 挂载路径           | 内容                                                                                                                                                                      |
+| ----------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `roundtable-data`       | `/data`            | 全局设置、加密密钥库（`DATA_KEY` 派生加密）、多家公司的档案/岗位/房间/知识库/工作流/群聊收发队列                                                                          |
+| `roundtable-workspaces` | `/workspaces`      | 你的项目 Git 仓库工作区（进容器 `docker compose exec roundtable bash` 执行 `git clone`，房间工作区填 `/workspaces/<项目名>`）                                             |
+| `roundtable-home`       | `/home/roundtable` | 各编码 CLI 的交互登录凭据（`.claude`、`.codex`、`.config/opencode`、`.gemini`、`.qwen`、`.cursor`、`.copilot`）、`.gitconfig` 与 `.ssh`，**重建或升级容器不会丢失登录态** |
 
 容器首次启动时，`entrypoint.sh` 会自动在 `/home/roundtable/.gitconfig` 配置默认 Git 提交身份与 `safe.directory '*'`，确保 worktree 隔离与合并开箱可用。
 

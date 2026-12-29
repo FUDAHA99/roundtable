@@ -18,11 +18,25 @@ export const DEFAULT_LIMITS: LoadLimits = { maxFileBytes: 1_000_000, maxTotalByt
 
 type FolderConfig = z.infer<typeof FolderConfigSchema>
 
-export async function loadFolderDocs(cfg: FolderConfig, opts: { limits?: Partial<LoadLimits>; warn?: (m: string) => void } = {}): Promise<LoadedDoc[]> {
+async function safeStat(path: string, warn: (m: string) => void) {
+  try {
+    return await stat(path)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      warn(`访问路径状态失败（${path}）：${(err as Error).message}`)
+    }
+    return undefined
+  }
+}
+
+export async function loadFolderDocs(
+  cfg: FolderConfig,
+  opts: { limits?: Partial<LoadLimits>; warn?: (m: string) => void } = {},
+): Promise<LoadedDoc[]> {
   const limits = { ...DEFAULT_LIMITS, ...(opts.limits ?? {}) }
   const warn = opts.warn ?? (() => {})
   const root = cfg.path
-  const s = await stat(root).catch(() => undefined)
+  const s = await safeStat(root, warn)
   if (!s || !s.isDirectory()) throw new Error(`文件夹不存在或不是目录：${root}`)
 
   const docs: LoadedDoc[] = []
@@ -47,7 +61,7 @@ export async function loadFolderDocs(cfg: FolderConfig, opts: { limits?: Partial
         await walk(full)
       } else if (ent.isFile()) {
         if (matchesAny(rel, cfg.exclude) || !matchesAny(rel, cfg.include)) continue
-        const st = await stat(full).catch(() => undefined)
+        const st = await safeStat(full, warn)
         if (!st) continue
         if (st.size > limits.maxFileBytes) {
           warn(`跳过超大文件（${Math.round(st.size / 1024)} KB）：${rel}`)
@@ -72,13 +86,19 @@ export async function loadFolderDocs(cfg: FolderConfig, opts: { limits?: Partial
 }
 
 /** 抓一个网页；HTML 压成带 Markdown 标题的纯文本，其他类型按文本收 */
-export async function loadUrlDoc(href: string, opts: { fetchImpl?: typeof fetch; timeoutMs?: number; limits?: Partial<LoadLimits> } = {}): Promise<LoadedDoc & { contentType: string }> {
+export async function loadUrlDoc(
+  href: string,
+  opts: { fetchImpl?: typeof fetch; timeoutMs?: number; limits?: Partial<LoadLimits> } = {},
+): Promise<LoadedDoc & { contentType: string }> {
   const fetchImpl = opts.fetchImpl ?? fetch
   const limits = { ...DEFAULT_LIMITS, ...(opts.limits ?? {}) }
   const ac = new AbortController()
   const timer = setTimeout(() => ac.abort(), opts.timeoutMs ?? 15_000)
   try {
-    const res = await fetchImpl(href, { signal: ac.signal, headers: { accept: 'text/html, text/plain, text/markdown;q=0.9, */*;q=0.5', 'user-agent': 'Roundtable-Knowledge/0.2' } })
+    const res = await fetchImpl(href, {
+      signal: ac.signal,
+      headers: { accept: 'text/html, text/plain, text/markdown;q=0.9, */*;q=0.5', 'user-agent': 'Roundtable-Knowledge/0.2' },
+    })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const contentType = res.headers.get('content-type') ?? ''
     const raw = await res.text()
@@ -86,7 +106,7 @@ export async function loadUrlDoc(href: string, opts: { fetchImpl?: typeof fetch;
     const text = /html/i.test(contentType) || /^\s*<(!doctype|html)/i.test(raw) ? htmlToText(raw) : raw
     return { docId: href, text, contentType }
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw new Error(`抓取超时（${opts.timeoutMs ?? 15_000} ms）：${href}`)
+    if ((e as Error).name === 'AbortError') throw new Error(`抓取超时（${opts.timeoutMs ?? 15_000} ms）：${href}`, { cause: e })
     throw e
   } finally {
     clearTimeout(timer)
@@ -117,6 +137,9 @@ export function htmlToText(html: string): string {
   s = s.replace(/<\/li>/gi, '')
   s = s.replace(/<[^>]+>/g, '')
   s = decodeEntities(s)
-  s = s.replace(/\r\n/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
+  s = s
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
   return s.trim()
 }

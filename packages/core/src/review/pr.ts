@@ -3,11 +3,14 @@
 // 完全不移动本地 worktree 的 HEAD，从而保持本地暂存区（staged diff）不变量 100% 完好，
 // 用户推送 PR 后依然可以继续在审阅台查看 Diff、续跑追加修改并再次推送更新 PR，或改在本地直接合并。
 import { spawn as nodeSpawn } from 'node:child_process'
+import type { CreateTaskPrResult } from '../contracts.js'
 import type { Room } from '../engine/types.js'
 import type { Task } from '../executor/types.js'
 import type { TaskStore } from '../store/task-store.js'
 import * as git from './git.js'
 import { ReviewError } from './review.js'
+
+export type { CreateTaskPrResult }
 
 export type ParsedRemoteRepo = {
   provider: 'github' | 'gitlab' | 'other'
@@ -23,8 +26,8 @@ export function parseGitRemoteRepo(rawUrl: string): ParsedRemoteRepo | null {
   const url = rawUrl.trim()
   if (!url) return null
 
-  let host = ''
-  let pathPart = ''
+  let host: string
+  let pathPart: string
 
   const sshMatch = url.match(/^(?:ssh:\/\/)?git@([^:/]+)(?::\d+)?[:/](.+)$/i)
   if (sshMatch) {
@@ -51,12 +54,7 @@ export function parseGitRemoteRepo(rawUrl: string): ParsedRemoteRepo | null {
   const isGitlab = host === 'gitlab.com' || host.includes('gitlab')
 
   const webBaseUrl = `https://${host}/${owner}/${repo}`
-  const apiBaseUrl =
-    host === 'github.com'
-      ? 'https://api.github.com'
-      : isGithub
-        ? `https://${host}/api/v3`
-        : undefined
+  const apiBaseUrl = host === 'github.com' ? 'https://api.github.com' : isGithub ? `https://${host}/api/v3` : undefined
 
   return {
     provider: isGithub ? 'github' : isGitlab ? 'gitlab' : 'other',
@@ -68,16 +66,9 @@ export function parseGitRemoteRepo(rawUrl: string): ParsedRemoteRepo | null {
   }
 }
 
-export function buildPullRequestBody(args: {
-  task: Task
-  room: Room
-  decisions?: string[]
-}): string {
+export function buildPullRequestBody(args: { task: Task; room: Room; decisions?: string[] }): string {
   const { task, room, decisions } = args
-  const parts: string[] = [
-    `## 任务背景（来自圆桌「${room.title}」）`,
-    task.description.trim() || '（按任务标题执行）',
-  ]
+  const parts: string[] = [`## 任务背景（来自圆桌「${room.title}」）`, task.description.trim() || '（按任务标题执行）']
 
   if (task.acceptance?.trim()) {
     parts.push('', '## 验收标准', task.acceptance.trim())
@@ -115,18 +106,6 @@ export function buildPullRequestBody(args: {
 
   parts.push('', `---`, `*由 Roundtable（圆桌）工位任务 \`${task.id}\` 自动生成*`)
   return parts.join('\n')
-}
-
-export type CreateTaskPrResult = {
-  task: Task
-  pushed: boolean
-  branch: string
-  baseBranch: string
-  /** 正式创建的 PR 链接（若无 Token / gh CLI 则为空，此时使用 compareUrl 在浏览器一键打开建 PR 页） */
-  prUrl?: string
-  prNumber?: number
-  compareUrl?: string
-  createdVia: 'github_api' | 'gh_cli' | 'compare_url' | 'push_only'
 }
 
 export type PushAndCreatePrDeps = {
@@ -175,11 +154,7 @@ function runGhPrCreate(cwd: string, args: string[]): Promise<string | null> {
   })
 }
 
-export async function pushAndCreateTaskPr(
-  task: Task,
-  room: Room,
-  deps: PushAndCreatePrDeps,
-): Promise<CreateTaskPrResult> {
+export async function pushAndCreateTaskPr(task: Task, room: Room, deps: PushAndCreatePrDeps): Promise<CreateTaskPrResult> {
   if (task.status !== 'needs_review' && task.status !== 'failed') {
     throw new ReviewError('not_reviewable', `任务当前状态为 ${task.status}，只有待审阅或失败的任务能推送创建 PR`)
   }
@@ -193,7 +168,7 @@ export async function pushAndCreateTaskPr(
   const workspace = room.workspace.path
   const remote = deps.remote?.trim() || 'origin'
 
-  let remoteUrl = ''
+  let remoteUrl: string
   try {
     remoteUrl = await git.runGit(workspace, ['remote', 'get-url', remote], deps.gitDeps)
   } catch {
@@ -205,13 +180,7 @@ export async function pushAndCreateTaskPr(
     throw new ReviewError('no_workspace', '主工作区当前处于游离 HEAD 状态，无法确定 PR 目标基线分支')
   }
 
-  const commitMsg = [
-    task.title,
-    '',
-    task.result?.summary?.trim() || '（Roundtable 工位提交）',
-    '',
-    `Roundtable 任务 ${task.id}`,
-  ].join('\n')
+  const commitMsg = [task.title, '', task.result?.summary?.trim() || '（Roundtable 工位提交）', '', `Roundtable 任务 ${task.id}`].join('\n')
 
   const headRefSha = await git.runGit(task.worktreePath, ['rev-parse', 'HEAD'], deps.gitDeps)
   const snapSha = await git.snapshotWorktreeCommit(task.worktreePath, commitMsg, deps.gitDeps)

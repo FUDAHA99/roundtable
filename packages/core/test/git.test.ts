@@ -6,9 +6,27 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { PassThrough } from 'node:stream'
 import {
-  GitError, branchNameFor, commitStaged, currentBranch, deleteBranch, ensureExclude,
-  gitInit, hasHead, hasUncommittedChanges, initEmptyWorkspace, isGitRepo, listWorktrees, mergeBranch, runGit, WorkspaceInitError,
-  stageAllAndStat, stagedFiles, stagedPatch, tagForDiscard, worktreeAdd, worktreeRemove,
+  GitError,
+  branchNameFor,
+  commitStaged,
+  currentBranch,
+  deleteBranch,
+  ensureExclude,
+  gitInit,
+  hasHead,
+  hasUncommittedChanges,
+  initEmptyWorkspace,
+  isGitRepo,
+  listWorktrees,
+  mergeBranch,
+  runGit,
+  WorkspaceInitError,
+  stageAllAndStat,
+  stagedFiles,
+  stagedPatch,
+  tagForDiscard,
+  worktreeAdd,
+  worktreeRemove,
 } from '../src/review/git.js'
 
 let configDir: string
@@ -17,12 +35,23 @@ const savedEnv = new Map<string, string | undefined>()
 before(async () => {
   configDir = await mkdtemp(join(tmpdir(), 'roundtable-git-config-'))
   const configPath = join(configDir, 'gitconfig')
-  await writeFile(configPath, [
-    '[user]', '  name = Roundtable Test', '  email = roundtable-test@example.invalid',
-    '[commit]', '  gpgSign = false', '[tag]', '  gpgSign = false',
-    '[core]', '  autocrlf = false', `  hooksPath = "${configDir.replaceAll('\\', '/')}/hooks"`,
-    '[init]', '  defaultBranch = main',
-  ].join('\n'))
+  await writeFile(
+    configPath,
+    [
+      '[user]',
+      '  name = Roundtable Test',
+      '  email = roundtable-test@example.invalid',
+      '[commit]',
+      '  gpgSign = false',
+      '[tag]',
+      '  gpgSign = false',
+      '[core]',
+      '  autocrlf = false',
+      `  hooksPath = "${configDir.replaceAll('\\', '/')}/hooks"`,
+      '[init]',
+      '  defaultBranch = main',
+    ].join('\n'),
+  )
   for (const [key, value] of Object.entries({ GIT_CONFIG_GLOBAL: configPath, GIT_CONFIG_NOSYSTEM: '1' })) {
     savedEnv.set(key, process.env[key])
     process.env[key] = value
@@ -177,7 +206,10 @@ test('ensureExclude 支持 .git 为文件的关联 worktree', async (t) => {
   const dir = await repository(t)
   const worktree = await worktreeAdd(dir, 'linked-task', '关联工作区')
   await ensureExclude(worktree.path)
-  assert.equal((await readFile(join(dir, '.git', 'info', 'exclude'), 'utf8')).split(/\r?\n/).filter((line) => line === '.roundtable/').length, 1)
+  assert.equal(
+    (await readFile(join(dir, '.git', 'info', 'exclude'), 'utf8')).split(/\r?\n/).filter((line) => line === '.roundtable/').length,
+    1,
+  )
   await mkdir(join(worktree.path, '.roundtable'))
   await writeFile(join(worktree.path, '.roundtable', 'local.txt'), '忽略此文件\n')
   assert.equal(await hasUncommittedChanges(worktree.path), false)
@@ -194,7 +226,9 @@ test('stageAllAndStat、stagedFiles、stagedPatch 包含增改删和中文文件
   await rm(join(worktree.path, 'delete.txt'))
   assert.deepEqual(await stageAllAndStat(worktree.path), { files: 3, insertions: 3, deletions: 2 })
   assert.deepEqual(await stagedFiles(worktree.path), [
-    { status: 'D', path: 'delete.txt' }, { status: 'M', path: 'x.txt' }, { status: 'A', path: '新文件.md' },
+    { status: 'D', path: 'delete.txt' },
+    { status: 'M', path: 'x.txt' },
+    { status: 'A', path: '新文件.md' },
   ])
   const patch = await stagedPatch(worktree.path)
   assert.ok(patch.includes('+++ b/新文件.md'))
@@ -315,7 +349,10 @@ test('runGit 在注入的进程永不结束时按超时拒绝并终止进程', a
   child.stdout = new PassThrough()
   child.stderr = new PassThrough()
   let killed = false
-  child.kill = () => { killed = true; return true }
+  child.kill = () => {
+    killed = true
+    return true
+  }
   const neverSpawn = (() => child) as typeof spawn
   await assert.rejects(runGit(dir, ['status'], { spawn: neverSpawn, timeoutMs: 20 }), (error: unknown) => {
     assert.ok(error instanceof GitError)
@@ -342,7 +379,11 @@ test('initEmptyWorkspace：目录里已有文件时拒绝且不留下 .git；已
   const dir = await temporaryDir(t)
   await writeFile(join(dir, 'index.js'), 'x')
   await writeFile(join(dir, 'desktop.ini'), 'x')
-  await assert.rejects(initEmptyWorkspace(dir), (e: unknown) => e instanceof WorkspaceInitError && e.code === 'not_empty' && /index\.js/.test(e.message) && /desktop\.ini/.test(e.message))
+  await assert.rejects(
+    initEmptyWorkspace(dir),
+    (e: unknown) =>
+      e instanceof WorkspaceInitError && e.code === 'not_empty' && /index\.js/.test(e.message) && /desktop\.ini/.test(e.message),
+  )
   await assert.rejects(access(join(dir, '.git')))
   const repo = await repository(t)
   const head = await runGit(repo, ['rev-parse', 'HEAD'])
@@ -354,7 +395,10 @@ test('initEmptyWorkspace：在别的仓库里面的子目录拒绝并给出上�
   const parent = await repository(t)
   const child = join(parent, 'a', 'b')
   await mkdir(child, { recursive: true })
-  await assert.rejects(initEmptyWorkspace(child), (e: unknown) => e instanceof WorkspaceInitError && e.code === 'inside_repo' && resolve(e.message) === resolve(parent))
+  await assert.rejects(
+    initEmptyWorkspace(child),
+    (e: unknown) => e instanceof WorkspaceInitError && e.code === 'inside_repo' && resolve(e.message) === resolve(parent),
+  )
   await assert.rejects(access(join(child, '.git')))
 })
 
@@ -388,22 +432,32 @@ test('initEmptyWorkspace：没配 git 身份时初始提交用占位身份，但
   const hooks = join(dir, 'hooks')
   await mkdir(hooks)
   await writeFile(join(hooks, 'pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
-  await writeFile(bare, `[commit]\n  gpgSign = false\n[init]\n  defaultBranch = main\n[core]\n  hooksPath = "${hooks.replaceAll('\\', '/')}"\n`)
+  await writeFile(
+    bare,
+    `[commit]\n  gpgSign = false\n[init]\n  defaultBranch = main\n[core]\n  hooksPath = "${hooks.replaceAll('\\', '/')}"\n`,
+  )
   const failing = join(dir, 'failing')
   await mkdir(failing)
   await assert.rejects(initEmptyWorkspace(failing))
   await assert.rejects(access(join(failing, '.git')), '提交失败时撤掉本次新建的 .git')
 })
 
-test('runGit：Windows 上 cwd 超过 260 字符时报错而不是让进程崩掉（stdout 管道的 ENOTCONN 有人接）', { skip: process.platform !== 'win32' }, async (t) => {
-  const base = await temporaryDir(t)
-  let deep = base
-  while (deep.length < 300) deep = join(deep, 'a-very-long-directory-name-for-testing')
-  await mkdir(deep, { recursive: true })
-  await assert.rejects(runGit(deep, ['--version']), (e: unknown) => e instanceof GitError)
-})
+test(
+  'runGit：Windows 上 cwd 超过 260 字符时报错而不是让进程崩掉（stdout 管道的 ENOTCONN 有人接）',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const base = await temporaryDir(t)
+    let deep = base
+    while (deep.length < 300) deep = join(deep, 'a-very-long-directory-name-for-testing')
+    await mkdir(deep, { recursive: true })
+    await assert.rejects(runGit(deep, ['--version']), (e: unknown) => e instanceof GitError)
+  },
+)
 
 test('initEmptyWorkspace：Windows 上路径超过 200 字符直接拒绝（path_too_long），不去碰 git', async () => {
   const long = join(tmpdir(), 'x'.repeat(220))
-  await assert.rejects(initEmptyWorkspace(long, { platform: 'win32' }), (e: unknown) => e instanceof WorkspaceInitError && e.code === 'path_too_long')
+  await assert.rejects(
+    initEmptyWorkspace(long, { platform: 'win32' }),
+    (e: unknown) => e instanceof WorkspaceInitError && e.code === 'path_too_long',
+  )
 })

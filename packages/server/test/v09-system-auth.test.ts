@@ -60,7 +60,8 @@ test('改密码：旧密码错 403；改成功后当前会话保留、其它会�
 test('改密码：连续输错当前密码会被限流（429）', async () => {
   const { app } = await build('server')
   const cookie = cookieOf(await app.request('/api/auth/setup', json({ password: 'old-secret' })))
-  for (let i = 0; i < 3; i++) await app.request('/api/auth/password', json({ currentPassword: 'bad-bad', newPassword: 'new-secret' }, cookie))
+  for (let i = 0; i < 3; i++)
+    await app.request('/api/auth/password', json({ currentPassword: 'bad-bad', newPassword: 'new-secret' }, cookie))
   const locked = await app.request('/api/auth/password', json({ currentPassword: 'old-secret', newPassword: 'new-secret' }, cookie))
   assert.equal(locked.status, 429)
 })
@@ -102,7 +103,11 @@ test('环境自检：解析 git 版本、判断 merge-tree 支持、数据目录
   assert.equal(ok.git.mergeTreeSupported, true)
   assert.equal(ok.dataDir.writable, true)
 
-  const missing = await runSystemCheck(dir, { gitVersion: async () => { throw Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' }) } })
+  const missing = await runSystemCheck(dir, {
+    gitVersion: async () => {
+      throw Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' })
+    },
+  })
   assert.equal(missing.git.found, false)
   assert.match(missing.git.error ?? '', /没有找到 git/)
 
@@ -119,7 +124,11 @@ test('检查更新：版本比较；有新版 / 已最新 / 404 / 网络失败 /
   assert.ok(compareVersions('0.8.9', '0.9.0') < 0)
   assert.equal(compareVersions('test', '0.9.0'), 0)
 
-  const release = (tag: string) => (async () => new Response(JSON.stringify({ tag_name: tag, html_url: `https://example.test/${tag}`, body: '更新说明' }), { status: 200 })) as unknown as typeof fetch
+  const release = (tag: string) =>
+    (async () =>
+      new Response(JSON.stringify({ tag_name: tag, html_url: `https://example.test/${tag}`, body: '更新说明' }), {
+        status: 200,
+      })) as unknown as typeof fetch
   const newer = await new UpdateChecker({ current: '0.9.0', url: 'https://example.test', fetchImpl: release('v0.9.1') }).check()
   assert.equal(newer.hasUpdate, true)
   assert.equal(newer.latest, '0.9.1')
@@ -129,7 +138,8 @@ test('检查更新：版本比较；有新版 / 已最新 / 404 / 网络失败 /
   assert.equal(same.hasUpdate, false)
   assert.equal(same.error, undefined)
 
-  const manifest = (async () => new Response(JSON.stringify({ version: '1.0.0', url: 'https://example.test/dl' }), { status: 200 })) as unknown as typeof fetch
+  const manifest = (async () =>
+    new Response(JSON.stringify({ version: '1.0.0', url: 'https://example.test/dl' }), { status: 200 })) as unknown as typeof fetch
   const viaManifest = await new UpdateChecker({ current: '0.9.0', url: 'https://example.test/latest.json', fetchImpl: manifest }).check()
   assert.equal(viaManifest.hasUpdate, true)
   assert.equal(viaManifest.url, 'https://example.test/dl')
@@ -139,8 +149,13 @@ test('检查更新：版本比较；有新版 / 已最新 / 404 / 网络失败 /
   assert.equal(priv.hasUpdate, false)
   assert.match(priv.error ?? '', /私有/)
 
-  const offline = (async () => { throw new TypeError('fetch failed') }) as unknown as typeof fetch
-  assert.match((await new UpdateChecker({ current: '0.9.0', url: 'https://example.test', fetchImpl: offline }).check()).error ?? '', /网络不可用/)
+  const offline = (async () => {
+    throw new TypeError('fetch failed')
+  }) as unknown as typeof fetch
+  assert.match(
+    (await new UpdateChecker({ current: '0.9.0', url: 'https://example.test', fetchImpl: offline }).check()).error ?? '',
+    /网络不可用/,
+  )
 
   const disabled = await new UpdateChecker({ current: '0.9.0', url: 'off' }).check()
   assert.equal(disabled.disabled, true)
@@ -148,7 +163,10 @@ test('检查更新：版本比较；有新版 / 已最新 / 404 / 网络失败 /
 
 test('检查更新：结果有缓存，force=1 才重新请求', async () => {
   let calls = 0
-  const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ tag_name: 'v0.9.1' }), { status: 200 }) }) as unknown as typeof fetch
+  const fetchImpl = (async () => {
+    calls += 1
+    return new Response(JSON.stringify({ tag_name: 'v0.9.1' }), { status: 200 })
+  }) as unknown as typeof fetch
   const checker = new UpdateChecker({ current: '0.9.0', url: 'https://example.test', fetchImpl })
   const { app } = await build('desktop', { updateChecker: checker })
   const cookie = cookieOf(await app.request('/api/auth/setup', json({ password: 'some-pass' })))

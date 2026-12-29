@@ -41,7 +41,9 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
   border-bottom: 2px solid transparent;
-  transition: color var(--motion-feedback) var(--ease), border-color var(--motion-feedback) var(--ease);
+  transition:
+    color var(--motion-feedback) var(--ease),
+    border-color var(--motion-feedback) var(--ease);
 }
 
 .tabLink:hover {

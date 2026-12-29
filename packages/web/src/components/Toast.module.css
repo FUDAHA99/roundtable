@@ -19,7 +19,16 @@
   overflow: auto;
 }
 
-.success { color: var(--success); }
-.error { color: var(--danger); }
-.info { color: var(--info); }
-.message { min-width: 0; overflow-wrap: anywhere; }
+.success {
+  color: var(--success);
+}
+.error {
+  color: var(--danger);
+}
+.info {
+  color: var(--info);
+}
+.message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

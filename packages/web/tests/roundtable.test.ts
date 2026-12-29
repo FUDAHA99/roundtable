@@ -7,14 +7,24 @@ import { useRoundtableStore } from '../src/stores/roundtable'
 useCompanyStore.setState({ currentId: 'company-a' })
 
 const room = (id: string, status: Room['status'] = 'idle'): Room => ({
-  id, title: id, topic: '', personaIds: [], mode: 'moderator', budget: defaultBudget,
-  status, createdAt: '2026-09-30T00:00:00Z', updatedAt: '2026-09-30T00:00:00Z',
+  id,
+  title: id,
+  topic: '',
+  personaIds: [],
+  mode: 'moderator',
+  budget: defaultBudget,
+  status,
+  createdAt: '2026-09-30T00:00:00Z',
+  updatedAt: '2026-09-30T00:00:00Z',
 })
 
 test('加载房间列表期间的状态和删除保留，其他历史房间仍然显示', async () => {
   const originalFetch = globalThis.fetch
   let respond!: (response: Response) => void
-  globalThis.fetch = () => new Promise((resolve) => { respond = resolve })
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      respond = resolve
+    })
   useRoundtableStore.setState({ rooms: [room('deleted')] })
   try {
     const pending = useRoundtableStore.getState().loadRooms()
@@ -26,7 +36,10 @@ test('加载房间列表期间的状态和删除保留，其他历史房间仍�
     assert.equal(rooms.find((item) => item.id === 'live')?.status, 'running')
     assert.ok(rooms.some((item) => item.id === 'history'))
     assert.ok(!rooms.some((item) => item.id === 'deleted'))
-  } finally { globalThis.fetch = originalFetch; useRoundtableStore.setState({ rooms: [] }) }
+  } finally {
+    globalThis.fetch = originalFetch
+    useRoundtableStore.setState({ rooms: [] })
+  }
 })
 
 test('较早的房间列表响应不能覆盖较新的列表', async () => {
@@ -40,6 +53,12 @@ test('较早的房间列表响应不能覆盖较新的列表', async () => {
     await second
     responses[0](Response.json({ rooms: [room('old')] }))
     await first
-    assert.deepEqual(useRoundtableStore.getState().rooms.map((item) => item.id), ['new'])
-  } finally { globalThis.fetch = originalFetch; useRoundtableStore.setState({ rooms: [] }) }
+    assert.deepEqual(
+      useRoundtableStore.getState().rooms.map((item) => item.id),
+      ['new'],
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+    useRoundtableStore.setState({ rooms: [] })
+  }
 })

@@ -1,4 +1,18 @@
-import { PageHeader, Panel, EmptyState, Icon, Button, Checkbox, Field, InlineAlert, Input, Select, StatusBadge, Switch, Textarea } from '../components/ui'
+import {
+  PageHeader,
+  Panel,
+  EmptyState,
+  Icon,
+  Button,
+  Checkbox,
+  Field,
+  InlineAlert,
+  Input,
+  Select,
+  StatusBadge,
+  Switch,
+  Textarea,
+} from '../components/ui'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { describeError } from '../api/errors'
 import type { McpProbedTool, McpServer, McpTransport } from '../api/types'
@@ -45,9 +59,7 @@ function McpEditor({ server, onClose }: { server?: McpServer; onClose: () => voi
       .join('\n'),
   )
   const [allowInDiscussion, setAllowInDiscussion] = useState(Boolean(server?.allowInDiscussion))
-  const [whitelistMode, setWhitelistMode] = useState<'all' | 'selected'>(
-    server?.allowedDiscussionTools !== undefined ? 'selected' : 'all',
-  )
+  const [whitelistMode, setWhitelistMode] = useState<'all' | 'selected'>(server?.allowedDiscussionTools !== undefined ? 'selected' : 'all')
   const [selectedTools, setSelectedTools] = useState<string[]>(server?.allowedDiscussionTools ?? [])
   const [manualToolInput, setManualToolInput] = useState('')
   const [probedTools, setProbedTools] = useState<McpProbedTool[]>([])
@@ -176,13 +188,37 @@ function McpEditor({ server, onClose }: { server?: McpServer; onClose: () => voi
           {transport === 'stdio' ? (
             <>
               <Field label="命令">
-                <Input required value={command} onChange={(event) => setCommand(event.target.value)} placeholder="npx" name="command" autoComplete="off" spellCheck={false} />
+                <Input
+                  required
+                  value={command}
+                  onChange={(event) => setCommand(event.target.value)}
+                  placeholder="npx"
+                  name="command"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </Field>
               <Field label="参数（每行一个）">
-                <Textarea rows={3} value={args} onChange={(event) => setArgs(event.target.value)} placeholder="-y&#10;@modelcontextprotocol/server-github" name="args" autoComplete="off" spellCheck={false} />
+                <Textarea
+                  rows={3}
+                  value={args}
+                  onChange={(event) => setArgs(event.target.value)}
+                  placeholder="-y&#10;@modelcontextprotocol/server-github"
+                  name="args"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </Field>
               <Field label="环境变量（每行 KEY=VALUE）" error={error.startsWith('环境变量') ? error : undefined}>
-                <Textarea rows={4} value={env} onChange={(event) => setEnv(event.target.value)} placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=$secret:GITHUB_TOKEN" name="env" autoComplete="off" spellCheck={false} />
+                <Textarea
+                  rows={4}
+                  value={env}
+                  onChange={(event) => setEnv(event.target.value)}
+                  placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=$secret:GITHUB_TOKEN"
+                  name="env"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </Field>
             </>
           ) : (
@@ -258,9 +294,7 @@ function McpEditor({ server, onClose }: { server?: McpServer; onClose: () => voi
                             <Checkbox
                               checked={checked}
                               onChange={(e) =>
-                                setSelectedTools((prev) =>
-                                  e.target.checked ? [...prev, toolName] : prev.filter((x) => x !== toolName),
-                                )
+                                setSelectedTools((prev) => (e.target.checked ? [...prev, toolName] : prev.filter((x) => x !== toolName)))
                               }
                               label={toolName}
                             />
@@ -336,12 +370,16 @@ export function McpPage() {
     setActionError('')
     try {
       if (action === 'toggle') await useMcpStore.getState().update(server.id, { enabled: !server.enabled })
-      else if (action === 'toggleDiscussion') await useMcpStore.getState().update(server.id, { allowInDiscussion: !server.allowInDiscussion })
+      else if (action === 'toggleDiscussion')
+        await useMcpStore.getState().update(server.id, { allowInDiscussion: !server.allowInDiscussion })
       else if (action === 'probe') {
         const res = await useMcpStore.getState().probe({ id: server.id })
         setCardProbes((prev) => ({
           ...prev,
-          [server.id]: `✓ 连通（${res.durationMs}ms · ${res.tools.length} 个工具：${res.tools.slice(0, 5).map((t) => t.name).join('、')}${res.tools.length > 5 ? '…' : ''}）`,
+          [server.id]: `✓ 连通（${res.durationMs}ms · ${res.tools.length} 个工具：${res.tools
+            .slice(0, 5)
+            .map((t) => t.name)
+            .join('、')}${res.tools.length > 5 ? '…' : ''}）`,
         }))
       } else await useMcpStore.getState().remove(server.id)
     } catch (cause) {
@@ -357,7 +395,13 @@ export function McpPage() {
         title="工具"
         description="登记本地 stdio 或远程 HTTP / SSE MCP 服务器：自动挂载给编码工位（Claude Code、Codex、OpenCode、Gemini CLI、Qwen Code）；开启「圆桌开会可用」并配置只读白名单后，AI 岗位也能在会议讨论中现场查询。"
         actions={
-          <Button variant={editing !== null ? 'secondary' : 'primary'} icon={<Icon name="plus" />} type="button" disabled={busy || !!editing} onClick={() => setEditing('new')}>
+          <Button
+            variant={editing !== null ? 'secondary' : 'primary'}
+            icon={<Icon name="plus" />}
+            type="button"
+            disabled={busy || !!editing}
+            onClick={() => setEditing('new')}
+          >
             新建工具
           </Button>
         }
@@ -378,19 +422,25 @@ export function McpPage() {
       )}
       <div className={styles.content}>
         <Panel className={styles.list}>
-          {!loading && !error && !servers.length && <EmptyState title="暂无工具" description="登记本地命令或远程 URL 型 MCP 服务器，让编码工位与圆桌岗位使用所需工具。" />}
+          {!loading && !error && !servers.length && (
+            <EmptyState title="暂无工具" description="登记本地命令或远程 URL 型 MCP 服务器，让编码工位与圆桌岗位使用所需工具。" />
+          )}
           {servers.map((server) => {
             const isHttp = server.transport === 'http'
-            const summaryLine = isHttp ? server.url ?? '' : [server.command, ...server.args].join(' ')
+            const summaryLine = isHttp ? (server.url ?? '') : [server.command, ...server.args].join(' ')
             const whitelistCount = server.allowedDiscussionTools?.length
             return (
               <article key={server.id} className={styles.card}>
                 <div className={styles.row}>
                   <strong>{server.name}</strong>
                   <StatusBadge>{isHttp ? 'HTTP/SSE' : 'stdio'}</StatusBadge>
-                  <StatusBadge>{server.source?.kind === 'plugin' ? '插件' : server.source?.kind === 'builtin' ? '内置' : '自建'}</StatusBadge>
+                  <StatusBadge>
+                    {server.source?.kind === 'plugin' ? '插件' : server.source?.kind === 'builtin' ? '内置' : '自建'}
+                  </StatusBadge>
                   {server.allowInDiscussion && server.enabled && (
-                    <StatusBadge tone="info">{whitelistCount !== undefined ? `圆桌白名单 (${whitelistCount})` : '圆桌全部工具'}</StatusBadge>
+                    <StatusBadge tone="info">
+                      {whitelistCount !== undefined ? `圆桌白名单 (${whitelistCount})` : '圆桌全部工具'}
+                    </StatusBadge>
                   )}
                   <Switch
                     aria-label={`允许圆桌开会调用 ${server.name}`}
@@ -399,7 +449,13 @@ export function McpPage() {
                     onChange={() => void act(server, 'toggleDiscussion')}
                     label="圆桌开会可用"
                   />
-                  <Switch aria-label={`启用 ${server.name}`} checked={server.enabled} disabled={busy || !!editing} onChange={() => void act(server, 'toggle')} label="启用" />
+                  <Switch
+                    aria-label={`启用 ${server.name}`}
+                    checked={server.enabled}
+                    disabled={busy || !!editing}
+                    onChange={() => void act(server, 'toggle')}
+                    label="启用"
+                  />
                 </div>
                 <div>
                   <p className={styles.command} title={summaryLine}>
@@ -418,7 +474,13 @@ export function McpPage() {
                       <Button variant="secondary" size="sm" type="button" disabled={busy || !!editing} onClick={() => setEditing(server)}>
                         编辑
                       </Button>
-                      <Button variant="danger" size="sm" type="button" disabled={busy || !!editing} onClick={() => void act(server, 'remove')}>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        type="button"
+                        disabled={busy || !!editing}
+                        onClick={() => void act(server, 'remove')}
+                      >
                         删除
                       </Button>
                     </>
@@ -428,7 +490,13 @@ export function McpPage() {
             )
           })}
         </Panel>
-        {editing && <McpEditor key={editing === 'new' ? 'new' : editing.id} server={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+        {editing && (
+          <McpEditor
+            key={editing === 'new' ? 'new' : editing.id}
+            server={editing === 'new' ? undefined : editing}
+            onClose={() => setEditing(null)}
+          />
+        )}
       </div>
     </section>
   )

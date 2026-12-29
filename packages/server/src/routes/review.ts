@@ -52,134 +52,136 @@ export function registerReviewRoutes(app: Hono<CompanyEnv>, deps: ReviewRouteDep
   const verifying = new Set<string>()
   const aiReviewing = new Set<string>()
 
-  app.post(
-    `${P}/tasks/:id/verify`,
-    zValidator('param', IdParam, onInvalid),
-    zValidator('json', VerifyBody, onInvalid),
-    async (c) => {
-      const { tasks, queue, emit } = rt(c)
-      const t = await tasks.findTask(c.req.valid('param').id)
-      if (!t) throw ApiError.notFound('没有这个任务')
-      if (queue.isRunning(t.id)) throw ApiError.conflict('任务还在执行中', 'task_running')
-      if (verifying.has(t.id)) throw ApiError.conflict('该任务正在运行验证命令，请稍候', 'verify_running')
+  app.post(`${P}/tasks/:id/verify`, zValidator('param', IdParam, onInvalid), zValidator('json', VerifyBody, onInvalid), async (c) => {
+    const { tasks, queue, emit } = rt(c)
+    const t = await tasks.findTask(c.req.valid('param').id)
+    if (!t) throw ApiError.notFound('没有这个任务')
+    if (queue.isRunning(t.id)) throw ApiError.conflict('任务还在执行中', 'task_running')
+    if (verifying.has(t.id)) throw ApiError.conflict('该任务正在运行验证命令，请稍候', 'verify_running')
 
-      const { command, timeoutSec } = c.req.valid('json')
-      verifying.add(t.id)
-      try {
-        const res = await verifyTaskWorktree(t, command, {
-          timeoutMs: timeoutSec ? timeoutSec * 1000 : undefined,
-          now,
-        })
-        const prevAttempts = t.result?.verification?.attempts ?? 0
-        const updated = await tasks.updateTask(t.roomId, t.id, (cur) => ({
-          ...cur,
-          result: {
-            ...(cur.result ?? { summary: '', diffStat: { files: 0, insertions: 0, deletions: 0 }, changedFiles: [], exitCode: 0, durationMs: 0 }),
-            verification: {
-              ok: res.ok,
-              command: res.command,
-              exitCode: res.exitCode,
-              durationMs: res.durationMs,
-              timedOut: res.timedOut,
-              truncated: res.truncated,
-              output: res.output,
-              ranAt: res.ranAt,
-              attempts: prevAttempts + 1,
-            },
+    const { command, timeoutSec } = c.req.valid('json')
+    verifying.add(t.id)
+    try {
+      const res = await verifyTaskWorktree(t, command, {
+        timeoutMs: timeoutSec ? timeoutSec * 1000 : undefined,
+        now,
+      })
+      const prevAttempts = t.result?.verification?.attempts ?? 0
+      const updated = await tasks.updateTask(t.roomId, t.id, (cur) => ({
+        ...cur,
+        result: {
+          ...(cur.result ?? {
+            summary: '',
+            diffStat: { files: 0, insertions: 0, deletions: 0 },
+            changedFiles: [],
+            exitCode: 0,
+            durationMs: 0,
+          }),
+          verification: {
+            ok: res.ok,
+            command: res.command,
+            exitCode: res.exitCode,
+            durationMs: res.durationMs,
+            timedOut: res.timedOut,
+            truncated: res.truncated,
+            output: res.output,
+            ranAt: res.ranAt,
+            attempts: prevAttempts + 1,
           },
-        }))
-        emit({ type: 'task:status', roomId: t.roomId, task: updated })
-        return c.json(res)
-      } catch (e) {
-        throw toApiError(e)
-      } finally {
-        verifying.delete(t.id)
-      }
-    },
-  )
+        },
+      }))
+      emit({ type: 'task:status', roomId: t.roomId, task: updated })
+      return c.json(res)
+    } catch (e) {
+      throw toApiError(e)
+    } finally {
+      verifying.delete(t.id)
+    }
+  })
 
   /** 邀请房间内的圆桌岗位（可指定 personaId 或自动挑选交叉审阅官）对当前工位产出做 AI 预审（v1.2 包 2） */
-  app.post(
-    `${P}/tasks/:id/ai-review`,
-    zValidator('param', IdParam, onInvalid),
-    zValidator('json', AiReviewBody, onInvalid),
-    async (c) => {
-      const { data, tasks, queue, emit } = rt(c)
-      if (!deps.llm || (deps.llmReady && !(await deps.llmReady()))) {
-        throw ApiError.conflict('尚未配置讨论模型，无法运行圆桌岗位 AI 预审', 'llm_not_configured')
+  app.post(`${P}/tasks/:id/ai-review`, zValidator('param', IdParam, onInvalid), zValidator('json', AiReviewBody, onInvalid), async (c) => {
+    const { data, tasks, queue, emit } = rt(c)
+    if (!deps.llm || (deps.llmReady && !(await deps.llmReady()))) {
+      throw ApiError.conflict('尚未配置讨论模型，无法运行圆桌岗位 AI 预审', 'llm_not_configured')
+    }
+    const t = await tasks.findTask(c.req.valid('param').id)
+    if (!t) throw ApiError.notFound('没有这个任务')
+    if (t.status !== 'needs_review' && t.status !== 'failed') {
+      throw ApiError.conflict(`任务当前状态为 ${t.status}，仅待审阅或失败的任务可运行 AI 预审`, 'not_reviewable')
+    }
+    if (queue.isRunning(t.id)) throw ApiError.conflict('任务还在执行中', 'task_running')
+    if (aiReviewing.has(t.id)) throw ApiError.conflict('该任务正在生成岗位预审意见，请稍候', 'ai_review_running')
+
+    const room = await data.getRoom(t.roomId)
+    if (!room) throw ApiError.notFound('没有这个房间')
+    const { personaId } = c.req.valid('json')
+
+    aiReviewing.add(t.id)
+    try {
+      const personas = await data.listPersonas()
+      const extracts = await listRoomExtracts(data, room.id).catch(() => [])
+      const matchedExtract = (t.sessionId ? extracts.find((e) => e.sessionId === t.sessionId) : undefined) ?? extracts[0]
+      let review
+      if (!t.inPlace && t.worktreePath) {
+        review = await runWorktreePersonaReview({
+          worktreePath: t.worktreePath,
+          task: t,
+          room,
+          llm: deps.llm,
+          personas,
+          preferredPersonaId: personaId,
+          decisions: matchedExtract?.decisions,
+          verification: t.result?.verification,
+          now,
+        })
+      } else if (t.result?.deliverable?.content) {
+        const reviewer = selectReviewerPersona(room, t, personas, personaId)
+        const pseudoPatch = t.result.deliverable.content
+          .split(/\r?\n/)
+          .map((l) => `+${l}`)
+          .join('\n')
+        review = await reviewTaskWithPersona({
+          task: t,
+          room,
+          llm: deps.llm,
+          reviewer,
+          decisions: matchedExtract?.decisions,
+          patch: pseudoPatch,
+          changedFiles: [t.result.deliverable.relativePath ?? t.result.deliverable.path],
+          model: reviewer?.model,
+          now,
+        })
+      } else {
+        throw ApiError.badRequest('原地执行且无文档产物的任务无法提取隔离 Diff 进行 AI 预审', 'in_place')
       }
-      const t = await tasks.findTask(c.req.valid('param').id)
-      if (!t) throw ApiError.notFound('没有这个任务')
-      if (t.status !== 'needs_review' && t.status !== 'failed') {
-        throw ApiError.conflict(`任务当前状态为 ${t.status}，仅待审阅或失败的任务可运行 AI 预审`, 'not_reviewable')
+
+      if (!review) {
+        throw ApiError.badRequest('当前工位没有任何文件变更可供审阅', 'empty_diff')
       }
-      if (queue.isRunning(t.id)) throw ApiError.conflict('任务还在执行中', 'task_running')
-      if (aiReviewing.has(t.id)) throw ApiError.conflict('该任务正在生成岗位预审意见，请稍候', 'ai_review_running')
 
-      const room = await data.getRoom(t.roomId)
-      if (!room) throw ApiError.notFound('没有这个房间')
-      const { personaId } = c.req.valid('json')
-
-      aiReviewing.add(t.id)
-      try {
-        const personas = await data.listPersonas()
-        const extracts = await listRoomExtracts(data, room.id).catch(() => [])
-        const matchedExtract = (t.sessionId ? extracts.find((e) => e.sessionId === t.sessionId) : undefined) ?? extracts[0]
-        let review
-        if (!t.inPlace && t.worktreePath) {
-          review = await runWorktreePersonaReview({
-            worktreePath: t.worktreePath,
-            task: t,
-            room,
-            llm: deps.llm,
-            personas,
-            preferredPersonaId: personaId,
-            decisions: matchedExtract?.decisions,
-            verification: t.result?.verification,
-            now,
-          })
-        } else if (t.result?.deliverable?.content) {
-          const reviewer = selectReviewerPersona(room, t, personas, personaId)
-          const pseudoPatch = t.result.deliverable.content
-            .split(/\r?\n/)
-            .map((l) => `+${l}`)
-            .join('\n')
-          review = await reviewTaskWithPersona({
-            task: t,
-            room,
-            llm: deps.llm,
-            reviewer,
-            decisions: matchedExtract?.decisions,
-            patch: pseudoPatch,
-            changedFiles: [t.result.deliverable.relativePath ?? t.result.deliverable.path],
-            model: reviewer?.model,
-            now,
-          })
-        } else {
-          throw ApiError.badRequest('原地执行且无文档产物的任务无法提取隔离 Diff 进行 AI 预审', 'in_place')
-        }
-
-        if (!review) {
-          throw ApiError.badRequest('当前工位没有任何文件变更可供审阅', 'empty_diff')
-        }
-
-        const updated = await tasks.updateTask(t.roomId, t.id, (cur) => ({
-          ...cur,
-          result: {
-            ...(cur.result ?? { summary: '', diffStat: { files: 0, insertions: 0, deletions: 0 }, changedFiles: [], exitCode: 0, durationMs: 0 }),
-            aiReview: review,
-          },
-        }))
-        emit({ type: 'task:status', roomId: t.roomId, task: updated })
-        return c.json({ task: updated, aiReview: review })
-      } catch (e) {
-        if (e instanceof ApiError) throw e
-        throw toApiError(e)
-      } finally {
-        aiReviewing.delete(t.id)
-      }
-    },
-  )
+      const updated = await tasks.updateTask(t.roomId, t.id, (cur) => ({
+        ...cur,
+        result: {
+          ...(cur.result ?? {
+            summary: '',
+            diffStat: { files: 0, insertions: 0, deletions: 0 },
+            changedFiles: [],
+            exitCode: 0,
+            durationMs: 0,
+          }),
+          aiReview: review,
+        },
+      }))
+      emit({ type: 'task:status', roomId: t.roomId, task: updated })
+      return c.json({ task: updated, aiReview: review })
+    } catch (e) {
+      if (e instanceof ApiError) throw e
+      throw toApiError(e)
+    } finally {
+      aiReviewing.delete(t.id)
+    }
+  })
 
   app.get(`${P}/tasks/:id/diff`, zValidator('param', IdParam, onInvalid), async (c) => {
     const { tasks, queue } = rt(c)
@@ -201,7 +203,7 @@ export function registerReviewRoutes(app: Hono<CompanyEnv>, deps: ReviewRouteDep
     if (!room) throw ApiError.notFound('没有这个房间')
     if (queue.isRunning(t.id)) throw ApiError.conflict('任务还在执行中', 'task_running')
     try {
-      const siblings: typeof t[] = []
+      const siblings: (typeof t)[] = []
       if (room.workspace?.path) {
         const allRooms = await data.listRooms()
         for (const r of allRooms) {
@@ -231,7 +233,8 @@ export function registerReviewRoutes(app: Hono<CompanyEnv>, deps: ReviewRouteDep
       return c.json({ task: out.task, sha: out.sha })
     } catch (e) {
       const err = toApiError(e)
-      if (e instanceof ReviewError && e.code === 'merge_conflict') return c.json({ code: err.code, message: err.message, files: e.details.files }, 409)
+      if (e instanceof ReviewError && e.code === 'merge_conflict')
+        return c.json({ code: err.code, message: err.message, files: e.details.files }, 409)
       throw err
     }
   })
@@ -264,40 +267,35 @@ export function registerReviewRoutes(app: Hono<CompanyEnv>, deps: ReviewRouteDep
   )
 
   /** 推送工位隔离分支到远端并创建 GitHub PR / GitLab MR 链接（v1.2 包 3） */
-  app.post(
-    `${P}/tasks/:id/pr`,
-    zValidator('param', IdParam, onInvalid),
-    zValidator('json', CreatePrBody, onInvalid),
-    async (c) => {
-      const { data, tasks, queue, secrets, emit } = rt(c)
-      const t = await tasks.findTask(c.req.valid('param').id)
-      if (!t) throw ApiError.notFound('没有这个任务')
-      if (queue.isRunning(t.id)) throw ApiError.conflict('任务还在执行中', 'task_running')
-      const room = await data.getRoom(t.roomId)
-      if (!room) throw ApiError.notFound('没有这个房间')
+  app.post(`${P}/tasks/:id/pr`, zValidator('param', IdParam, onInvalid), zValidator('json', CreatePrBody, onInvalid), async (c) => {
+    const { data, tasks, queue, secrets, emit } = rt(c)
+    const t = await tasks.findTask(c.req.valid('param').id)
+    if (!t) throw ApiError.notFound('没有这个任务')
+    if (queue.isRunning(t.id)) throw ApiError.conflict('任务还在执行中', 'task_running')
+    const room = await data.getRoom(t.roomId)
+    if (!room) throw ApiError.notFound('没有这个房间')
 
-      const body = c.req.valid('json')
-      const extracts = await listRoomExtracts(data, room.id).catch(() => [])
-      const matchedExtract = (t.sessionId ? extracts.find((e) => e.sessionId === t.sessionId) : undefined) ?? extracts[0]
-      const ghSecret = (await secrets.get('GITHUB_TOKEN')) ?? (await secrets.get('GH_TOKEN'))
+    const body = c.req.valid('json')
+    const extracts = await listRoomExtracts(data, room.id).catch(() => [])
+    const matchedExtract = (t.sessionId ? extracts.find((e) => e.sessionId === t.sessionId) : undefined) ?? extracts[0]
+    const ghSecret = (await secrets.get('GITHUB_TOKEN')) ?? (await secrets.get('GH_TOKEN'))
 
-      try {
-        const res = await pushAndCreateTaskPr(t, room, {
-          tasks,
-          baseBranch: body.baseBranch,
-          title: body.title,
-          body: body.body,
-          decisions: matchedExtract?.decisions,
-          githubToken: ghSecret,
-          fetchImpl: deps.fetchImpl,
-        })
-        emit({ type: 'task:status', roomId: t.roomId, task: res.task })
-        return c.json(res)
-      } catch (e) {
-        throw toApiError(e)
-      }
-    },
-  )
+    try {
+      const res = await pushAndCreateTaskPr(t, room, {
+        tasks,
+        baseBranch: body.baseBranch,
+        title: body.title,
+        body: body.body,
+        decisions: matchedExtract?.decisions,
+        githubToken: ghSecret,
+        fetchImpl: deps.fetchImpl,
+      })
+      emit({ type: 'task:status', roomId: t.roomId, task: res.task })
+      return c.json(res)
+    } catch (e) {
+      throw toApiError(e)
+    }
+  })
 
   app.post(`${P}/tasks/:id/discard`, zValidator('param', IdParam, onInvalid), async (c) => {
     const { data, tasks, queue, emit } = rt(c)
@@ -309,7 +307,10 @@ export function registerReviewRoutes(app: Hono<CompanyEnv>, deps: ReviewRouteDep
     try {
       const task = await discardTask(t, room, { tasks, now })
       emit({ type: 'task:status', roomId: t.roomId, task })
-      return c.json({ task, note: t.inPlace && t.executor !== 'builtin' ? '这个任务是原地执行的，改动无法自动回退，请自行检查工作区' : undefined })
+      return c.json({
+        task,
+        note: t.inPlace && t.executor !== 'builtin' ? '这个任务是原地执行的，改动无法自动回退，请自行检查工作区' : undefined,
+      })
     } catch (e) {
       throw toApiError(e)
     }
@@ -326,7 +327,14 @@ export function registerReviewRoutes(app: Hono<CompanyEnv>, deps: ReviewRouteDep
     const lastDigest = [...messages].reverse().find((m) => m.kind === 'digest')
     const personas = new Map((await data.listPersonas()).map((p) => [p.id, p]))
     const content = renderTaskDigest(all, { now: now(), roomTitle: room.title, since: lastDigest?.createdAt, personas })
-    const message = await data.appendMessage(id, { roomId: id, turnId: room.currentTurnId, senderType: 'system', senderName: '系统', content, kind: 'digest' })
+    const message = await data.appendMessage(id, {
+      roomId: id,
+      turnId: room.currentTurnId,
+      senderType: 'system',
+      senderName: '系统',
+      content,
+      kind: 'digest',
+    })
     emit({ type: 'engine:message', roomId: id, message })
     return c.json({ message, canStartNextTurn: !engine.isRunning(id) }, 201)
   })

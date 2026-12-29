@@ -73,7 +73,11 @@ export async function writeAtomic(file: string, content: string): Promise<void> 
         await new Promise((r) => setTimeout(r, 15 * (attempt + 1)))
         continue
       }
-      await unlink(tmp).catch(() => {})
+      try {
+        await unlink(tmp)
+      } catch {
+        // 写入失败回滚临时文件，若临时文件尚未落盘可忽略
+      }
       throw e
     }
   }
@@ -130,7 +134,11 @@ export async function sessionTitleOf(sessionDir: string): Promise<string> {
   } catch {
     return fallback
   }
-  const first = md.replace(/^﻿/, '').split(/\r?\n/).find((l) => l.trim()) ?? ''
+  const first =
+    md
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .find((l) => l.trim()) ?? ''
   const m = first.match(/^#[ \t]+(\S.*?)[ \t]*$/)
   return m?.[1] ?? fallback
 }

@@ -7,14 +7,28 @@ import { useKnowledgeStore } from '../src/stores/knowledge'
 const originalFetch = globalThis.fetch
 const store = () => useKnowledgeStore.getState()
 const source = (id: string, patch: Partial<KnowledgeSource> = {}): KnowledgeSource => ({
-  id, kind: 'text', name: id, text: { content: '资料' }, enabled: true, indexing: false, chunkCount: 2,
-  createdAt: '2026-09-30T00:00:00Z', updatedAt: '2026-09-30T00:00:00Z', ...patch,
+  id,
+  kind: 'text',
+  name: id,
+  text: { content: '资料' },
+  enabled: true,
+  indexing: false,
+  chunkCount: 2,
+  createdAt: '2026-09-30T00:00:00Z',
+  updatedAt: '2026-09-30T00:00:00Z',
+  ...patch,
 })
 const status: KnowledgeStatus = { chunkCount: 2, indexing: [], embeddings: false }
 const event = (value: KnowledgeSource & { deleted?: boolean }) => ({ type: 'knowledge:source', companyId: 'company-a', source: value })
 
-beforeEach(() => { useCompanyStore.setState({ currentId: 'company-a' }); store().reset() })
-afterEach(() => { globalThis.fetch = originalFetch; store().reset() })
+beforeEach(() => {
+  useCompanyStore.setState({ currentId: 'company-a' })
+  store().reset()
+})
+afterEach(() => {
+  globalThis.fetch = originalFetch
+  store().reset()
+})
 
 test('fromPreset 使用公司路径并合并返回的来源', async () => {
   const result = source('preset')
@@ -26,12 +40,18 @@ test('fromPreset 使用公司路径并合并返回的来源', async () => {
     return Response.json(result, { status: 201 })
   }
   assert.deepEqual(await store().fromPreset('tools', 2), result)
-  assert.deepEqual(store().sources.map((item) => item.id), ['existing', 'preset'])
+  assert.deepEqual(
+    store().sources.map((item) => item.id),
+    ['existing', 'preset'],
+  )
 })
 
 test('fromPreset 不回填切换公司前的来源', async () => {
   let respond!: (response: Response) => void
-  globalThis.fetch = () => new Promise((resolve) => { respond = resolve })
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      respond = resolve
+    })
   const pending = store().fromPreset('tools', 0)
   useCompanyStore.getState().select('company-b')
   respond(Response.json(source('preset'), { status: 201 }))
@@ -48,7 +68,10 @@ test('load 合并来源和状态，内置会议排最前', async () => {
   }
   await store().load()
   assert.deepEqual(paths.sort(), ['/api/companies/company-a/knowledge/sources', '/api/companies/company-a/knowledge/status'])
-  assert.deepEqual(store().sources.map((item) => item.id), ['meetings', 'text'])
+  assert.deepEqual(
+    store().sources.map((item) => item.id),
+    ['meetings', 'text'],
+  )
   assert.deepEqual(store().status, status)
   assert.equal(store().loading, false)
   assert.equal(store().error, '')
@@ -69,22 +92,37 @@ test('applyEvents 仅接受不早于已有 updatedAt 的来源', () => {
 })
 
 test('applyEvents 删除来源，迟到的旧事件不能恢复它', () => {
-  store().applyEvents([event(source('a')), event({ ...source('a', { updatedAt: '2026-09-30T01:00:00Z' }), deleted: true }), event(source('a'))])
+  store().applyEvents([
+    event(source('a')),
+    event({ ...source('a', { updatedAt: '2026-09-30T01:00:00Z' }), deleted: true }),
+    event(source('a')),
+  ])
   assert.deepEqual(store().sources, [])
 })
 
 test('applyEvents 忽略无关事件和其他公司的事件', () => {
-  store().applyEvents([{ type: 'engine:status', source: source('a') }, { ...event(source('b')), companyId: 'company-b' }])
+  store().applyEvents([
+    { type: 'engine:status', source: source('a') },
+    { ...event(source('b')), companyId: 'company-b' },
+  ])
   assert.deepEqual(store().sources, [])
 })
 
 test('search 编码检索词并带上 limit，默认 6 条', async () => {
   const paths: string[] = []
-  const hits = [{ chunkId: 'a', sourceId: 'b', sourceName: '资料', headingPath: ['标题'], startLine: 1, endLine: 2, text: '正文', score: 1.25 }]
-  globalThis.fetch = async (path) => { paths.push(String(path)); return Response.json({ hits }) }
+  const hits = [
+    { chunkId: 'a', sourceId: 'b', sourceName: '资料', headingPath: ['标题'], startLine: 1, endLine: 2, text: '正文', score: 1.25 },
+  ]
+  globalThis.fetch = async (path) => {
+    paths.push(String(path))
+    return Response.json({ hits })
+  }
   assert.deepEqual(await store().search('中文 &?#', 3), hits)
   await store().search('词')
-  assert.deepEqual(paths, [`/api/companies/company-a/knowledge/search?q=${encodeURIComponent('中文 &?#')}&limit=3`, `/api/companies/company-a/knowledge/search?q=${encodeURIComponent('词')}&limit=6`])
+  assert.deepEqual(paths, [
+    `/api/companies/company-a/knowledge/search?q=${encodeURIComponent('中文 &?#')}&limit=3`,
+    `/api/companies/company-a/knowledge/search?q=${encodeURIComponent('词')}&limit=6`,
+  ])
 })
 
 test('remove 成功后从列表移除并更新统计', async () => {
@@ -108,12 +146,25 @@ test('remove 失败不移除来源', async () => {
 
 test('加载期间的索引事件和删除不被旧列表覆盖', async () => {
   let respond!: (response: Response) => void
-  globalThis.fetch = async (path) => String(path).endsWith('/status') ? Response.json(status) : new Promise((resolve) => { respond = resolve })
+  globalThis.fetch = async (path) =>
+    String(path).endsWith('/status')
+      ? Response.json(status)
+      : new Promise((resolve) => {
+          respond = resolve
+        })
   const pending = store().load()
-  store().applyEvents([event(source('a', { indexing: true, updatedAt: '2026-09-30T01:00:00Z' })), event({ ...source('deleted'), deleted: true })])
+  store().applyEvents([
+    event(source('a', { indexing: true, updatedAt: '2026-09-30T01:00:00Z' })),
+    event({ ...source('deleted'), deleted: true }),
+  ])
   respond(Response.json({ sources: [source('a'), source('history'), source('deleted')] }))
   await pending
-  assert.deepEqual(store().sources.map((item) => item.id).sort(), ['a', 'history'])
+  assert.deepEqual(
+    store()
+      .sources.map((item) => item.id)
+      .sort(),
+    ['a', 'history'],
+  )
   assert.deepEqual(store().status?.indexing, ['a'])
 })
 

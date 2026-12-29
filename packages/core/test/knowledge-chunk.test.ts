@@ -13,11 +13,15 @@ function assertLines(text: string, chunks: Chunk[]): void {
 test('三级标题路径正确，浅层标题重置深层路径', () => {
   const text = '# 安装\n总览\n\n## Windows\n步骤\n### 权限\n说明\n## Linux\n命令\n# 使用\n正文'
   const chunks = chunkMarkdown(text, { sourceId: 'guide' })
-  assert.deepEqual(chunks.map(chunk => chunk.headingPath), [
-    ['安装'], ['安装', 'Windows'], ['安装', 'Windows', '权限'], ['安装', 'Linux'], ['使用'],
-  ])
-  assert.deepEqual(chunks.map(chunk => chunk.id), ['guide#0', 'guide#1', 'guide#2', 'guide#3', 'guide#4'])
-  assert.ok(chunks.every(chunk => chunk.text.startsWith('#') && chunk.sourceId === 'guide'))
+  assert.deepEqual(
+    chunks.map((chunk) => chunk.headingPath),
+    [['安装'], ['安装', 'Windows'], ['安装', 'Windows', '权限'], ['安装', 'Linux'], ['使用']],
+  )
+  assert.deepEqual(
+    chunks.map((chunk) => chunk.id),
+    ['guide#0', 'guide#1', 'guide#2', 'guide#3', 'guide#4'],
+  )
+  assert.ok(chunks.every((chunk) => chunk.text.startsWith('#') && chunk.sourceId === 'guide'))
   assertLines(text, chunks)
 })
 
@@ -51,7 +55,7 @@ test('长段按码点硬切，保留字符且每块不超过上限', () => {
   const text = '😀文'.repeat(1100)
   const chunks = chunkMarkdown(text, { sourceId: 'long', targetChars: 60, maxChars: 80, minChars: 0 })
   assert.ok(chunks.length > 1)
-  assert.equal(chunks.map(chunk => chunk.text).join(''), text)
+  assert.equal(chunks.map((chunk) => chunk.text).join(''), text)
   chunks.forEach((chunk, i) => {
     assert.ok([...chunk.text].length <= 80)
     assert.equal(chunk.startLine, 1)
@@ -64,11 +68,14 @@ test('硬切尽量选句末与换行，行号仍指向原文', () => {
   const sentence = '甲'.repeat(44) + '。' + '乙'.repeat(55)
   const chunks = chunkMarkdown(sentence, { sourceId: 's', targetChars: 60, maxChars: 80, minChars: 0 })
   assert.ok(chunks[0].text.endsWith('。'))
-  assert.equal(chunks.map(chunk => chunk.text).join(''), sentence)
+  assert.equal(chunks.map((chunk) => chunk.text).join(''), sentence)
   const text = ['甲'.repeat(44), '乙'.repeat(44), '丙'.repeat(44)].join('\n')
   const lines = chunkMarkdown(text, { sourceId: 's', targetChars: 60, maxChars: 80, minChars: 0 })
   assertLines(text, lines)
-  assert.deepEqual(lines.map(chunk => chunk.startLine), [1, 2, 3])
+  assert.deepEqual(
+    lines.map((chunk) => chunk.startLine),
+    [1, 2, 3],
+  )
 })
 
 test('末尾不足最小长度的小块并入前块，允许超过上限', () => {
@@ -91,8 +98,8 @@ test('普通代码围栏内空行和标题不切段，即使超过目标长度�
   const code = '```ts\nconst value = 1\n\n# 这是代码\nconst next = 2\n```'
   const text = '# 示例\n前言\n\n' + code + '\n\n后记'
   const chunks = chunkMarkdown(text, { sourceId: 's', targetChars: 15, maxChars: 80, minChars: 0 })
-  assert.ok(chunks.some(chunk => chunk.text.includes(code)))
-  assert.ok(chunks.every(chunk => chunk.headingPath.join('/') === '示例'))
+  assert.ok(chunks.some((chunk) => chunk.text.includes(code)))
+  assert.ok(chunks.every((chunk) => chunk.headingPath.join('/') === '示例'))
   assertLines(text, chunks)
 })
 
@@ -100,8 +107,8 @@ test('超长代码围栏允许硬切，未闭合围栏也保留内容', () => {
   const code = '```ts\n' + 'x'.repeat(200) + '\n```'
   const chunks = chunkMarkdown(code, { sourceId: 's', targetChars: 60, maxChars: 80, minChars: 0 })
   assert.ok(chunks.length > 1)
-  assert.ok(chunks.every(chunk => [...chunk.text].length <= 80))
-  assert.equal(chunks.map(chunk => chunk.text).join(''), code)
+  assert.ok(chunks.every((chunk) => [...chunk.text].length <= 80))
+  assert.equal(chunks.map((chunk) => chunk.text).join(''), code)
   const unclosed = '```\n# 不是标题\n\n内容'
   assert.equal(chunkMarkdown(unclosed, { sourceId: 's' })[0].text, unclosed)
 })
@@ -130,8 +137,11 @@ test('CRLF 与 LF 产生相同文本、行号和 id', () => {
 test('无标题纯文本只按空行累加，空文档无块', () => {
   const text = '第一行\n第二行\n\n另一段'
   const chunks = chunkMarkdown(text, { sourceId: 'plain', targetChars: 5, minChars: 0 })
-  assert.deepEqual(chunks.map(chunk => chunk.text), ['第一行\n第二行', '另一段'])
-  assert.ok(chunks.every(chunk => chunk.headingPath.length === 0))
+  assert.deepEqual(
+    chunks.map((chunk) => chunk.text),
+    ['第一行\n第二行', '另一段'],
+  )
+  assert.ok(chunks.every((chunk) => chunk.headingPath.length === 0))
   assertLines(text, chunks)
   for (const empty of ['', '\n \n\t']) assert.deepEqual(chunkMarkdown(empty, { sourceId: 's' }), [])
 })
@@ -139,7 +149,10 @@ test('无标题纯文本只按空行累加，空文档无块', () => {
 test('默认使用 600 目标、800 上限、400 最小长度', () => {
   const text = ['甲'.repeat(600), '乙'.repeat(600), '尾'.repeat(399)].join('\n\n')
   const chunks = chunkMarkdown(text, { sourceId: 'defaults' })
-  assert.deepEqual(chunks.map(chunk => [...chunk.text].length), [600, 1001])
+  assert.deepEqual(
+    chunks.map((chunk) => [...chunk.text].length),
+    [600, 1001],
+  )
   assertLines(text, chunks)
 })
 

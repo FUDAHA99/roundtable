@@ -25,7 +25,12 @@ test('密钥接口：只写不读、名字校验、删除；MCP 接口：增改�
   assert.deepEqual((await (await req(`${base}/secrets`)).json()).secrets, [])
 
   assert.deepEqual(await (await req(`${base}/mcp`)).json(), { servers: [] })
-  const created = await json(`${base}/mcp`, 'POST', { name: '数据库', command: 'npx', args: ['-y', 'db-mcp'], env: { DB_URL: '$secret:DB_URL' } })
+  const created = await json(`${base}/mcp`, 'POST', {
+    name: '数据库',
+    command: 'npx',
+    args: ['-y', 'db-mcp'],
+    env: { DB_URL: '$secret:DB_URL' },
+  })
   assert.equal(created.status, 201)
   const server = await created.json()
   assert.equal(server.enabled, true)
@@ -58,12 +63,19 @@ test('求助接口：任务停在 needs_input，POST answer 续跑到 needs_revi
     presets: false,
     makeQueue: ({ data, tasks, emit, secrets, mcp }) =>
       new TaskQueue({
-        data, tasks, adapters: { codex: adapter },
+        data,
+        tasks,
+        adapters: { codex: adapter },
         resolveEntry: async () => ({ bin: process.execPath, args: ['-e', ASK] }),
         buildPrompt: ({ task, instruction }) => `${task.title}\n${instruction ?? ''}`,
         resolveSecrets: (names) => secrets.resolve(names),
         mcpServers: async () => mcp.resolved(await secrets.all()),
-        emit: (e) => emit(e.type === 'task:status' ? { type: 'task:status', roomId: e.roomId, task: e.task } : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event }),
+        emit: (e) =>
+          emit(
+            e.type === 'task:status'
+              ? { type: 'task:status', roomId: e.roomId, task: e.task }
+              : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event },
+          ),
         idleTimeoutMs: 10_000,
       }),
   })

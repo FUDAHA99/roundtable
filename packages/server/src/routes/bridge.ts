@@ -60,10 +60,20 @@ function pickSecretNames(platform: Platform, names: Record<string, string> | und
 }
 
 export function registerBridgeRoutes(app: Hono<CompanyEnv>, opts: { devFake?: boolean } = {}): void {
-  const view = (c: Parameters<typeof rt>[0], connection: BridgeConnection) => ({ ...connection, health: rt(c).bridge.health(connection.id) })
+  const view = (c: Parameters<typeof rt>[0], connection: BridgeConnection) => ({
+    ...connection,
+    health: rt(c).bridge.health(connection.id),
+  })
 
   // ---------- 平台连接 ----------
-  app.get(`${P}/bridge/connections`, (c) => c.json({ connections: rt(c).bridge.listConnections().map((x) => view(c, x)), devFake: !!opts.devFake }))
+  app.get(`${P}/bridge/connections`, (c) =>
+    c.json({
+      connections: rt(c)
+        .bridge.listConnections()
+        .map((x) => view(c, x)),
+      devFake: !!opts.devFake,
+    }),
+  )
 
   app.post(`${P}/bridge/connections`, zValidator('json', ConnectionCreate, onInvalid), async (c) => {
     const body = c.req.valid('json')
@@ -76,18 +86,28 @@ export function registerBridgeRoutes(app: Hono<CompanyEnv>, opts: { devFake?: bo
     }
   })
 
-  app.patch(`${P}/bridge/connections/:id`, zValidator('param', Id, onInvalid), zValidator('json', ConnectionPatch, onInvalid), async (c) => {
-    const id = c.req.valid('param').id
-    const body = c.req.valid('json')
-    try {
-      const current = rt(c).bridge.listConnections().find((x) => x.id === id)
-      if (!current) throw new BridgeError('not_found', '没有这个群聊连接')
-      const updated = await rt(c).bridge.updateConnection(id, { ...body, secretNames: pickSecretNames(current.platform, body.secretNames) })
-      return c.json(view(c, updated))
-    } catch (e) {
-      toApiError(e)
-    }
-  })
+  app.patch(
+    `${P}/bridge/connections/:id`,
+    zValidator('param', Id, onInvalid),
+    zValidator('json', ConnectionPatch, onInvalid),
+    async (c) => {
+      const id = c.req.valid('param').id
+      const body = c.req.valid('json')
+      try {
+        const current = rt(c)
+          .bridge.listConnections()
+          .find((x) => x.id === id)
+        if (!current) throw new BridgeError('not_found', '没有这个群聊连接')
+        const updated = await rt(c).bridge.updateConnection(id, {
+          ...body,
+          secretNames: pickSecretNames(current.platform, body.secretNames),
+        })
+        return c.json(view(c, updated))
+      } catch (e) {
+        toApiError(e)
+      }
+    },
+  )
 
   app.delete(`${P}/bridge/connections/:id`, zValidator('param', Id, onInvalid), async (c) => {
     try {
@@ -133,28 +153,37 @@ export function registerBridgeRoutes(app: Hono<CompanyEnv>, opts: { devFake?: bo
   })
 
   if (opts.devFake) {
-    app.post(`${P}/bridge/connections/:id/fake-inbound`, zValidator('param', Id, onInvalid), zValidator('json', FakeInbound, onInvalid), async (c) => {
-      const body = c.req.valid('json')
-      try {
-        await rt(c).bridge.injectFake(c.req.valid('param').id, {
-          text: body.text,
-          chatId: body.chatId,
-          chatType: body.chatType,
-          mentionsBot: body.mentionsBot,
-          sender: { id: body.senderId ?? 'customer-1', name: body.senderName, internal: body.internal, isBot: false },
-        })
-        return c.json({ ok: true }, 202)
-      } catch (e) {
-        toApiError(e)
-      }
-    })
+    app.post(
+      `${P}/bridge/connections/:id/fake-inbound`,
+      zValidator('param', Id, onInvalid),
+      zValidator('json', FakeInbound, onInvalid),
+      async (c) => {
+        const body = c.req.valid('json')
+        try {
+          await rt(c).bridge.injectFake(c.req.valid('param').id, {
+            text: body.text,
+            chatId: body.chatId,
+            chatType: body.chatType,
+            mentionsBot: body.mentionsBot,
+            sender: { id: body.senderId ?? 'customer-1', name: body.senderName, internal: body.internal, isBot: false },
+          })
+          return c.json({ ok: true }, 202)
+        } catch (e) {
+          toApiError(e)
+        }
+      },
+    )
   }
 
   // ---------- 房间 ↔ 群 ----------
   app.get(`${P}/rooms/:id/bridge`, zValidator('param', Id, onInvalid), async (c) => {
     const roomId = c.req.valid('param').id
     const binding = rt(c).bridge.bindingForRoom(roomId)
-    const connection = binding ? rt(c).bridge.listConnections().find((x) => x.id === binding.connectionId) : undefined
+    const connection = binding
+      ? rt(c)
+          .bridge.listConnections()
+          .find((x) => x.id === binding.connectionId)
+      : undefined
     return c.json({
       binding: binding ?? null,
       connection: connection ? view(c, connection) : null,
@@ -162,13 +191,18 @@ export function registerBridgeRoutes(app: Hono<CompanyEnv>, opts: { devFake?: bo
     })
   })
 
-  app.post(`${P}/rooms/:id/bridge/bind-code`, zValidator('param', Id, onInvalid), zValidator('json', z.object({ connectionId: z.string().min(1) }), onInvalid), async (c) => {
-    try {
-      return c.json(await rt(c).bridge.createBindCode(c.req.valid('param').id, c.req.valid('json').connectionId), 201)
-    } catch (e) {
-      toApiError(e)
-    }
-  })
+  app.post(
+    `${P}/rooms/:id/bridge/bind-code`,
+    zValidator('param', Id, onInvalid),
+    zValidator('json', z.object({ connectionId: z.string().min(1) }), onInvalid),
+    async (c) => {
+      try {
+        return c.json(await rt(c).bridge.createBindCode(c.req.valid('param').id, c.req.valid('json').connectionId), 201)
+      } catch (e) {
+        toApiError(e)
+      }
+    },
+  )
 
   app.patch(`${P}/rooms/:id/bridge`, zValidator('param', Id, onInvalid), zValidator('json', BindingPatch, onInvalid), async (c) => {
     try {
@@ -192,15 +226,22 @@ export function registerBridgeRoutes(app: Hono<CompanyEnv>, opts: { devFake?: bo
   })
 
   // ---------- 外发审批 ----------
-  app.get(`${P}/rooms/:id/bridge/outbox`, zValidator('param', Id, onInvalid), async (c) => c.json({ outbox: await rt(c).bridge.listOutbox(c.req.valid('param').id) }))
+  app.get(`${P}/rooms/:id/bridge/outbox`, zValidator('param', Id, onInvalid), async (c) =>
+    c.json({ outbox: await rt(c).bridge.listOutbox(c.req.valid('param').id) }),
+  )
 
-  app.post(`${P}/bridge/outbox/:id/approve`, zValidator('param', Id, onInvalid), zValidator('json', z.object({ text: z.string().max(20_000).optional() }), onInvalid), async (c) => {
-    try {
-      return c.json({ item: await rt(c).bridge.approve(c.req.valid('param').id, c.req.valid('json').text) })
-    } catch (e) {
-      toApiError(e)
-    }
-  })
+  app.post(
+    `${P}/bridge/outbox/:id/approve`,
+    zValidator('param', Id, onInvalid),
+    zValidator('json', z.object({ text: z.string().max(20_000).optional() }), onInvalid),
+    async (c) => {
+      try {
+        return c.json({ item: await rt(c).bridge.approve(c.req.valid('param').id, c.req.valid('json').text) })
+      } catch (e) {
+        toApiError(e)
+      }
+    },
+  )
 
   app.post(`${P}/bridge/outbox/:id/discard`, zValidator('param', Id, onInvalid), async (c) => {
     try {

@@ -50,7 +50,10 @@ function shortenPath(p: string): string {
   return parts.slice(-3).join('/')
 }
 
-export function classifyToolEvent(toolName: string, rawInput?: string): { kind: TaskStepKind; label: string; detail: string; editedFile?: string } {
+export function classifyToolEvent(
+  toolName: string,
+  rawInput?: string,
+): { kind: TaskStepKind; label: string; detail: string; editedFile?: string } {
   const name = toolName.trim()
   const lower = name.toLowerCase()
 
@@ -65,7 +68,11 @@ export function classifyToolEvent(toolName: string, rawInput?: string): { kind: 
     return { kind: 'command', label: '自动质检', detail: cmd.slice(0, 90) }
   }
 
-  if (['edit', 'multiedit', 'write', 'write_file', 'replace', 'apply_patch', 'create_file', 'notebookedit', 'write_deliverable'].includes(lower)) {
+  if (
+    ['edit', 'multiedit', 'write', 'write_file', 'replace', 'apply_patch', 'create_file', 'notebookedit', 'write_deliverable'].includes(
+      lower,
+    )
+  ) {
     const file = tryExtractField(rawInput, ['file_path', 'path', 'filePath', 'target_file']) ?? ''
     const short = file ? shortenPath(file) : ''
     return {
@@ -81,7 +88,20 @@ export function classifyToolEvent(toolName: string, rawInput?: string): { kind: 
     return { kind: 'read', label: '阅读文件', detail: file ? shortenPath(file) : '' }
   }
 
-  if (['grep', 'glob', 'ls', 'search', 'find', 'list_dir', 'list_directory', 'workspace_search', 'workspace_tree', 'knowledge_search'].includes(lower)) {
+  if (
+    [
+      'grep',
+      'glob',
+      'ls',
+      'search',
+      'find',
+      'list_dir',
+      'list_directory',
+      'workspace_search',
+      'workspace_tree',
+      'knowledge_search',
+    ].includes(lower)
+  ) {
     const pattern = tryExtractField(rawInput, ['pattern', 'query', 'path', 'subpath']) ?? ''
     const label = lower === 'knowledge_search' ? '检索知识库' : lower === 'workspace_tree' ? '浏览目录' : '检索代码'
     return { kind: 'search', label, detail: pattern.slice(0, 80) }
@@ -122,9 +142,7 @@ export function summarizeRunEvents(events: RunEvent[], maxSteps = 24): TaskLiveP
   }
 
   const last = steps.at(-1)
-  const lastActivity = last
-    ? `${last.label}${last.detail ? ` ${last.detail}` : ''}`
-    : undefined
+  const lastActivity = last ? `${last.label}${last.detail ? ` ${last.detail}` : ''}` : undefined
 
   return {
     toolCalls,

@@ -33,7 +33,15 @@ const llm: LlmClient = {
       decisions: ['加 MIT 许可证'],
       disagreements: [],
       open_questions: [],
-      action_items: [{ title: '在 README 加许可证一节', description: '在 README 末尾加 ## 许可证，写 MIT。', rationale: '开源需要', owner_role: '技术负责人 / 架构师', priority: 'high' }],
+      action_items: [
+        {
+          title: '在 README 加许可证一节',
+          description: '在 README 末尾加 ## 许可证，写 MIT。',
+          rationale: '开源需要',
+          owner_role: '技术负责人 / 架构师',
+          priority: 'high',
+        },
+      ],
     } as never
   },
   async chatText() {
@@ -67,12 +75,19 @@ async function setup() {
     },
     makeQueue: ({ data, tasks, emit, secrets, mcp }) =>
       new TaskQueue({
-        data, tasks, adapters: { codex: adapter },
+        data,
+        tasks,
+        adapters: { codex: adapter },
         resolveEntry: async () => ({ bin: process.execPath, args: ['-e', SUCCESS] }),
         buildPrompt: ({ task }) => task.title,
         resolveSecrets: (names) => secrets.resolve(names),
         mcpServers: async () => mcp.resolved(await secrets.all()),
-        emit: (e) => emit(e.type === 'task:status' ? { type: 'task:status', roomId: e.roomId, task: e.task } : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event }),
+        emit: (e) =>
+          emit(
+            e.type === 'task:status'
+              ? { type: 'task:status', roomId: e.roomId, task: e.task }
+              : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event },
+          ),
         idleTimeoutMs: 10_000,
       }),
   })
@@ -139,7 +154,10 @@ test('工作流：从预置新建、cron 预览、CRUD；自动派发 + 自动�
   const msgs = await rt.data.readMessages(done.roomId)
   assert.equal(msgs.at(-1)?.kind, 'digest')
   assert.ok((done.log as string[]).some((l) => l.includes('已自动合并')))
-  assert.ok(notified.some((t) => t.includes('已完成')), `通知：${notified.join(' | ')}`)
+  assert.ok(
+    notified.some((t) => t.includes('已完成')),
+    `通知：${notified.join(' | ')}`,
+  )
 
   const runs = await (await req(`${base}/workflows/${wf.id}/runs`)).json()
   assert.equal(runs.runs.length, 1)
@@ -158,7 +176,9 @@ test('工作流：从预置新建、cron 预览、CRUD；自动派发 + 自动�
 test('工作流：确认门停在 waiting_approval，continue 后走到 done；删除工作流；取消进行中的运行', async () => {
   const { req, json, base, rt, waitRun } = await setup()
   const wf = await (await json(`${base}/workflows/from-preset`, 'POST', { source: 'builtin', name: '用户问题复盘' })).json()
-  await json(`${base}/workflows/${wf.id}`, 'PUT', { steps: { ...wf.steps, meeting: { ...wf.steps.meeting, budget: { maxSteps: 2, maxStepsPerPersona: 1, rounds: 1, contextChars: 8000 } } } })
+  await json(`${base}/workflows/${wf.id}`, 'PUT', {
+    steps: { ...wf.steps, meeting: { ...wf.steps.meeting, budget: { maxSteps: 2, maxStepsPerPersona: 1, rounds: 1, contextChars: 8000 } } },
+  })
   const run = await (await json(`${base}/workflows/${wf.id}/run`, 'POST', { input: '登录慢' })).json()
   const waiting = await waitRun(run.id, (r) => r.status !== 'running')
   assert.equal(waiting.status, 'waiting_approval')
@@ -184,20 +204,22 @@ test('工作流：确认门停在 waiting_approval，continue 后走到 done；�
 test('Webhook 公开触发：无需登录 Cookie；支持 GitHub ping / Issue 过滤 / 防重入 / 停用拦截 / 令牌轮换 / 体积限制', async () => {
   const { app, req, json, base, rt, waitRun } = await setup()
   const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string }>
-  const wf = await (await json(`${base}/workflows`, 'POST', {
-    name: 'GitHub Issue 评估',
-    description: '收到新 Issue 自动开会',
-    enabled: true,
-    trigger: { kind: 'webhook', filter: 'github_issue_opened' },
-    steps: {
-      meeting: {
-        templateId: templates[0]!.id,
-        topicTemplate: '请评估问题：\n{{input}}',
-        budget: { maxSteps: 2, maxStepsPerPersona: 1, rounds: 1, contextChars: 8000 },
+  const wf = await (
+    await json(`${base}/workflows`, 'POST', {
+      name: 'GitHub Issue 评估',
+      description: '收到新 Issue 自动开会',
+      enabled: true,
+      trigger: { kind: 'webhook', filter: 'github_issue_opened' },
+      steps: {
+        meeting: {
+          templateId: templates[0]!.id,
+          topicTemplate: '请评估问题：\n{{input}}',
+          budget: { maxSteps: 2, maxStepsPerPersona: 1, rounds: 1, contextChars: 8000 },
+        },
+        enqueue: { mode: 'confirm' },
       },
-      enqueue: { mode: 'confirm' },
-    },
-  })).json()
+    })
+  ).json()
   const token = wf.trigger.token as string
   assert.ok(token && token.length >= 24)
 

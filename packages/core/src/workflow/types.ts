@@ -12,7 +12,10 @@ export const WorkflowTriggerSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('webhook'),
     /** 公开触发令牌；新建或从预置创建时可省略，由 WorkflowStore 自动补齐 */
-    token: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/, 'Webhook 令牌格式不合法').optional(),
+    token: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{16,128}$/, 'Webhook 令牌格式不合法')
+      .optional(),
     filter: WebhookFilterSchema.default('any'),
   }),
 ])
@@ -31,31 +34,43 @@ export const WorkflowStepsSchema = z.object({
     roomId: z.string().min(1).optional(),
   }),
   extract: z.object({ enabled: z.literal(true).default(true) }).prefault({}),
-  enqueue: z.object({
-    mode: z.enum(['confirm', 'auto']).default('confirm'),
-    autoFilter: z.object({
-      priorities: z.array(ActionItemSchema.shape.priority).optional(),
-      executors: z.array(ExecutorChoiceSchema).optional(),
-      maxTasks: z.number().int().min(1).optional(),
-    }).optional(),
-    secrets: z.array(z.string().min(1)).optional(),
-  }).prefault({}),
-  review: z.object({
-    mode: z.enum(['manual', 'auto_merge_sandbox']).default('manual'),
-    autoMergeWhen: z.object({
-      exitCode0: z.literal(true).default(true),
-      maxFiles: z.number().int().min(1).optional(),
-      requireTestsCommand: z.string().min(1).optional(),
-    }).optional(),
-  }).prefault({}),
-  notify: z.object({
-    channelId: z.string().min(1),
-    on: z.array(z.enum(['waiting_approval', 'waiting_input', 'done', 'failed'])),
-  }).optional(),
-  digest: z.object({
-    enabled: z.boolean().default(true),
-    startNextTurn: z.boolean().optional(),
-  }).prefault({}),
+  enqueue: z
+    .object({
+      mode: z.enum(['confirm', 'auto']).default('confirm'),
+      autoFilter: z
+        .object({
+          priorities: z.array(ActionItemSchema.shape.priority).optional(),
+          executors: z.array(ExecutorChoiceSchema).optional(),
+          maxTasks: z.number().int().min(1).optional(),
+        })
+        .optional(),
+      secrets: z.array(z.string().min(1)).optional(),
+    })
+    .prefault({}),
+  review: z
+    .object({
+      mode: z.enum(['manual', 'auto_merge_sandbox']).default('manual'),
+      autoMergeWhen: z
+        .object({
+          exitCode0: z.literal(true).default(true),
+          maxFiles: z.number().int().min(1).optional(),
+          requireTestsCommand: z.string().min(1).optional(),
+        })
+        .optional(),
+    })
+    .prefault({}),
+  notify: z
+    .object({
+      channelId: z.string().min(1),
+      on: z.array(z.enum(['waiting_approval', 'waiting_input', 'done', 'failed'])),
+    })
+    .optional(),
+  digest: z
+    .object({
+      enabled: z.boolean().default(true),
+      startNextTurn: z.boolean().optional(),
+    })
+    .prefault({}),
 })
 export type WorkflowSteps = z.infer<typeof WorkflowStepsSchema>
 

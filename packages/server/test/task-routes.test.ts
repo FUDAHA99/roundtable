@@ -36,7 +36,12 @@ async function ctx(script: () => string) {
         adapters: { codex: adapter },
         resolveEntry: async () => ({ bin: process.execPath, args: ['-e', script()] }),
         buildPrompt: ({ task }) => `任务：${task.title}`,
-        emit: (e) => emit(e.type === 'task:status' ? { type: 'task:status', roomId: e.roomId, task: e.task } : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event }),
+        emit: (e) =>
+          emit(
+            e.type === 'task:status'
+              ? { type: 'task:status', roomId: e.roomId, task: e.task }
+              : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event },
+          ),
         idleTimeoutMs: 10_000,
       }),
   })
@@ -64,10 +69,18 @@ const waitFor = async (pred: () => Promise<boolean>, ms = 15_000) => {
 
 test('任务接口：入队 201、列表、详情、跑完 needs_review、运行事件可读、人工待办 done；事件经广播器', async () => {
   const { req, json, room, emitted } = await ctx(() => SUCCESS)
-  const res = await json(`/api/rooms/${room.id}/tasks`, 'POST', { items: [{ title: '写文件', executor: 'codex' }, { title: '打电话', executor: 'human' }] })
+  const res = await json(`/api/rooms/${room.id}/tasks`, 'POST', {
+    items: [
+      { title: '写文件', executor: 'codex' },
+      { title: '打电话', executor: 'human' },
+    ],
+  })
   assert.equal(res.status, 201)
   const { tasks } = await res.json()
-  assert.deepEqual(tasks.map((t: { status: string }) => t.status), ['queued', 'todo'])
+  assert.deepEqual(
+    tasks.map((t: { status: string }) => t.status),
+    ['queued', 'todo'],
+  )
   const codexTask = tasks[0]
   await waitFor(async () => (await (await req(`/api/tasks/${codexTask.id}`)).json()).status === 'needs_review')
   const done = await (await req(`/api/tasks/${codexTask.id}`)).json()

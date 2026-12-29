@@ -6,7 +6,7 @@ services:
     container_name: roundtable
     # 只绑本机回环，公网访问走宿主机或 Caddy 容器反向代理
     ports:
-      - "127.0.0.1:${ROUNDTABLE_PORT:-8787}:8787"
+      - '127.0.0.1:${ROUNDTABLE_PORT:-8787}:8787'
     volumes:
       - roundtable-data:/data
       - roundtable-workspaces:/workspaces

@@ -118,7 +118,8 @@ const rawBundled: unknown[] = [
           steps: {
             meeting: {
               templateId: 'content-studio.editorial_plan',
-              topicTemplate: '{{company}} {{date}} 每周选题会。上周复盘：{{lastDigest}}。本周线索与热点：{{input}}。请敲定 1–2 个主推选题、核心切口、标题备选与截稿分工。',
+              topicTemplate:
+                '{{company}} {{date}} 每周选题会。上周复盘：{{lastDigest}}。本周线索与热点：{{input}}。请敲定 1–2 个主推选题、核心切口、标题备选与截稿分工。',
             },
             extract: { enabled: true },
             enqueue: { mode: 'confirm' },
@@ -231,7 +232,8 @@ const rawBundled: unknown[] = [
           steps: {
             meeting: {
               templateId: 'consulting-agency.client_discovery',
-              topicTemplate: '{{company}} 新客户咨询评估（{{date}}）：\n{{input}}\n请评估是否接洽、建议的一期交付边界、工作量区间、首款条件及需向客户追问的 3–5 个关键问题。',
+              topicTemplate:
+                '{{company}} 新客户咨询评估（{{date}}）：\n{{input}}\n请评估是否接洽、建议的一期交付边界、工作量区间、首款条件及需向客户追问的 3–5 个关键问题。',
             },
             extract: { enabled: true },
             enqueue: { mode: 'confirm' },
@@ -355,7 +357,8 @@ const rawBundled: unknown[] = [
           steps: {
             meeting: {
               templateId: 'ecommerce-growth.listing_review',
-              topicTemplate: '{{company}} {{date}} 差评与转化复盘。上次改进跟踪：{{lastDigest}}。本期差评与数据明细：\n{{input}}\n请定位根因并给出页面修改、供应链改进与投流调整的具体行动项。',
+              topicTemplate:
+                '{{company}} {{date}} 差评与转化复盘。上次改进跟踪：{{lastDigest}}。本期差评与数据明细：\n{{input}}\n请定位根因并给出页面修改、供应链改进与投流调整的具体行动项。',
             },
             extract: { enabled: true },
             enqueue: { mode: 'confirm' },

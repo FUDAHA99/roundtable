@@ -7,17 +7,10 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
+import { CompanySchema, type Company } from '../contracts.js'
 import { slugify, writeAtomic } from '../store.js'
 
-export const CompanySchema = z.object({
-  id: z.string().min(1),
-  name: z.string().trim().min(1, '公司名称不能为空').max(80, '公司名称最长 80 字'),
-  /** 由名称生成的目录友好标识，仅展示与导出用；唯一性不保证 */
-  slug: z.string().min(1),
-  createdAt: z.string().min(1),
-  updatedAt: z.string().min(1),
-})
-export type Company = z.infer<typeof CompanySchema>
+export { CompanySchema, type Company }
 
 export const COMPANIES_DIR = 'companies'
 export const TRASH_DIR = 'trash'

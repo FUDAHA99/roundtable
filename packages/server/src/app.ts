@@ -207,7 +207,11 @@ export function createApp(ctx: AppContext): Hono<Env> {
   })
 
   /** 核对当前密码（计入按 IP 的登录限流，防止拿到会话后爆破原密码） */
-  async function assertCurrentPassword(c: { req: { raw: Request }; env?: unknown }, hash: string, candidate: string | undefined): Promise<void> {
+  async function assertCurrentPassword(
+    c: { req: { raw: Request }; env?: unknown },
+    hash: string,
+    candidate: string | undefined,
+  ): Promise<void> {
     const ipKey = ipOf(c)
     ctx.throttle.check(ipKey)
     if (!candidate || !(await verifyPassword(candidate, hash))) {
@@ -278,7 +282,11 @@ export function createApp(ctx: AppContext): Hono<Env> {
 
   app.post(
     '/api/llm/test',
-    zValidator('json', z.object({ baseUrl: z.string().optional(), apiKey: z.string().optional(), model: z.string().optional() }), onInvalid),
+    zValidator(
+      'json',
+      z.object({ baseUrl: z.string().optional(), apiKey: z.string().optional(), model: z.string().optional() }),
+      onInvalid,
+    ),
     async (c) => {
       const body = c.req.valid('json')
       const s = await ctx.settings.load()
@@ -295,7 +303,7 @@ export function createApp(ctx: AppContext): Hono<Env> {
       if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
         throw ApiError.badRequest('端点地址只支持 http:// 或 https:// 协议', 'llm_invalid_url')
       }
-      const apiKey = body.apiKey !== undefined ? (body.apiKey || undefined) : (await ctx.secrets.get(LLM_API_KEY))
+      const apiKey = body.apiKey !== undefined ? body.apiKey || undefined : await ctx.secrets.get(LLM_API_KEY)
       const t0 = Date.now()
       try {
         const probe = createLlm({ baseUrl, model, apiKey }, { fetchImpl: ctx.fetchImpl })
@@ -314,11 +322,15 @@ export function createApp(ctx: AppContext): Hono<Env> {
 
   app.post(
     '/api/llm/test-embeddings',
-    zValidator('json', z.object({ baseUrl: z.string().optional(), apiKey: z.string().optional(), model: z.string().optional() }), onInvalid),
+    zValidator(
+      'json',
+      z.object({ baseUrl: z.string().optional(), apiKey: z.string().optional(), model: z.string().optional() }),
+      onInvalid,
+    ),
     async (c) => {
       const body = c.req.valid('json')
       const s = await ctx.settings.load()
-      const baseUrl = (body.baseUrl?.trim() || s.knowledge.embeddings.baseUrl.trim() || s.llm.baseUrl.trim())
+      const baseUrl = body.baseUrl?.trim() || s.knowledge.embeddings.baseUrl.trim() || s.llm.baseUrl.trim()
       const model = (body.model !== undefined ? body.model : s.knowledge.embeddings.model).trim()
       if (!baseUrl) throw ApiError.badRequest('请先填写向量端点地址（或先配置上方的默认模型端点）', 'embedding_base_url_required')
       if (!model) throw ApiError.badRequest('请先填写向量模型名称（如 text-embedding-3-small 或 bge-m3）', 'embedding_model_required')
@@ -331,7 +343,7 @@ export function createApp(ctx: AppContext): Hono<Env> {
       if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
         throw ApiError.badRequest('向量端点地址只支持 http:// 或 https:// 协议', 'embedding_invalid_url')
       }
-      const apiKey = body.apiKey !== undefined ? (body.apiKey || undefined) : (await ctx.secrets.get(LLM_API_KEY))
+      const apiKey = body.apiKey !== undefined ? body.apiKey || undefined : await ctx.secrets.get(LLM_API_KEY)
       const t0 = Date.now()
       try {
         const embedder = createOpenAiEmbedder({ baseUrl, model, apiKey, fetchImpl: ctx.fetchImpl })
@@ -358,7 +370,8 @@ export function createApp(ctx: AppContext): Hono<Env> {
 
   const llm = ctx.llm ?? createLiveLlm(ctx.settings, ctx.secrets, ctx.fetchImpl)
   if (ctx.plugins) registerPluginRoutes(app, ctx.plugins)
-  if (ctx.companies) registerCompanyRoutes(app, ctx.companies, ctx.settings, ctx.plugins, ctx.llmReady, llm, ctx.devFakeBridge, ctx.fetchImpl)
+  if (ctx.companies)
+    registerCompanyRoutes(app, ctx.companies, ctx.settings, ctx.plugins, ctx.llmReady, llm, ctx.devFakeBridge, ctx.fetchImpl)
 
   app.all('/api/*', () => {
     throw ApiError.notFound('没有这个接口')
@@ -391,7 +404,16 @@ function toCompanyApiError(e: unknown): ApiError {
 }
 
 /** 公司 CRUD + 公司范围路由（v0.2 设计 4.3） */
-function registerCompanyRoutes(app: Hono<Env>, companies: CompanyRuntimes, settings: SettingsStore, plugins?: PluginManager, llmReady?: AppContext['llmReady'], llm?: Pick<LlmClient, 'chatJson'>, devFakeBridge?: boolean, fetchImpl?: typeof fetch): void {
+function registerCompanyRoutes(
+  app: Hono<Env>,
+  companies: CompanyRuntimes,
+  settings: SettingsStore,
+  plugins?: PluginManager,
+  llmReady?: AppContext['llmReady'],
+  llm?: Pick<LlmClient, 'chatJson'>,
+  devFakeBridge?: boolean,
+  fetchImpl?: typeof fetch,
+): void {
   app.get('/api/companies', (c) => c.json({ companies: companies.list() }))
 
   app.post('/api/companies', zValidator('json', CompanyNameSchema, onInvalid), async (c) => {
@@ -459,7 +481,8 @@ function mergeSettings(cur: Settings, patch: Record<string, unknown>): Settings 
       continue
     }
     const curV = (cur as Record<string, unknown>)[k]
-    next[k] = curV && typeof curV === 'object' && v && typeof v === 'object' && !Array.isArray(v) ? { ...(curV as object), ...(v as object) } : v
+    next[k] =
+      curV && typeof curV === 'object' && v && typeof v === 'object' && !Array.isArray(v) ? { ...(curV as object), ...(v as object) } : v
   }
   return next as Settings
 }
@@ -467,5 +490,9 @@ function mergeSettings(cur: Settings, patch: Record<string, unknown>): Settings 
 async function settingsView(ctx: AppContext) {
   const s = await ctx.settings.load()
   const view = SettingsStore.publicView(s)
-  return { ...view, llm: { ...view.llm, apiKeySet: (await ctx.secrets.get(LLM_API_KEY)) !== undefined }, secretsEncrypted: ctx.secrets.encrypted }
+  return {
+    ...view,
+    llm: { ...view.llm, apiKeySet: (await ctx.secrets.get(LLM_API_KEY)) !== undefined },
+    secretsEncrypted: ctx.secrets.encrypted,
+  }
 }

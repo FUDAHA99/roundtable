@@ -38,13 +38,18 @@ export function registerSecretsAndMcpRoutes(app: Hono<CompanyEnv>, opts: { fetch
   // ---------- 密钥 ----------
   app.get(`${P}/secrets`, async (c) => c.json({ secrets: await rt(c).secrets.list(), encrypted: rt(c).secrets.encrypted }))
 
-  app.put(`${P}/secrets/:name`, zValidator('param', NameParam, onInvalid), zValidator('json', z.object({ value: z.string() }), onInvalid), async (c) => {
-    try {
-      return c.json(await rt(c).secrets.set(c.req.valid('param').name, c.req.valid('json').value))
-    } catch (e) {
-      throw toApiError(e)
-    }
-  })
+  app.put(
+    `${P}/secrets/:name`,
+    zValidator('param', NameParam, onInvalid),
+    zValidator('json', z.object({ value: z.string() }), onInvalid),
+    async (c) => {
+      try {
+        return c.json(await rt(c).secrets.set(c.req.valid('param').name, c.req.valid('json').value))
+      } catch (e) {
+        throw toApiError(e)
+      }
+    },
+  )
 
   app.delete(`${P}/secrets/:name`, zValidator('param', NameParam, onInvalid), async (c) => {
     try {

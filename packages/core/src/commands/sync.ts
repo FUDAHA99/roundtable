@@ -59,7 +59,9 @@ export async function syncCommand(sessionDir: string, args: SyncArgs, opts: Sync
   const meta: Meta | undefined = args.post ? await readMeta(sessionDir) : undefined
   const created = state.items.filter((i) => i.status === 'created')
   if (created.length === 0) {
-    throw new Error(`这个会话还没有已创建的 issue（${ISSUES_FILE} 里没有 status 为 created 的项），先运行 npm run bridge -- handoff "${sessionDir}"`)
+    throw new Error(
+      `这个会话还没有已创建的 issue（${ISSUES_FILE} 里没有 status 为 created 的项），先运行 npm run bridge -- handoff "${sessionDir}"`,
+    )
   }
 
   const runner = opts.runner ?? createMulticaRunner(cfg.multica.bin)
@@ -132,7 +134,9 @@ async function readState(sessionDir: string): Promise<IssueState> {
     return await readIssueState(sessionDir)
   } catch (e) {
     if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      throw new Error(`找不到 ${join(sessionDir, ISSUES_FILE)}：请确认会话目录正确，或先运行 npm run bridge -- extract 和 handoff 生成它`, { cause: e })
+      throw new Error(`找不到 ${join(sessionDir, ISSUES_FILE)}：请确认会话目录正确，或先运行 npm run bridge -- extract 和 handoff 生成它`, {
+        cause: e,
+      })
     }
     throw e
   }

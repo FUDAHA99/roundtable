@@ -38,9 +38,9 @@ export const ExtractSchema = z.object({
 export type Extract = z.infer<typeof ExtractSchema>
 
 /** 模型只需返回这部分；id / model / extracted_at 由程序补齐 */
-export const ExtractLlmSchema = ExtractSchema
-  .omit({ model: true, extracted_at: true })
-  .extend({ action_items: z.array(ActionItemSchema.omit({ id: true })) })
+export const ExtractLlmSchema = ExtractSchema.omit({ model: true, extracted_at: true }).extend({
+  action_items: z.array(ActionItemSchema.omit({ id: true })),
+})
 export type ExtractLlm = z.infer<typeof ExtractLlmSchema>
 
 // ---------- issues.json ----------
@@ -54,15 +54,17 @@ export const IssueItemSchema = z.object({
   multica: z.object({ issueId: z.string(), key: z.string() }).optional(),
   error: z.string().optional(),
   /** sync 的游标；zod 会丢掉未声明的键，新字段必须写在这里才能落盘 */
-  cursor: z.object({
-    lastCommentAt: z.string().optional(),
-    /** created_at 恰好等于 lastCommentAt 的评论 id：同一秒内的多条评论靠它去重而不是丢弃 */
-    lastCommentIds: z.array(z.string()).optional(),
-    lastRunId: z.string().optional(),
-    lastRunSeq: z.number().optional(),
-    /** 上次同步时 multica 里的状态；摘要据此显示"旧 → 新"，并把只有状态变了的 issue 算作有变化 */
-    lastStatus: z.string().optional(),
-  }).optional(),
+  cursor: z
+    .object({
+      lastCommentAt: z.string().optional(),
+      /** created_at 恰好等于 lastCommentAt 的评论 id：同一秒内的多条评论靠它去重而不是丢弃 */
+      lastCommentIds: z.array(z.string()).optional(),
+      lastRunId: z.string().optional(),
+      lastRunSeq: z.number().optional(),
+      /** 上次同步时 multica 里的状态；摘要据此显示"旧 → 新"，并把只有状态变了的 issue 算作有变化 */
+      lastStatus: z.string().optional(),
+    })
+    .optional(),
   createdAt: z.string().optional(),
 })
 export const IssueStateSchema = z.object({

@@ -6,5 +6,11 @@ import styles from './InlineAlert.module.css'
 
 export type InlineAlertProps = { tone?: StatusTone; children: ReactNode; actions?: ReactNode }
 export function InlineAlert({ tone = 'info', children, actions }: InlineAlertProps) {
-  return <div className={`${styles.alert} ${styles[tone]}`} role={tone === 'danger' ? 'alert' : 'status'}><Icon name={tone === 'danger' || tone === 'warning' ? 'alert' : tone === 'success' ? 'check' : 'info'} /><div className={styles.message}>{children}</div>{actions && <div className={styles.actions}>{actions}</div>}</div>
+  return (
+    <div className={`${styles.alert} ${styles[tone]}`} role={tone === 'danger' ? 'alert' : 'status'}>
+      <Icon name={tone === 'danger' || tone === 'warning' ? 'alert' : tone === 'success' ? 'check' : 'info'} />
+      <div className={styles.message}>{children}</div>
+      {actions && <div className={styles.actions}>{actions}</div>}
+    </div>
+  )
 }

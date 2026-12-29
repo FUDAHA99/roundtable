@@ -7,15 +7,43 @@ import { useSummariesStore } from '../src/stores/summaries'
 
 const originalFetch = globalThis.fetch
 const store = () => useSummariesStore.getState()
-const room: Room = { id: 'room/a', title: '会议', topic: '', personaIds: [], mode: 'moderator', budget: defaultBudget, status: 'running', currentTurnId: 'turn-a', createdAt: '', updatedAt: '' }
-const summary = (patch: Partial<TurnSummary> = {}): TurnSummary => ({ roomId: room.id, turnId: 'turn-a', upToSeq: 8, text: '## 已定\n- 方案\n## 未定\n- 日期', updatedAt: '2026-09-30T08:00:00Z', ...patch })
-const event = (value: TurnSummary) => ({ type: 'engine:summary', companyId: 'company-a', roomId: value.roomId, turnId: value.turnId, summary: value })
+const room: Room = {
+  id: 'room/a',
+  title: '会议',
+  topic: '',
+  personaIds: [],
+  mode: 'moderator',
+  budget: defaultBudget,
+  status: 'running',
+  currentTurnId: 'turn-a',
+  createdAt: '',
+  updatedAt: '',
+}
+const summary = (patch: Partial<TurnSummary> = {}): TurnSummary => ({
+  roomId: room.id,
+  turnId: 'turn-a',
+  upToSeq: 8,
+  text: '## 已定\n- 方案\n## 未定\n- 日期',
+  updatedAt: '2026-09-30T08:00:00Z',
+  ...patch,
+})
+const event = (value: TurnSummary) => ({
+  type: 'engine:summary',
+  companyId: 'company-a',
+  roomId: value.roomId,
+  turnId: value.turnId,
+  summary: value,
+})
 beforeEach(() => {
   useCompanyStore.setState({ currentId: 'company-a' })
   useRoundtableStore.setState({ rooms: [room, { ...room, id: 'room-b' }] })
   store().reset()
 })
-afterEach(() => { globalThis.fetch = originalFetch; store().reset(); useRoundtableStore.getState().reset() })
+afterEach(() => {
+  globalThis.fetch = originalFetch
+  store().reset()
+  useRoundtableStore.getState().reset()
+})
 
 test('engine:summary 更新当前轮，其他房间、公司和轮次不会影响当前房间', () => {
   store().applyEvents([event(summary())])
@@ -46,7 +74,10 @@ test('GET summaries 编码公司房间路径，并按 currentTurnId 选择而非
 test('请求期间收到的 WS 提要不会被旧 HTTP 或空结果覆盖', async () => {
   for (const summaries of [[summary()], []]) {
     let resolve!: (response: Response) => void
-    globalThis.fetch = () => new Promise((done) => { resolve = done })
+    globalThis.fetch = () =>
+      new Promise((done) => {
+        resolve = done
+      })
     const pending = store().load(room.id)
     const newer = summary({ upToSeq: 12, updatedAt: '2026-09-30T09:00:00Z' })
     store().applyEvents([event(newer)])
@@ -58,7 +89,10 @@ test('请求期间收到的 WS 提要不会被旧 HTTP 或空结果覆盖', asyn
 
 test('切轮与切公司期间的旧 HTTP 响应被忽略', async () => {
   let resolve!: (response: Response) => void
-  globalThis.fetch = () => new Promise((done) => { resolve = done })
+  globalThis.fetch = () =>
+    new Promise((done) => {
+      resolve = done
+    })
   const pending = store().load(room.id)
   useRoundtableStore.setState({ rooms: [{ ...room, currentTurnId: 'new-turn' }] })
   resolve(Response.json({ summaries: [summary()] }))

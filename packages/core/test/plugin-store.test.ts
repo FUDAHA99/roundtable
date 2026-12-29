@@ -88,7 +88,8 @@ test('坏 JSON、坏清单、缺清单与 id 不匹配的目录被跳过并 warn
   const { store, warnings } = await setup(t)
   await store.installFromDir(fixture)
   for (const [id, raw] of [
-    ['bad-json', '{broken'], ['bad-schema', '{"id":"bad-schema"}'],
+    ['bad-json', '{broken'],
+    ['bad-schema', '{"id":"bad-schema"}'],
     ['wrong-id', '{"id":"another-id","name":"错误目录","version":"1"}'],
     ['missing-manifest', undefined],
   ]) {
@@ -96,7 +97,10 @@ test('坏 JSON、坏清单、缺清单与 id 不匹配的目录被跳过并 warn
     await mkdir(dir)
     if (raw !== undefined) await writeFile(join(dir, 'plugin.json'), raw)
   }
-  assert.deepEqual((await store.list()).map((plugin) => plugin.manifest.id), ['acme-tools'])
+  assert.deepEqual(
+    (await store.list()).map((plugin) => plugin.manifest.id),
+    ['acme-tools'],
+  )
   assert.equal(warnings.length, 4)
   for (const id of ['bad-json', 'bad-schema', 'wrong-id', 'missing-manifest']) assert.ok(warnings.some((warning) => warning.includes(id)))
   await assert.rejects(store.get('bad-json'), /JSON/)

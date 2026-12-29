@@ -46,14 +46,23 @@ async function setup(script: string, secrets: Record<string, string> = {}) {
   await runGit(ws, ['add', '-A'])
   await runGit(ws, ['commit', '-q', '-m', 'init'])
   await data.saveRoom({
-    id: 'r1', title: '会', topic: '', personaIds: [], mode: 'round_robin',
-    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 }, status: 'ended',
-    workspace: { path: ws, isGit: true }, createdAt: at, updatedAt: at,
+    id: 'r1',
+    title: '会',
+    topic: '',
+    personaIds: [],
+    mode: 'round_robin',
+    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 },
+    status: 'ended',
+    workspace: { path: ws, isGit: true },
+    createdAt: at,
+    updatedAt: at,
   })
   const events: QueueEvent[] = []
   const prompts: string[] = []
   const queue = new TaskQueue({
-    data, tasks, adapters: { codex: adapter },
+    data,
+    tasks,
+    adapters: { codex: adapter },
     resolveEntry: async () => ({ bin: process.execPath, args: ['-e', script] }),
     buildPrompt: ({ task, instruction }) => {
       const p = `任务：${task.title}${instruction ? `\n${instruction}` : ''}`
@@ -68,7 +77,12 @@ async function setup(script: string, secrets: Record<string, string> = {}) {
     const t0 = Date.now()
     for (;;) {
       const t = await tasks.getTask('r1', id)
-      if (t && statuses.includes(t.status) && events.some((e) => e.type === 'task:status' && e.task.id === id && e.task.status === t.status)) return t
+      if (
+        t &&
+        statuses.includes(t.status) &&
+        events.some((e) => e.type === 'task:status' && e.task.id === id && e.task.status === t.status)
+      )
+        return t
       if (Date.now() - t0 > 15_000) throw new Error(`等待超时，当前 ${t?.status}`)
       await new Promise((r) => setTimeout(r, 25))
     }
@@ -101,7 +115,9 @@ test('求助往返：agent 以标记结尾 → needs_input 带问题；answer �
 
 test('密钥注入与脱敏：值进子进程环境，事件流、stderr 日志、总结里都被替换；缺密钥的任务明确失败', async () => {
   const { queue, waitFor, tasks, data } = await setup(LEAK, { MY_TOKEN: 'supersecret-token-123' })
-  const [task] = await queue.enqueue('r1', [{ title: '调接口', description: '', executor: 'codex', policy: 'sandbox', secrets: ['MY_TOKEN'] }])
+  const [task] = await queue.enqueue('r1', [
+    { title: '调接口', description: '', executor: 'codex', policy: 'sandbox', secrets: ['MY_TOKEN'] },
+  ])
   const done = await waitFor(task!.id, ['needs_review', 'failed'])
   assert.equal(done.status, 'needs_review')
   assert.equal(done.result?.summary, 'token is *** via ok', '密钥被脱敏，普通 env 原样')
@@ -111,7 +127,9 @@ test('密钥注入与脱敏：值进子进程环境，事件流、stderr 日志�
   assert.match(raw, /stderr \*\*\*/)
   assert.equal(raw.includes('supersecret'), false)
 
-  const [missing] = await queue.enqueue('r1', [{ title: '缺密钥', description: '', executor: 'codex', policy: 'sandbox', secrets: ['NOPE_KEY'] }])
+  const [missing] = await queue.enqueue('r1', [
+    { title: '缺密钥', description: '', executor: 'codex', policy: 'sandbox', secrets: ['NOPE_KEY'] },
+  ])
   const failed = await waitFor(missing!.id, ['failed', 'needs_review'])
   assert.equal(failed.status, 'failed')
   assert.match(failed.result?.error ?? '', /缺少密钥：NOPE_KEY/)

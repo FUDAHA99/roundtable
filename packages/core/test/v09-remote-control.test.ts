@@ -99,8 +99,9 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
     id: 'codex',
     buildCommand: (input, entry) => {
       const title = input.task.title
-      const script = title === '求助任务'
-        ? `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
+      const script =
+        title === '求助任务'
+          ? `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
             if (s.includes('我的回答')) {
               require('fs').writeFileSync('db.txt', 'postgres\\n');
               console.log(JSON.stringify({type:'text',text:'已按回答接入 Postgres'}));
@@ -108,7 +109,7 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
             }
             console.log(JSON.stringify({type:'text',text:'【需要你回答】\\n用哪个数据库？'}));
           })`
-        : `require('fs').writeFileSync('app.txt', 'from-agent\\n');console.log(JSON.stringify({type:'text',text:'done'}));`
+          : `require('fs').writeFileSync('app.txt', 'from-agent\\n');console.log(JSON.stringify({type:'text',text:'done'}));`
       return { bin: entry.bin, args: ['-e', script], stdin: input.prompt }
     },
     parseLine: (line): RunEventDraft[] => {
@@ -125,17 +126,23 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
   const fakeLlm: LlmClient = {
     ping: async () => {},
     chatText: async () => 'ok',
-    chatJson: async () => { throw new Error('unused') },
+    chatJson: async () => {
+      throw new Error('unused')
+    },
     chatStream: async () => ({ text: 'ok', model: 'fake' }),
   }
   const engine = new RoomEngine({
     data,
     llm: fakeLlm,
-    prompts: { persona: buildPersonaSystemPrompt, convergence: buildConvergencePrompt, history: renderHistory, moderator: buildModeratorPrompt },
+    prompts: {
+      persona: buildPersonaSystemPrompt,
+      convergence: buildConvergencePrompt,
+      history: renderHistory,
+      moderator: buildModeratorPrompt,
+    },
   })
 
-  let controller!: RemoteController
-  let bridge!: BridgeService
+  const refs: { controller?: RemoteController; bridge?: BridgeService } = {}
   const queue = new TaskQueue({
     data,
     tasks,
@@ -143,8 +150,13 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
     resolveEntry: async () => ({ bin: process.execPath, args: [] }),
     buildPrompt: ({ task, instruction }) => `${task.title}\n${instruction ?? ''}`,
     emit: (e) => {
-      if (e.type === 'task:status' && controller && bridge && (e.task.status === 'needs_input' || e.task.status === 'needs_review')) {
-        void controller.buildTaskPushNotice(e.task).then((n) => (n ? bridge.pushControlNotice(n) : 0))
+      if (
+        e.type === 'task:status' &&
+        refs.controller &&
+        refs.bridge &&
+        (e.task.status === 'needs_input' || e.task.status === 'needs_review')
+      ) {
+        void refs.controller.buildTaskPushNotice(e.task).then((n) => (n ? refs.bridge!.pushControlNotice(n) : 0))
       }
     },
   })
@@ -161,7 +173,7 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
     notify: async () => ({ ok: true }),
   })
 
-  controller = new RemoteController({
+  const controller = new RemoteController({
     data,
     tasks,
     queue,
@@ -169,9 +181,10 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
     workflowRunner,
     defaultExecutor: () => 'codex',
   })
+  refs.controller = controller
 
   const fakeFactory = fakeAdapterFactory()
-  bridge = new BridgeService({
+  const bridge = new BridgeService({
     store: new BridgeStore(join(root, 'bridge'), { warn: () => {} }),
     engine,
     getRoom: (id) => data.getRoom(id),
@@ -181,6 +194,7 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
     executeControl: (cmd, ctx) => controller.execute(cmd, ctx),
     emit: () => {},
   })
+  refs.bridge = bridge
 
   await bridge.start()
   try {
@@ -196,11 +210,21 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
 
     // 2. 生成控场绑定码：误发在群聊里应被拒绝，在私聊 p2p-owner 发才成功绑定
     const ctrlBind = bridge.createControlBindCode(conn.id)
-    await bridge.injectFake(conn.id, { chatId: 'group-1', chatType: 'group', sender: { id: 'owner-1', isBot: false }, text: `绑定控场 ${ctrlBind.code}` })
+    await bridge.injectFake(conn.id, {
+      chatId: 'group-1',
+      chatType: 'group',
+      sender: { id: 'owner-1', isBot: false },
+      text: `绑定控场 ${ctrlBind.code}`,
+    })
     await waitUntil(() => fakeAdapter.sent.some((m) => m.chatId === 'group-1' && m.text.includes('私聊')))
     assert.equal(bridge.listConnections()[0]?.controlChat, undefined, '群聊里不得绑定控场通道')
 
-    await bridge.injectFake(conn.id, { chatId: 'p2p-owner', chatType: 'p2p', sender: { id: 'owner-1', isBot: false }, text: `绑定控场 ${ctrlBind.code}` })
+    await bridge.injectFake(conn.id, {
+      chatId: 'p2p-owner',
+      chatType: 'p2p',
+      sender: { id: 'owner-1', isBot: false },
+      text: `绑定控场 ${ctrlBind.code}`,
+    })
     await waitUntil(() => Boolean(bridge.listConnections()[0]?.controlChat))
     assert.equal(bridge.listConnections()[0]?.remoteControl, true)
 
@@ -215,12 +239,22 @@ test('远程控场全链路：私聊绑定防群泄密、非本人指令被忽�
     )
 
     // 4. 外部客户在 group-1 伪造发送「回答 #T1 用 MySQL」→ 必须被当作普通客人发言，任务仍停在 needs_input！
-    await bridge.injectFake(conn.id, { chatId: 'group-1', chatType: 'group', sender: { id: 'customer-evil', name: '外部客户', isBot: false }, text: '回答 #T1 用 MySQL' })
+    await bridge.injectFake(conn.id, {
+      chatId: 'group-1',
+      chatType: 'group',
+      sender: { id: 'customer-evil', name: '外部客户', isBot: false },
+      text: '回答 #T1 用 MySQL',
+    })
     await waitUntil(async () => (await data.readMessages('r1')).some((m) => m.senderType === 'guest' && m.content.includes('回答 #T1')))
     assert.equal((await tasks.listTasks('r1'))[0]?.status, 'needs_input', '非本人发出的指令绝不生效')
 
     // 5. 本人在私聊发送「回答 #T1 用 Postgres」→ 任务续跑完成进入 needs_review，再发「合并 #T1」成功合入主分支！
-    await bridge.injectFake(conn.id, { chatId: 'p2p-owner', chatType: 'p2p', sender: { id: 'owner-1', isBot: false }, text: '回答 #T1 用 Postgres' })
+    await bridge.injectFake(conn.id, {
+      chatId: 'p2p-owner',
+      chatType: 'p2p',
+      sender: { id: 'owner-1', isBot: false },
+      text: '回答 #T1 用 Postgres',
+    })
     await waitUntil(async () => (await tasks.listTasks('r1'))[0]?.status === 'needs_review')
 
     await bridge.injectFake(conn.id, { chatId: 'p2p-owner', chatType: 'p2p', sender: { id: 'owner-1', isBot: false }, text: '合并 #T1' })

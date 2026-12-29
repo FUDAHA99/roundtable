@@ -24,19 +24,26 @@ export const useSummariesStore = create<SummariesState>((set, get) => {
   }
   return {
     rooms: {},
-    reset() { ++generation; set({ rooms: {} }) },
+    reset() {
+      ++generation
+      set({ rooms: {} })
+    },
     async load(roomId) {
       const current = generation
       const turnId = currentTurn(roomId)
       const { summaries } = await api<{ summaries: TurnSummary[] }>(`${companyPath()}/rooms/${encodeURIComponent(roomId)}/summaries`)
       if (current !== generation || turnId !== currentTurn(roomId)) return
-      accept(roomId, summaries.find((summary) => summary.roomId === roomId && summary.turnId === turnId))
+      accept(
+        roomId,
+        summaries.find((summary) => summary.roomId === roomId && summary.turnId === turnId),
+      )
     },
     applyEvents(events) {
       for (const event of events) {
         if (event.type !== 'engine:summary' || !event.roomId || event.companyId !== useCompanyStore.getState().currentId) continue
         const summary = event.summary as TurnSummary | undefined
-        if (summary && summary.roomId === event.roomId && summary.turnId === event.turnId && summary.turnId === currentTurn(event.roomId)) accept(event.roomId, summary)
+        if (summary && summary.roomId === event.roomId && summary.turnId === event.turnId && summary.turnId === currentTurn(event.roomId))
+          accept(event.roomId, summary)
       }
     },
   }

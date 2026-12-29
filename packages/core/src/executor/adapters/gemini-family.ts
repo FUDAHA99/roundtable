@@ -3,9 +3,7 @@ import { oneLine, type Command, type ExecutorAdapter, type ParseState } from '..
 import { geminiMcpConfig, qwenMcpArgs } from '../mcp.js'
 import type { RunEventDraft } from '../types.js'
 
-type GeminiFamilyOptions =
-  | { id: 'gemini'; settingsDirName: '.gemini' }
-  | { id: 'qwen'; settingsDirName: '.qwen' }
+type GeminiFamilyOptions = { id: 'gemini'; settingsDirName: '.gemini' } | { id: 'qwen'; settingsDirName: '.qwen' }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -68,8 +66,7 @@ export function createGeminiFamilyAdapter(options: GeminiFamilyOptions): Executo
               return []
             }
             if (event.role !== 'assistant') return raw
-            state.lastAssistantText = event.delta === true && state.messageOpen === true
-              ? summaryOf(state) + event.content : event.content
+            state.lastAssistantText = event.delta === true && state.messageOpen === true ? summaryOf(state) + event.content : event.content
             state.messageOpen = true
             return [{ type: 'text', text: event.content, ...(event.delta === true ? { partial: true } : {}) }]
           case 'tool_use':
@@ -122,7 +119,10 @@ export function createGeminiFamilyAdapter(options: GeminiFamilyOptions): Executo
               events.push({ type: 'tool_use', tool: block.name, input: oneLine(block.input) })
             } else if (block.type === 'tool_result' && event.type === 'user') {
               const content = Array.isArray(block.content)
-                ? block.content.filter(part => isRecord(part) && part.type === 'text' && typeof part.text === 'string').map(part => part.text).join('\n')
+                ? block.content
+                    .filter((part) => isRecord(part) && part.type === 'text' && typeof part.text === 'string')
+                    .map((part) => part.text)
+                    .join('\n')
                 : block.content
               if (typeof content !== 'string') return raw
               events.push({ type: 'tool_result', output: oneLine(content) })

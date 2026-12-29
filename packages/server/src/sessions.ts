@@ -67,7 +67,15 @@ export class SessionOrchestrator {
       await setStatus('extracting')
       const roster = await this.rosterOf(room)
       const s = await this.deps.settings.load()
-      const { sessionId, extract } = await extractTurn({ data, llm: this.deps.llm, room, turn, roster, model: s.llm.defaultModel, warn: this.log })
+      const { sessionId, extract } = await extractTurn({
+        data,
+        llm: this.deps.llm,
+        room,
+        turn,
+        roster,
+        model: s.llm.defaultModel,
+        warn: this.log,
+      })
       await setStatus('ended')
       this.deps.broadcaster.emit({ type: 'session:extracted', roomId, turnId, sessionId, extract })
       if (this.deps.onExtracted) {
@@ -79,7 +87,7 @@ export class SessionOrchestrator {
       }
       this.log(`房间 ${room.title} 第 ${turnId.slice(0, 8)} 轮提取完成：${extract.action_items.length} 条行动项`)
     } catch (e) {
-      await setStatus('ended').catch(() => {})
+      await setStatus('ended').catch((err: unknown) => this.log(`恢复房间 ${roomId} 结束状态失败：${(err as Error).message}`))
       const error = (e as Error).message
       this.deps.broadcaster.emit({ type: 'session:extract_failed', roomId, turnId, error })
       throw e
@@ -106,7 +114,6 @@ export class SessionOrchestrator {
 const IdParam = z.object({ id: z.string().min(1) })
 
 export function registerSessionRoutes(app: Hono<CompanyEnv>): void {
-
   /** 房间下所有会话的提取结果，最新在前 */
   app.get(`${P}/rooms/:id/sessions`, zValidator('param', IdParam, onInvalid), async (c) => {
     const id = c.req.valid('param').id
@@ -114,22 +121,35 @@ export function registerSessionRoutes(app: Hono<CompanyEnv>): void {
     return c.json({ sessions: await listRoomExtracts(rt(c).data, id), extracting: rt(c).orchestrator.isExtracting(id) })
   })
 
-  app.get(`${P}/rooms/:id/sessions/:sessionId`, zValidator('param', IdParam.extend({ sessionId: z.string().min(1) }), onInvalid), async (c) => {
-    const { id, sessionId } = c.req.valid('param')
-    const extract = await readRoomExtract(rt(c).data, id, sessionId)
-    if (!extract) throw ApiError.notFound('没有这个会话或提取结果')
-    return c.json(extract)
-  })
+  app.get(
+    `${P}/rooms/:id/sessions/:sessionId`,
+    zValidator('param', IdParam.extend({ sessionId: z.string().min(1) }), onInvalid),
+    async (c) => {
+      const { id, sessionId } = c.req.valid('param')
+      const extract = await readRoomExtract(rt(c).data, id, sessionId)
+      if (!extract) throw ApiError.notFound('没有这个会话或提取结果')
+      return c.json(extract)
+    },
+  )
 
   /** 手动（重新）提取：默认最近一轮；结果走 WebSocket，这里只返回已受理 */
-  app.post(`${P}/rooms/:id/extract`, zValidator('param', IdParam, onInvalid), zValidator('json', z.object({ turnId: z.string().min(1).optional() }).optional(), onInvalid), async (c) => {
-    const id = c.req.valid('param').id
-    const body = c.req.valid('json') ?? {}
-    const turn = body.turnId ? await rt(c).data.getTurn(id, body.turnId) : await rt(c).orchestrator.latestTurn(id)
-    if (!turn) throw ApiError.notFound('这个房间还没有讨论过')
-    if (!turn.endedAt) throw ApiError.conflict('这一轮还没结束', 'turn_not_ended')
-    if (rt(c).orchestrator.isExtracting(id)) throw ApiError.conflict('正在提取中', 'extracting')
-    void rt(c).orchestrator.extract(id, turn.id).catch(() => {})
-    return c.json({ ok: true, turnId: turn.id }, 202)
-  })
+  app.post(
+    `${P}/rooms/:id/extract`,
+    zValidator('param', IdParam, onInvalid),
+    zValidator('json', z.object({ turnId: z.string().min(1).optional() }).optional(), onInvalid),
+    async (c) => {
+      const id = c.req.valid('param').id
+      const body = c.req.valid('json') ?? {}
+      const turn = body.turnId ? await rt(c).data.getTurn(id, body.turnId) : await rt(c).orchestrator.latestTurn(id)
+      if (!turn) throw ApiError.notFound('这个房间还没有讨论过')
+      if (!turn.endedAt) throw ApiError.conflict('这一轮还没结束', 'turn_not_ended')
+      if (rt(c).orchestrator.isExtracting(id)) throw ApiError.conflict('正在提取中', 'extracting')
+      void rt(c)
+        .orchestrator.extract(id, turn.id)
+        .catch((err: unknown) => {
+          console.warn(`[roundtable] 手动提取房间 ${id} 行动项失败：${(err as Error).message}`)
+        })
+      return c.json({ ok: true, turnId: turn.id }, 202)
+    },
+  )
 }

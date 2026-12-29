@@ -1,15 +1,7 @@
-export type ExecutorId = 'claude' | 'codex' | 'opencode' | 'gemini' | 'qwen' | 'cursor' | 'copilot' | 'aider'
+import { BUILTIN_EXECUTOR_IDS, isBuiltinExecutorId, type ExecutorCliId } from '@roundtable/core/constants'
 
-export const BUILTIN_EXECUTOR_IDS: readonly ExecutorId[] = [
-  'claude',
-  'codex',
-  'opencode',
-  'gemini',
-  'qwen',
-  'cursor',
-  'copilot',
-  'aider',
-]
+export type ExecutorId = ExecutorCliId
+export { BUILTIN_EXECUTOR_IDS, isBuiltinExecutorId }
 
 export const executorNames: Record<ExecutorId, string> = {
   claude: 'Claude Code',

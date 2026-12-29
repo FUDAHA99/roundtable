@@ -356,7 +356,10 @@ test('无损快照推送创建 GitHub PR 与 DAG 拓扑一键批量合并：推 
 
     // 验证推送 PR 后本地 worktree 的 taskDiff 依然 100% 完好！
     const diffAfterPr = await taskDiff(prRes.task, { tasks })
-    assert.deepEqual(diffAfterPr.files.map((f) => f.path), ['step1.ts'])
+    assert.deepEqual(
+      diffAfterPr.files.map((f) => f.path),
+      ['step1.ts'],
+    )
 
     // 2. 故意把列表倒序传入 batchMergeTasks，验证它自动按拓扑序 t1 -> t2 一键合并，并跳过前置失败的项
     // 把 tBlocked 人工设为 needs_review 以验证 batchMergeTasks 对未合并前置的拦截保护
@@ -365,7 +368,10 @@ test('无损快照推送创建 GitHub PR 与 DAG 拓扑一键批量合并：推 
     const reversed = [...allNow].reverse()
 
     const batchOut = await batchMergeTasks(room, reversed, { tasks })
-    assert.deepEqual(batchOut.merged.map((m) => m.task.title), ['dag-1', 'dag-2'])
+    assert.deepEqual(
+      batchOut.merged.map((m) => m.task.title),
+      ['dag-1', 'dag-2'],
+    )
     assert.equal(batchOut.stoppedOnError, undefined)
     assert.equal(batchOut.skippedBlocked.length, 1)
     assert.equal(batchOut.skippedBlocked[0]?.title, 'dag-blocked')

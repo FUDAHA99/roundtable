@@ -35,13 +35,19 @@ export function useShellController() {
     }
     narrow.addEventListener('change', update)
     wide.addEventListener('change', update)
-    return () => { narrow.removeEventListener('change', update); wide.removeEventListener('change', update) }
+    return () => {
+      narrow.removeEventListener('change', update)
+      wide.removeEventListener('change', update)
+    }
   }, [])
-  const openDrawer = useCallback((name: DrawerName) => {
-    if ((name === 'rooms' && mobile) || (name === 'details' && !detailsDocked)) setDrawer(name)
-  }, [mobile, detailsDocked])
+  const openDrawer = useCallback(
+    (name: DrawerName) => {
+      if ((name === 'rooms' && mobile) || (name === 'details' && !detailsDocked)) setDrawer(name)
+    },
+    [mobile, detailsDocked],
+  )
   const toggleDetails = useCallback(() => {
-    if (!detailsDocked) setDrawer((current) => current === 'details' ? null : 'details')
+    if (!detailsDocked) setDrawer((current) => (current === 'details' ? null : 'details'))
   }, [detailsDocked])
   return { mobile, drawer, detailsDocked, detailsOpen: detailsDocked || drawer === 'details', openDrawer, toggleDetails, closeDrawers }
 }

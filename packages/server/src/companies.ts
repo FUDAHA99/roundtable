@@ -84,7 +84,9 @@ export class CompanyRuntimes {
   }
 
   list(): Company[] {
-    return [...this.runtimes.values()].map((r) => r.company).sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id.localeCompare(b.id)))
+    return [...this.runtimes.values()]
+      .map((r) => r.company)
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id.localeCompare(b.id)))
   }
 
   all(): CompanyRuntime[] {

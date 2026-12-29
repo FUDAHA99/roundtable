@@ -14,15 +14,21 @@ type SettingsState = {
 
 let revision = 0
 export const useCompanySettingsStore = create<SettingsState>((set) => ({
-  settings: null, loading: false,
-  reset() { ++revision; set({ settings: null, loading: false }) },
+  settings: null,
+  loading: false,
+  reset() {
+    ++revision
+    set({ settings: null, loading: false })
+  },
   async load() {
     const current = ++revision
     set({ loading: true })
     try {
       const settings = await api<CompanySettings>(`${companyPath()}/settings`)
       if (current === revision) set({ settings })
-    } finally { if (current === revision) set({ loading: false }) }
+    } finally {
+      if (current === revision) set({ loading: false })
+    }
   },
   async update(patch) {
     const current = ++revision
@@ -31,6 +37,8 @@ export const useCompanySettingsStore = create<SettingsState>((set) => ({
       // 接口返回合并后的完整设置，以服务端结果为准。
       const settings = await api<CompanySettings>(`${companyPath()}/settings`, { method: 'PUT', body: JSON.stringify(patch) })
       if (current === revision) set({ settings })
-    } finally { if (current === revision) set({ loading: false }) }
+    } finally {
+      if (current === revision) set({ loading: false })
+    }
   },
 }))

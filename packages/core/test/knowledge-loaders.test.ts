@@ -19,10 +19,7 @@ test('文件夹来源：按 include/exclude 收文件，剪掉 node_modules，�
   await writeFile(join(root, 'docs', 'huge.md'), 'x'.repeat(2_000_000))
   const warnings: string[] = []
   const docs = await loadFolderDocs({ path: root, include: DEFAULT_INCLUDE, exclude: DEFAULT_EXCLUDE }, { warn: (m) => warnings.push(m) })
-  assert.deepEqual(
-    docs.map((d) => d.docId).sort(),
-    ['README.md', 'docs/guide/install.md', 'docs/notes.txt'],
-  )
+  assert.deepEqual(docs.map((d) => d.docId).sort(), ['README.md', 'docs/guide/install.md', 'docs/notes.txt'])
   assert.equal(docs.find((d) => d.docId === 'docs/guide/install.md')?.text, '# 安装\n步骤')
   assert.ok(warnings.some((w) => w.includes('超大文件') && w.includes('huge.md')))
   await assert.rejects(loadFolderDocs({ path: join(root, 'nope'), include: DEFAULT_INCLUDE, exclude: DEFAULT_EXCLUDE }), /不存在/)
@@ -32,7 +29,10 @@ test('文件夹来源：总量上限达到后停止并告警', async () => {
   const root = await mkdtemp(join(tmpdir(), 'rt-kb-total-'))
   for (let i = 0; i < 5; i++) await writeFile(join(root, `f${i}.md`), 'a'.repeat(1000))
   const warnings: string[] = []
-  const docs = await loadFolderDocs({ path: root, include: ['*.md'], exclude: [] }, { limits: { maxTotalBytes: 2500 }, warn: (m) => warnings.push(m) })
+  const docs = await loadFolderDocs(
+    { path: root, include: ['*.md'], exclude: [] },
+    { limits: { maxTotalBytes: 2500 }, warn: (m) => warnings.push(m) },
+  )
   assert.equal(docs.length, 2)
   assert.ok(warnings.some((w) => w.includes('总量')))
 })
@@ -55,11 +55,14 @@ test('HTML → 文本：标题变 #，列表变 -，去脚本样式，实体解�
 test('网址来源：HTML 响应压成文本，非 HTML 原样，HTTP 错误与超时抛错', async () => {
   const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
     const href = String(url)
-    if (href.endsWith('/page')) return new Response('<html><body><h1>你好</h1><p>内容</p></body></html>', { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    if (href.endsWith('/page'))
+      return new Response('<html><body><h1>你好</h1><p>内容</p></body></html>', { headers: { 'content-type': 'text/html; charset=utf-8' } })
     if (href.endsWith('/plain.md')) return new Response('# 纯文本\n正文', { headers: { 'content-type': 'text/markdown' } })
     if (href.endsWith('/404')) return new Response('nope', { status: 404 })
     if (href.endsWith('/slow')) {
-      return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))))
+      return new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
+      )
     }
     throw new Error('unexpected')
   }) as unknown as typeof fetch

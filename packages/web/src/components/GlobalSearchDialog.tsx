@@ -123,11 +123,11 @@ export function GlobalSearchDialog({ open, onClose }: { open: boolean; onClose: 
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {loading && query.trim() ? (
-          <div className={styles.empty} role="status">正在检索本公司历史记录…</div>
-        ) : displayed.length === 0 ? (
-          <div className={styles.empty}>
-            {query.trim() ? `未找到与「${query.trim()}」相关的房间、决议或发言` : '暂无房间记录'}
+          <div className={styles.empty} role="status">
+            正在检索本公司历史记录…
           </div>
+        ) : displayed.length === 0 ? (
+          <div className={styles.empty}>{query.trim() ? `未找到与「${query.trim()}」相关的房间、决议或发言` : '暂无房间记录'}</div>
         ) : (
           <ul className={styles.results} role="listbox" aria-label={query.trim() ? '搜索结果' : '最近房间'}>
             {displayed.map((hit, idx) => {
@@ -145,7 +145,11 @@ export function GlobalSearchDialog({ open, onClose }: { open: boolean; onClose: 
                         <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                         <strong>{hit.title}</strong>
                       </div>
-                      {hit.kind !== 'room' && <span className={styles.roomTag} title={hit.roomTitle}>{hit.roomTitle}</span>}
+                      {hit.kind !== 'room' && (
+                        <span className={styles.roomTag} title={hit.roomTitle}>
+                          {hit.roomTitle}
+                        </span>
+                      )}
                     </div>
                     {hit.snippet && <p className={styles.snippet}>{hit.snippet}</p>}
                   </button>

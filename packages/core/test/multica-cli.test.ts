@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { MulticaCliError, createMulticaRunner, diagnose, parseJsonOutput, withJsonOutput } from '../src/multica/cli.js'
 
 /** multica 0.6.0 会话过期时的真实提示（见 docs/probe-results.md R2）：写到 stdout，exit code 3 */
-const EXPIRED = 'Your session has expired or you are not signed in. Run `multica login` to sign in again. On a self-hosted or non-OAuth setup, ask your administrator for valid credentials.'
+const EXPIRED =
+  'Your session has expired or you are not signed in. Run `multica login` to sign in again. On a self-hosted or non-OAuth setup, ask your administrator for valid credentials.'
 
 test('withJsonOutput 只在没有 --output 时追加', () => {
   assert.deepEqual(withJsonOutput(['issue', 'get', 'x']), ['issue', 'get', 'x', '--output', 'json'])
@@ -80,16 +81,15 @@ function isCliError(code: MulticaCliError['code']) {
 }
 
 test('exec: json() 解析子进程的 JSON 输出', async () => {
-  const out = await node.json<{ argv: string[]; ok: boolean }>(script('console.log(JSON.stringify({ ok: true, argv: process.argv.slice(1) }))'))
+  const out = await node.json<{ argv: string[]; ok: boolean }>(
+    script('console.log(JSON.stringify({ ok: true, argv: process.argv.slice(1) }))'),
+  )
   assert.equal(out.ok, true)
   assert.deepEqual(out.argv, ['--output', 'json'])
 })
 
 test('exec: 非零退出且 stdout 是过期提示 → auth', async () => {
-  await assert.rejects(
-    node.json(script(`process.stdout.write(${JSON.stringify(EXPIRED)}); process.exitCode = 3`)),
-    isCliError('auth'),
-  )
+  await assert.rejects(node.json(script(`process.stdout.write(${JSON.stringify(EXPIRED)}); process.exitCode = 3`)), isCliError('auth'))
 })
 
 test('exec: 非零退出且没有任何输出 → cli_error，信息里带退出码', async () => {

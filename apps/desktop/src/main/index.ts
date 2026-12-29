@@ -53,7 +53,7 @@ function showMainWindow(targetPath?: string): void {
     const safeLiteral = JSON.stringify(targetPath)
     void mainWindow.webContents
       .executeJavaScript(`window.history.pushState(null, '', ${safeLiteral}); window.dispatchEvent(new PopStateEvent('popstate'));`)
-      .catch(() => undefined)
+      .catch((err: unknown) => console.warn(`[roundtable] 托盘跳转路由失败：${(err as Error).message}`))
   }
 }
 
@@ -122,7 +122,7 @@ async function boot(): Promise<void> {
     log,
   })
   // 预热一次设置缓存，确保窗口 close 同步回调能读到 closeToTray
-  await running.settings.load().catch(() => undefined)
+  await running.settings.load().catch((err: unknown) => log(`启动预热设置缓存失败：${(err as Error).message}`))
 
   const iconPath = resolveIconPath()
   setupTray(iconPath, log)
@@ -218,7 +218,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     ipcMain.on('roundtable:titlebar-theme', (_event, dark?: unknown) => {
       if (!mainWindow || mainWindow.isDestroyed()) return
-      mainWindow.setBackgroundColor(Boolean(dark) ? BG_DARK : BG_LIGHT)
+      mainWindow.setBackgroundColor(dark ? BG_DARK : BG_LIGHT)
     })
     ipcMain.on('roundtable:window-minimize', () => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize()
@@ -242,9 +242,8 @@ if (!app.requestSingleInstanceLock()) {
         properties: ['openDirectory'] as Array<'openDirectory'>,
         ...(typeof defaultPath === 'string' && defaultPath.trim() ? { defaultPath: defaultPath.trim() } : {}),
       }
-      const res = mainWindow && !mainWindow.isDestroyed()
-        ? await dialog.showOpenDialog(mainWindow, opts)
-        : await dialog.showOpenDialog(opts)
+      const res =
+        mainWindow && !mainWindow.isDestroyed() ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
       if (res.canceled || !res.filePaths[0]) return null
       return res.filePaths[0]
     })

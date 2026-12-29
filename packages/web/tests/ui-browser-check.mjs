@@ -18,7 +18,10 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const errors = []
 const checks = []
 let captures = 0
-function ok(name) { checks.push(name); console.log(`通过：${name}`) }
+function ok(name) {
+  checks.push(name)
+  console.log(`通过：${name}`)
+}
 try {
   const context = await browser.newContext({ baseURL, storageState: storage, viewport: { width: 1440, height: 900 } })
   const page = await context.newPage()
@@ -29,7 +32,11 @@ try {
   for (const company of companies) {
     const body = await (await context.request.get(`/api/companies/${company.id}/rooms`)).json()
     const rooms = Array.isArray(body) ? body : body.rooms
-    if (rooms?.length) { room = rooms[0]; roomCompany = company.id; break }
+    if (rooms?.length) {
+      room = rooms[0]
+      roomCompany = company.id
+      break
+    }
   }
   assert.ok(room, '样例房间必须存在')
   await page.goto('/styleguide')
@@ -37,7 +44,10 @@ try {
   assert.equal(await page.evaluate(() => CSS.supports('color', 'light-dark(white, black)')), true)
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme })
-    for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 },
+    ]) {
       await page.setViewportSize(viewport)
       await page.goto('/styleguide')
       await page.getByRole('heading', { name: '样式总览', exact: true }).waitFor()
@@ -76,7 +86,10 @@ try {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.getByRole('radio', { name: '深色', exact: true }).check()
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(22, 27, 34)')
-  assert.deepEqual(await page.locator('meta[name="theme-color"]').evaluateAll((nodes) => nodes.map((node) => node.content)), ['#161B22', '#161B22'])
+  assert.deepEqual(await page.locator('meta[name="theme-color"]').evaluateAll((nodes) => nodes.map((node) => node.content)), [
+    '#161B22',
+    '#161B22',
+  ])
   await page.getByRole('radio', { name: '跟随系统' }).check()
   assert.equal(await page.locator('html').getAttribute('data-theme'), null)
   await page.emulateMedia({ colorScheme: 'dark' })
@@ -86,9 +99,20 @@ try {
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme })
     const matrix = page.getByRole('table', { name: '四种变体，两档高度' })
-    const expected = colorScheme === 'light'
-      ? { primary: ['rgb(40, 78, 131)', 'rgb(32, 63, 106)'], secondary: ['rgb(237, 241, 245)', 'rgb(226, 232, 240)'], danger: ['rgb(248, 221, 226)', 'rgb(246, 212, 219)'], ghost: ['rgb(237, 241, 245)', 'rgb(226, 232, 240)'] }
-      : { primary: ['rgb(184, 210, 248)', 'rgb(209, 226, 251)'], secondary: ['rgb(43, 53, 66)', 'rgb(53, 66, 82)'], danger: ['rgb(86, 49, 60)', 'rgb(102, 59, 71)'], ghost: ['rgb(43, 53, 66)', 'rgb(53, 66, 82)'] }
+    const expected =
+      colorScheme === 'light'
+        ? {
+            primary: ['rgb(40, 78, 131)', 'rgb(32, 63, 106)'],
+            secondary: ['rgb(237, 241, 245)', 'rgb(226, 232, 240)'],
+            danger: ['rgb(248, 221, 226)', 'rgb(246, 212, 219)'],
+            ghost: ['rgb(237, 241, 245)', 'rgb(226, 232, 240)'],
+          }
+        : {
+            primary: ['rgb(184, 210, 248)', 'rgb(209, 226, 251)'],
+            secondary: ['rgb(43, 53, 66)', 'rgb(53, 66, 82)'],
+            danger: ['rgb(86, 49, 60)', 'rgb(102, 59, 71)'],
+            ghost: ['rgb(43, 53, 66)', 'rgb(53, 66, 82)'],
+          }
     for (const [variant, [hover, pressed]] of Object.entries(expected)) {
       for (const size of [32, 36]) {
         const row = matrix.getByRole('row').filter({ has: page.getByRole('rowheader', { name: `${variant} / ${size}`, exact: true }) })
@@ -167,9 +191,18 @@ try {
   }
   ok('Error 自动推断并常驻，Toast 悬停与焦点暂停，离开后消失')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  assert.equal(await page.locator('svg g').filter({ has: page.locator('path[d="M21 12a9 9 0 1 1-9-9"]') }).first().evaluate((node) => getComputedStyle(node).animationName), 'none')
+  assert.equal(
+    await page
+      .locator('svg g')
+      .filter({ has: page.locator('path[d="M21 12a9 9 0 1 1-9-9"]') })
+      .first()
+      .evaluate((node) => getComputedStyle(node).animationName),
+    'none',
+  )
   ok('减少动态偏好关闭 loader 动画')
   assert.deepEqual(errors, [])
   await writeFile(`${shots}browser-results.json`, JSON.stringify({ browser: browser.version(), captures, checks, errors }, null, 2))
   console.log(`完成 ${checks.length} 组交互检查，${captures} 张截图，无页面异常。`)
-} finally { await browser.close() }
+} finally {
+  await browser.close()
+}

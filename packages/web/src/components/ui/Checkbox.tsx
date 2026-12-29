@@ -4,5 +4,10 @@ import styles from './Checkbox.module.css'
 
 export type CheckboxProps = Omit<ComponentPropsWithRef<'input'>, 'type' | 'children'> & { label: ReactNode }
 export function Checkbox({ label, className = '', ...props }: CheckboxProps) {
-  return <label className={`${styles.label} ${className}`}><input {...props} type="checkbox" /><span>{label}</span></label>
+  return (
+    <label className={`${styles.label} ${className}`}>
+      <input {...props} type="checkbox" />
+      <span>{label}</span>
+    </label>
+  )
 }

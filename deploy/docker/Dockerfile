@@ -10,7 +10,7 @@ COPY packages/core/package.json packages/core/
 COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 COPY apps/desktop/package.json apps/desktop/
-RUN npm ci -w @roundtable/core -w @roundtable/server -w @roundtable/web --include-workspace-root --no-audit --no-fund
+RUN npm ci -w @roundtable/core -w @roundtable/server -w @roundtable/web --include-workspace-root --ignore-scripts --no-audit --no-fund
 COPY tsconfig.base.json ./
 COPY packages/core packages/core
 COPY packages/server packages/server

@@ -36,7 +36,12 @@ export function renderNotes(preface: string, notes: PersonaNote[]): string {
 }
 
 /** 按议题挑最相关的几条；没有匹配就取最近的 */
-export function pickNotes(notes: PersonaNote[], query: string, limit = NOTES_INJECT_LIMIT, maxChars = NOTES_INJECT_MAX_CHARS): PersonaNote[] {
+export function pickNotes(
+  notes: PersonaNote[],
+  query: string,
+  limit = NOTES_INJECT_LIMIT,
+  maxChars = NOTES_INJECT_MAX_CHARS,
+): PersonaNote[] {
   if (notes.length === 0) return []
   const index = new Bm25Index()
   notes.forEach((n, i) => index.add({ id: String(i), text: n.text }))
@@ -55,7 +60,12 @@ export function pickNotes(notes: PersonaNote[], query: string, limit = NOTES_INJ
 
 export const NotesLlmSchema = z.object({ notes: z.array(z.string().min(1).max(200)).max(3) })
 
-export function buildNotesPrompt(args: { persona: Persona; room: Pick<Room, 'title' | 'topic'>; speeches: string[]; convergence?: string }): { system: string; user: string } {
+export function buildNotesPrompt(args: {
+  persona: Persona
+  room: Pick<Room, 'title' | 'topic'>
+  speeches: string[]
+  convergence?: string
+}): { system: string; user: string } {
   const system = [
     `你是${args.persona.name}（${args.persona.title}）。会议刚结束，请提炼你在这场会里"学到或坚持的事"，供以后开会时提醒自己。`,
     `输出 JSON：{"notes": string[]}，0 到 3 条，每条不超过 ${NOTE_MAX_CHARS} 字，第一人称，具体到这家公司的事实、取舍或立场。`,
@@ -125,15 +135,24 @@ export class PersonaMemoryService {
         try {
           const { system, user } = buildNotesPrompt({ persona, room: args.room, speeches, convergence })
           const out = await this.deps.llm.chatJson(NotesLlmSchema, system, user)
-          const notes = out.notes.map((t) => t.trim()).filter((t) => t.length > 0).map((t) => ([...t].length > NOTE_MAX_CHARS * 2 ? [...t].slice(0, NOTE_MAX_CHARS * 2).join('') + '…' : t))
+          const notes = out.notes
+            .map((t) => t.trim())
+            .filter((t) => t.length > 0)
+            .map((t) => ([...t].length > NOTE_MAX_CHARS * 2 ? [...t].slice(0, NOTE_MAX_CHARS * 2).join('') + '…' : t))
           if (notes.length === 0) continue
-          await this.append(persona.id, notes.map((text) => ({ date, room: args.room.title, text })))
+          await this.append(
+            persona.id,
+            notes.map((text) => ({ date, room: args.room.title, text })),
+          )
         } catch (e) {
           this.log(`${persona.name} 的岗位备忘提炼失败：${(e as Error).message}`)
         }
       }
     })
-    this.chain = step.catch(() => undefined)
+    this.chain = step.then(
+      () => undefined,
+      () => undefined,
+    )
     return step
   }
 
@@ -149,7 +168,9 @@ export class PersonaMemoryService {
       try {
         const summary = await this.deps.llm.chatText(
           '把下面这些会议备忘压成一段不超过 300 字的总结，保留仍然有效的事实、立场与风险，去掉重复。用中文，只输出总结正文。',
-          [preface ? `## 已有总结\n${preface}` : '', '## 要压缩的备忘', ...batch.map((n) => `- [${n.date}] ${n.text}`)].filter(Boolean).join('\n'),
+          [preface ? `## 已有总结\n${preface}` : '', '## 要压缩的备忘', ...batch.map((n) => `- [${n.date}] ${n.text}`)]
+            .filter(Boolean)
+            .join('\n'),
         )
         preface = `> 早期备忘总结（${batch[0]?.date} 至 ${batch.at(-1)?.date}）：${summary.trim().replace(/\s+/g, ' ')}`
       } catch (e) {

@@ -45,7 +45,10 @@ export class BridgeStore {
   /** 所有写入串行化：读-改-写不会互相覆盖 */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.chain.then(fn, fn)
-    this.chain = next.then(() => undefined, () => undefined)
+    this.chain = next.then(
+      () => undefined,
+      () => undefined,
+    )
     return next
   }
 

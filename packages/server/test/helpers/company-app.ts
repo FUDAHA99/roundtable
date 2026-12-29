@@ -47,7 +47,13 @@ export const stubLlm: LlmClient = {
 
 const stubPrompts: PromptBuilders = { persona: () => '', convergence: () => '', history: () => '' }
 
-export type MakeQueue = (args: { data: DataDir; tasks: TaskStore; emit: (e: ServerEvent) => void; secrets: CompanySecrets; mcp: McpStore }) => TaskQueue
+export type MakeQueue = (args: {
+  data: DataDir
+  tasks: TaskStore
+  emit: (e: ServerEvent) => void
+  secrets: CompanySecrets
+  mcp: McpStore
+}) => TaskQueue
 
 export type HarnessOptions = {
   mode?: AppMode
@@ -94,7 +100,9 @@ export type Harness = {
   scoped: (path: string) => string
 }
 
-export function makeRuntimeFactory(opts: { broadcaster: Broadcaster; settings: SettingsStore; registries?: Registries; plugins?: PluginManager } & HarnessOptions): RuntimeFactory {
+export function makeRuntimeFactory(
+  opts: { broadcaster: Broadcaster; settings: SettingsStore; registries?: Registries; plugins?: PluginManager } & HarnessOptions,
+): RuntimeFactory {
   return async (company, dir) => {
     const data = new DataDir(dir, { warn: () => {} })
     await data.init()
@@ -104,7 +112,12 @@ export function makeRuntimeFactory(opts: { broadcaster: Broadcaster; settings: S
     }
     const emit = scopedEmit(opts.broadcaster, company.id)
     const llm = opts.llm ?? stubLlm
-    const knowledge = new KnowledgeService({ companyDir: dir, data, fetchImpl: opts.fetchImpl, onEvent: (e) => emit({ type: 'knowledge:source', source: e.source }) })
+    const knowledge = new KnowledgeService({
+      companyDir: dir,
+      data,
+      fetchImpl: opts.fetchImpl,
+      onEvent: (e) => emit({ type: 'knowledge:source', source: e.source }),
+    })
     await knowledge.init()
     const memory = new PersonaMemoryService({ data, llm, enabled: async () => (await data.readSettings()).memory.personaNotes })
     const secrets = new CompanySecrets(new MemorySecretStore(), join(dir, 'secrets.meta.json'))
@@ -116,7 +129,8 @@ export function makeRuntimeFactory(opts: { broadcaster: Broadcaster; settings: S
       prompts: opts.prompts ?? stubPrompts,
       retryDelayMs: opts.retryDelayMs,
       rollingSummary: false,
-      retrieve: ({ room, history, maxChars }) => knowledge.retrieve([room.topic, ...history.slice(-3).map((m) => m.content)].join('\n'), { limit: 6, maxChars }),
+      retrieve: ({ room, history, maxChars }) =>
+        knowledge.retrieve([room.topic, ...history.slice(-3).map((m) => m.content)].join('\n'), { limit: 6, maxChars }),
       personaMemory: ({ room, persona }) => memory.notesFor(persona.id, room.topic),
     })
     const offEngine = attachEngine(engine, emit)
@@ -143,7 +157,9 @@ export function makeRuntimeFactory(opts: { broadcaster: Broadcaster; settings: S
         await knowledge.appendMeeting(room, extract)
         const roster = (await data.listPersonas()).filter((p) => room.personaIds.includes(p.id))
         await memory.afterTurn({ room, turnId: turn.id, roster, messages: await data.readTurnMessages(room.id, turn.id) })
-        await bridge.onExtracted(room.id, extract).catch(() => undefined)
+        await bridge.onExtracted(room.id, extract).catch((err: unknown) => {
+          console.warn(`[test] bridge.onExtracted 异常：${(err as Error).message}`)
+        })
       },
     })
     const offOrchestrator = orchestrator.attach()
@@ -160,7 +176,12 @@ export function makeRuntimeFactory(opts: { broadcaster: Broadcaster; settings: S
           throw new Error(`测试里没有执行者 ${id}`)
         },
         buildPrompt: ({ task }) => task.title,
-        emit: (e) => emit(e.type === 'task:status' ? { type: 'task:status', roomId: e.roomId, task: e.task } : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event }),
+        emit: (e) =>
+          emit(
+            e.type === 'task:status'
+              ? { type: 'task:status', roomId: e.roomId, task: e.task }
+              : { type: 'task:event', roomId: e.roomId, taskId: e.taskId, runId: e.runId, event: e.event },
+          ),
       })
     const workflows = new WorkflowStore(dir, company.id)
     const workflowRunner = new WorkflowRunner({
@@ -227,11 +248,19 @@ export async function companyApp(opts: HarnessOptions = {}): Promise<Harness> {
   }
   const registries = createRegistries()
   registerBuiltinExecutors(registries.executors)
-  for (const [id, adapter] of Object.entries(opts.adapters ?? {})) registries.executors.register({ id, name: id, adapter, source: { kind: 'builtin' } }, { replace: true })
-  let companiesRef: CompanyRuntimes | undefined
-  const plugins = new PluginManager({ store: new PluginStore(dir, { warn: () => {} }), registries, companyMcpStores: () => (companiesRef ? companiesRef.list().map((c) => companiesRef!.get(c.id)!.mcp) : []) })
-  const companies = new CompanyRuntimes({ store: new CompanyStore(dir, { warn: () => {} }), build: makeRuntimeFactory({ broadcaster, settings, registries, plugins, ...opts }) })
-  companiesRef = companies
+  for (const [id, adapter] of Object.entries(opts.adapters ?? {}))
+    registries.executors.register({ id, name: id, adapter, source: { kind: 'builtin' } }, { replace: true })
+  const refs: { companies?: CompanyRuntimes } = {}
+  const plugins = new PluginManager({
+    store: new PluginStore(dir, { warn: () => {} }),
+    registries,
+    companyMcpStores: () => (refs.companies ? refs.companies.list().map((c) => refs.companies!.get(c.id)!.mcp) : []),
+  })
+  const companies = new CompanyRuntimes({
+    store: new CompanyStore(dir, { warn: () => {} }),
+    build: makeRuntimeFactory({ broadcaster, settings, registries, plugins, ...opts }),
+  })
+  refs.companies = companies
   await companies.init()
   await plugins.refresh()
   const rt = await companies.create(opts.companyName ?? '测试公司')
@@ -254,7 +283,28 @@ export async function companyApp(opts: HarnessOptions = {}): Promise<Harness> {
   const cookie = `rt_session=${sessions.create().token}`
   const base = `/api/companies/${rt.company.id}`
   const scoped = (path: string) => scopedPath(base, path)
-  const req = async (path: string, init: RequestInit = {}) => app.request(scoped(path), { ...init, headers: { cookie, 'content-type': 'application/json', ...(init.headers ?? {}) } })
-  const json = (path: string, method: string, body?: unknown) => req(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
-  return { app, dir, sessions, broadcaster, emitted, companies, registries, plugins, cid: rt.company.id, base, rt, data: rt.data, engine: rt.engine, queue: rt.queue, cookie, req, json, scoped }
+  const req = async (path: string, init: RequestInit = {}) =>
+    app.request(scoped(path), { ...init, headers: { cookie, 'content-type': 'application/json', ...(init.headers ?? {}) } })
+  const json = (path: string, method: string, body?: unknown) =>
+    req(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
+  return {
+    app,
+    dir,
+    sessions,
+    broadcaster,
+    emitted,
+    companies,
+    registries,
+    plugins,
+    cid: rt.company.id,
+    base,
+    rt,
+    data: rt.data,
+    engine: rt.engine,
+    queue: rt.queue,
+    cookie,
+    req,
+    json,
+    scoped,
+  }
 }

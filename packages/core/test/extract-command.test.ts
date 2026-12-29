@@ -41,14 +41,20 @@ const llmReply = {
 function fakeLlm() {
   const calls = { ping: 0, json: 0, lastUser: '' }
   const llm: LlmClient = {
-    async chatStream() { throw new Error('extract 不该调 chatStream') },
+    async chatStream() {
+      throw new Error('extract 不该调 chatStream')
+    },
     async chatJson<T>(schema: z.ZodType<T>, _s: string, user: string) {
       calls.json++
       calls.lastUser = user
       return schema.parse(llmReply)
     },
-    async chatText() { return '' },
-    async ping() { calls.ping++ },
+    async chatText() {
+      return ''
+    },
+    async ping() {
+      calls.ping++
+    },
   }
   return { llm, calls }
 }
@@ -61,7 +67,12 @@ function fakeFetch(routes: Record<string, unknown | ((call: Call, url: URL) => u
     const url = new URL(String(input))
     const headers: Record<string, string> = {}
     for (const [k, v] of Object.entries((init?.headers ?? {}) as Record<string, string>)) headers[k.toLowerCase()] = v
-    const call: Call = { url: url.toString(), method: init?.method ?? 'GET', headers, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) }
+    const call: Call = {
+      url: url.toString(),
+      method: init?.method ?? 'GET',
+      headers,
+      body: init?.body === undefined ? undefined : JSON.parse(String(init.body)),
+    }
     calls.push(call)
     const key = `${call.method} ${url.pathname.replace(/^\/api\/v2/, '')}`
     if (!(key in routes)) return new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 })
@@ -82,13 +93,21 @@ const room = {
   'GET /agents': [{ id: 'ag-eng', name: '技术视角' }],
   'GET /groups/g1/messages': (_c: Call, url: URL) =>
     url.searchParams.get('before') === null
-      ? [msg('m1', 'user', 'u1', '要做幂等', '2026-09-28T00:00:01Z'), msg('m2', 'agent', 'ag-eng', '用 out_trade_no', '2026-09-28T00:00:02Z')]
+      ? [
+          msg('m1', 'user', 'u1', '要做幂等', '2026-09-28T00:00:01Z'),
+          msg('m2', 'agent', 'ag-eng', '用 out_trade_no', '2026-09-28T00:00:02Z'),
+        ]
       : [],
 }
 
 function printed() {
   const lines: string[] = []
-  return { lines, print: (l: string) => { lines.push(l) } }
+  return {
+    lines,
+    print: (l: string) => {
+      lines.push(l)
+    },
+  }
 }
 
 const escapeRe = (s: string) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
@@ -100,7 +119,10 @@ test('extract --qunica：拉房间、写四个文件，meta.json 记 groupId + t
   const out = printed()
   const env = { MY_QUNICA_TOKEN: 'tok-env' }
 
-  const dir = await extractCommand({ qunica: 'g1', thread: 'th-9', since: '2026-09-28T00:00:00Z' }, { config: cfg, llm, fetchImpl, env, print: out.print })
+  const dir = await extractCommand(
+    { qunica: 'g1', thread: 'th-9', since: '2026-09-28T00:00:00Z' },
+    { config: cfg, llm, fetchImpl, env, print: out.print },
+  )
 
   assert.equal(join(cfg.sessionsDir, basename(dir)), dir, '会话目录在 sessionsDir 下')
   assert.match(basename(dir), /^\d{4}-\d{2}-\d{2}-支付方案$/)
@@ -113,7 +135,10 @@ test('extract --qunica：拉房间、写四个文件，meta.json 记 groupId + t
   assert.match(md, /## 技术视角\n用 out_trade_no/)
 
   const extract = ExtractSchema.parse(JSON.parse(await readFile(join(dir, EXTRACT_FILE), 'utf8')))
-  assert.deepEqual(extract.action_items.map((a) => a.id), ['a1', 'a2'])
+  assert.deepEqual(
+    extract.action_items.map((a) => a.id),
+    ['a1', 'a2'],
+  )
   assert.equal(extract.model, 'm')
   const state = await readIssueState(dir)
   assert.deepEqual(state.items, [
@@ -177,7 +202,10 @@ test('extract --file：meta.json 是 {}，标题来自文件', async () => {
 
 test('extract：既没有 --file 也没有 --qunica 时报中文用法错误', async () => {
   const cfg = await config()
-  await assert.rejects(extractCommand({}, { config: cfg, llm: fakeLlm().llm, print: () => {} }), /请指定 --file <路径> 或 --qunica <groupId>/)
+  await assert.rejects(
+    extractCommand({}, { config: cfg, llm: fakeLlm().llm, print: () => {} }),
+    /请指定 --file <路径> 或 --qunica <groupId>/,
+  )
 })
 
 test('extract：讨论记录为空时报错，不建会话目录', async () => {
@@ -198,7 +226,11 @@ test('extract 同一天同标题再次运行：写到 -2 目录并提示，已�
   const dir1 = await extractCommand({ qunica: 'g1' }, { config: cfg, llm, fetchImpl, env, print: () => {} })
   await updateIssueState(dir1, (s) => ({
     ...s,
-    items: s.items.map((i) => (i.id === 'a1' ? { ...i, status: 'created' as const, multica: { issueId: 'id-1', key: 'STW-1' }, createdAt: '2026-09-28T00:00:00Z' } : i)),
+    items: s.items.map((i) =>
+      i.id === 'a1'
+        ? { ...i, status: 'created' as const, multica: { issueId: 'id-1', key: 'STW-1' }, createdAt: '2026-09-28T00:00:00Z' }
+        : i,
+    ),
   }))
   const out = printed()
   const dir2 = await extractCommand({ qunica: 'g1' }, { config: cfg, llm, fetchImpl, env, print: out.print })
@@ -220,7 +252,10 @@ test('extract --qunica：--since 不合法时在登录和调模型之前就报�
   const { llm, calls: llmCalls } = fakeLlm()
   const { fetchImpl, calls } = fakeFetch({ ...room, 'POST /auth/login': { access_token: 'tok-login' } })
   await assert.rejects(
-    extractCommand({ qunica: 'g1', since: 'yesterday' }, { config: cfg, llm, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'pw' }, print: () => {} }),
+    extractCommand(
+      { qunica: 'g1', since: 'yesterday' },
+      { config: cfg, llm, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'pw' }, print: () => {} },
+    ),
     /since 不是合法的 ISO 8601 时间：yesterday/,
   )
   assert.equal(calls.length, 0, '参数错误不该先花一次登录请求')
@@ -230,5 +265,8 @@ test('extract --qunica：--since 不合法时在登录和调模型之前就报�
 
 test('extract：用法错误在读配置之前报出，不依赖配置文件是否存在', async () => {
   const missing = join(await tmp(), 'no-such-config.json')
-  await assert.rejects(extractCommand({ config: missing }, { llm: fakeLlm().llm, print: () => {} }), /请指定 --file <路径> 或 --qunica <groupId>/)
+  await assert.rejects(
+    extractCommand({ config: missing }, { llm: fakeLlm().llm, print: () => {} }),
+    /请指定 --file <路径> 或 --qunica <groupId>/,
+  )
 })

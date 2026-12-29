@@ -34,7 +34,12 @@ type WecomClientLike = {
   sendMessage(chatid: string, body: Markdown): Promise<Receipt>
 }
 export type WecomSdk = {
-  WSClient: new (options: { botId: string; secret: string; maxReconnectAttempts: number; logger?: { debug(m: string): void; info(m: string): void; warn(m: string): void; error(m: string): void } }) => WecomClientLike
+  WSClient: new (options: {
+    botId: string
+    secret: string
+    maxReconnectAttempts: number
+    logger?: { debug(m: string): void; info(m: string): void; warn(m: string): void; error(m: string): void }
+  }) => WecomClientLike
 }
 type ReplyRef = { frame: Frame; receivedAt: string }
 
@@ -48,32 +53,61 @@ function errorMessage(error: unknown): string {
 }
 
 function isAuthError(error: unknown): boolean {
-  return /^(Authentication failed:|Max auth failure attempts exceeded)/i.test(errorMessage(error))
-    || (error instanceof Error && 'code' in error && error.code === 'WS_AUTH_FAILURE_EXHAUSTED')
+  return (
+    /^(Authentication failed:|Max auth failure attempts exceeded)/i.test(errorMessage(error)) ||
+    (error instanceof Error && 'code' in error && error.code === 'WS_AUTH_FAILURE_EXHAUSTED')
+  )
 }
 
 function sendError(error: unknown): SendResult {
   const message = errorMessage(error)
-  const platformCode = error && typeof error === 'object' && 'errcode' in error && typeof error.errcode === 'number' ? error.errcode : undefined
+  const platformCode =
+    error && typeof error === 'object' && 'errcode' in error && typeof error.errcode === 'number' ? error.errcode : undefined
   // 通用错误码语义参考 https://developer.work.weixin.qq.com/document/path/90313。
   // SDK 没有机器人专属码表；不能确认的专属码不猜编号，仅在 errmsg 明确时分类，否则 unknown。
   const codes: Record<number, SendErrorCode> = {
-    45009: 'rate_limited', 45033: 'rate_limited', 40050: 'not_in_chat',
-    48001: 'forbidden', 48002: 'forbidden', 60011: 'forbidden',
-    45002: 'too_long', 40001: 'auth', 40014: 'auth', 42001: 'auth',
+    45009: 'rate_limited',
+    45033: 'rate_limited',
+    40050: 'not_in_chat',
+    48001: 'forbidden',
+    48002: 'forbidden',
+    60011: 'forbidden',
+    45002: 'too_long',
+    40001: 'auth',
+    40014: 'auth',
+    42001: 'auth',
   }
-  let code: SendErrorCode = platformCode === undefined ? 'unknown' : codes[platformCode] ?? 'unknown'
+  let code: SendErrorCode = platformCode === undefined ? 'unknown' : (codes[platformCode] ?? 'unknown')
   if (code === 'unknown') {
     if (/rate.?limit|too many requests|(?:api )?freq(?:uency)? .*limit|频率超限|频率限制|发送过于频繁/i.test(message)) code = 'rate_limited'
-    else if (/(?:chat|conversation)(?:id)? (?:does not exist|not found)|(?:bot|robot) (?:is )?not in (?:the )?(?:chat|group)|user has not (?:sent|messaged)|会话不存在|机器人不在群|用户未.*(?:发过|发送).*消息/i.test(message)) code = 'not_in_chat'
-    else if (/permission denied|no permission|not authorized|out of.*(?:scope|visibility)|无权限|可见范围/i.test(message)) code = 'forbidden'
-    else if (/(?:content|message).*(?:too long|too large|exceed.*(?:size|length))|内容过长|消息内容.*超过限制/i.test(message)) code = 'too_long'
-    else if (isAuthError(error) || /invalid (?:token|secret|bot.?id)|authentication (?:failed|required)|认证失败|凭据失效/i.test(message)) code = 'auth'
-    else if (/timeout|timed out|network|WebSocket.*(?:not connected|closed)|socket hang up|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i.test(message)
-      || (error instanceof Error && 'code' in error && /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)$/.test(String(error.code)))) code = 'network'
+    else if (
+      /(?:chat|conversation)(?:id)? (?:does not exist|not found)|(?:bot|robot) (?:is )?not in (?:the )?(?:chat|group)|user has not (?:sent|messaged)|会话不存在|机器人不在群|用户未.*(?:发过|发送).*消息/i.test(
+        message,
+      )
+    )
+      code = 'not_in_chat'
+    else if (/permission denied|no permission|not authorized|out of.*(?:scope|visibility)|无权限|可见范围/i.test(message))
+      code = 'forbidden'
+    else if (/(?:content|message).*(?:too long|too large|exceed.*(?:size|length))|内容过长|消息内容.*超过限制/i.test(message))
+      code = 'too_long'
+    else if (isAuthError(error) || /invalid (?:token|secret|bot.?id)|authentication (?:failed|required)|认证失败|凭据失效/i.test(message))
+      code = 'auth'
+    else if (
+      /timeout|timed out|network|WebSocket.*(?:not connected|closed)|socket hang up|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i.test(
+        message,
+      ) ||
+      (error instanceof Error && 'code' in error && /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)$/.test(String(error.code)))
+    )
+      code = 'network'
   }
   // 1.0.7 的回执没有退避时长字段，使用一分钟保守退避。
-  return { ok: false, code, message, ...(platformCode === undefined ? {} : { platformCode }), ...(code === 'rate_limited' ? { retryAfterMs: 60_000 } : {}) }
+  return {
+    ok: false,
+    code,
+    message,
+    ...(platformCode === undefined ? {} : { platformCode }),
+    ...(code === 'rate_limited' ? { retryAfterMs: 60_000 } : {}),
+  }
 }
 
 function recentReply(value: unknown, now: Date): ReplyRef | undefined {
@@ -93,10 +127,16 @@ class WecomAdapter implements ChatAdapter {
   private kicked = false
   private readonly p2pReplies = new Map<string, ReplyRef>()
 
-  constructor(private connection: BridgeConnection, private botId: string, private client: WecomClientLike, private now: () => Date) {
+  constructor(
+    private connection: BridgeConnection,
+    private botId: string,
+    private client: WecomClientLike,
+    private now: () => Date,
+  ) {
     this.state = { state: 'stopped', since: now().toISOString() }
     client.on('connected', () => {
-      if (this.active && !this.kicked && this.state.state !== 'auth_failed' && this.state.state !== 'reconnecting') this.setHealth('connecting')
+      if (this.active && !this.kicked && this.state.state !== 'auth_failed' && this.state.state !== 'reconnecting')
+        this.setHealth('connecting')
     })
     client.on('authenticated', () => {
       if (this.active && !this.kicked) this.setHealth('connected')
@@ -144,11 +184,20 @@ class WecomAdapter implements ChatAdapter {
     this.sink = undefined
   }
 
-  health(): Health { return this.state }
-  credentialKey(): string { return this.botId }
+  health(): Health {
+    return this.state
+  }
+  credentialKey(): string {
+    return this.botId
+  }
 
   private setHealth(state: Health['state'], detail?: string): void {
-    this.state = { state, since: this.state.state === state ? this.state.since : this.now().toISOString(), lastEventAt: this.state.lastEventAt, ...(detail ? { detail } : {}) }
+    this.state = {
+      state,
+      since: this.state.state === state ? this.state.since : this.now().toISOString(),
+      lastEventAt: this.state.lastEventAt,
+      ...(detail ? { detail } : {}),
+    }
     this.sink?.onHealth(this.state)
   }
 
@@ -161,22 +210,28 @@ class WecomAdapter implements ChatAdapter {
       // SDK 的 EventEmitter 不等待 Promise，也没有入站确认 API；不能承诺失败重推。
       const body = frame.body!
       const receivedAt = this.now().toISOString()
-      const text = body.msgtype === 'mixed'
-        ? (body.mixed?.msg_item ?? []).map((item) => item.msgtype === 'image' ? '[图片]' : item.text?.content ?? '').join('')
-        : body.msgtype === 'text' ? body.text?.content ?? '' : placeholders[body.msgtype] ?? ''
+      const text =
+        body.msgtype === 'mixed'
+          ? (body.mixed?.msg_item ?? []).map((item) => (item.msgtype === 'image' ? '[图片]' : (item.text?.content ?? ''))).join('')
+          : body.msgtype === 'text'
+            ? (body.text?.content ?? '')
+            : (placeholders[body.msgtype] ?? '')
       const replyRef: ReplyRef = { frame, receivedAt }
       if (body.chattype === 'single') {
         this.p2pReplies.set(body.from.userid, replyRef)
       }
       const message: InboundMessage = {
-        platform: this.platform, connectionId: this.connection.id, externalId: body.msgid,
+        platform: this.platform,
+        connectionId: this.connection.id,
+        externalId: body.msgid,
         chatId: body.chattype === 'group' ? body.chatid! : body.from.userid,
         chatType: body.chattype === 'group' ? 'group' : 'p2p',
         // SDK 的 from 只有 userid，没有机器人标记或昵称。
         sender: { id: body.from.userid, internal: true, isBot: false },
         // 去掉开头的 @机器人。SDK 不给机器人名字，只能去到第一个空白为止，「@贾维斯绑定 601442」这种连写会把关键词一起去掉，
         // 所以绑定指令用原文认出来后换成规范写法
-        text: bindCommandOr(text, text.replace(/^@[^\s@]+(?:[^\S\r\n]+|(?=\r?\n|$))/, '')), mentionsBot: true,
+        text: bindCommandOr(text, text.replace(/^@[^\s@]+(?:[^\S\r\n]+|(?=\r?\n|$))/, '')),
+        mentionsBot: true,
         sentAt: body.create_time === undefined ? receivedAt : new Date(body.create_time * 1000).toISOString(),
         replyRef,
       }
@@ -212,13 +267,21 @@ export function quietWecomLogger(log: (line: string) => void) {
   return { debug: () => {}, info: () => {}, warn: write, error: write }
 }
 
-export function wecomAdapterFactory(opts: { loadSdk?: () => Promise<WecomSdk>; now?: () => Date; log?: (line: string) => void } = {}): AdapterFactory {
+export function wecomAdapterFactory(
+  opts: { loadSdk?: () => Promise<WecomSdk>; now?: () => Date; log?: (line: string) => void } = {},
+): AdapterFactory {
   return async (connection, resolveSecret) => {
-    if (process.env.RT_BRIDGE_NO_NETWORK === '1' && !opts.loadSdk) throw new AdapterConfigError('RT_BRIDGE_NO_NETWORK=1：禁止加载真实企业微信 SDK')
+    if (process.env.RT_BRIDGE_NO_NETWORK === '1' && !opts.loadSdk)
+      throw new AdapterConfigError('RT_BRIDGE_NO_NETWORK=1：禁止加载真实企业微信 SDK')
     const { botId, botSecret } = await resolveConnectionSecrets(connection, CONNECTION_SECRET_KEYS.wecom, resolveSecret)
     const sdk = await (opts.loadSdk ? opts.loadSdk() : import('@wecom/aibot-node-sdk'))
     // 心跳不覆盖 SDK 默认的 30 秒；认证失败重试次数也保留 SDK 默认值。
-    const client = new sdk.WSClient({ botId, secret: botSecret, maxReconnectAttempts: -1, logger: quietWecomLogger(opts.log ?? (() => {})) })
+    const client = new sdk.WSClient({
+      botId,
+      secret: botSecret,
+      maxReconnectAttempts: -1,
+      logger: quietWecomLogger(opts.log ?? (() => {})),
+    })
     return new WecomAdapter(connection, botId, client, opts.now ?? (() => new Date()))
   }
 }

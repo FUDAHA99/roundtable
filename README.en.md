@@ -49,6 +49,7 @@ Everything runs locally on plain-text files. Only model API requests leave your 
 ### Desktop App (Windows / macOS)
 
 Download from [GitHub Releases](https://github.com/FUDAHA99/roundtable/releases/latest):
+
 - **Windows**: `Roundtable-<version>-win-x64.exe` (NSIS installer) or `Roundtable-<version>-portable.exe` (portable executable).
 - **macOS**: `Roundtable-<version>-mac-arm64.dmg` (Apple Silicon) or `Roundtable-<version>-mac-x64.dmg` (Intel). Builds are not yet Apple-notarized; on first launch, **Control-click the app in Finder → Open**.
 
@@ -79,7 +80,7 @@ In a second terminal, start Vite dev server: `npm -w @roundtable/web run dev`. F
 
 Connect **Telegram** (1-minute setup via `@BotFather`, outbound long-polling, no public IP or domain needed), **Feishu / Lark**, or **WeCom**:
 
-- **Private Founder Remote Control**: Enable *Remote Control* on a connection and send `/control 123456` in a private chat with your bot. Desk questions and workflow gates push privately to you — reply with `/status`, `/reply #T1 use SQLite`, `/dispatch all`, `/merge #T1`, or `/continue #W1`.
+- **Private Founder Remote Control**: Enable _Remote Control_ on a connection and send `/control 123456` in a private chat with your bot. Desk questions and workflow gates push privately to you — reply with `/status`, `/reply #T1 use SQLite`, `/dispatch all`, `/merge #T1`, or `/continue #W1`.
 - **Customer / Team Group Bridge**: Bind a group chat to a room with `/bind 123456`. External messages enter the room as guest feedback, and customer-facing summaries require your approval by default before being posted back.
 
 ## Security & Data Ownership

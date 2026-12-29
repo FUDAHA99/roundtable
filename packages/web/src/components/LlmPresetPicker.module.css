@@ -16,7 +16,9 @@
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: background var(--motion-feedback) var(--ease), border-color var(--motion-feedback) var(--ease);
+  transition:
+    background var(--motion-feedback) var(--ease),
+    border-color var(--motion-feedback) var(--ease);
 }
 
 .card:hover:not(:disabled) {

@@ -118,16 +118,17 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   // 注册表：内置三家执行者 + 测试注入的替换
   const registries = createRegistries()
   registerBuiltinExecutors(registries.executors)
-  for (const [id, adapter] of Object.entries(opts.adapters ?? {})) registries.executors.register({ id, name: id, adapter, source: { kind: 'builtin' } }, { replace: true })
+  for (const [id, adapter] of Object.entries(opts.adapters ?? {}))
+    registries.executors.register({ id, name: id, adapter, source: { kind: 'builtin' } }, { replace: true })
   // 适配器表每次取最新：插件安装后无需重启
   const adapters = () => adaptersOf(registries.executors)
 
   // 插件：数据目录根下 plugins/；公司列表在 companies 建好后才有
-  let companiesRef: CompanyRuntimes | undefined
+  const runtimeRefs: { companies?: CompanyRuntimes } = {}
   const plugins = new PluginManager({
     store: new PluginStore(opts.dataDir, { warn: log }),
     registries,
-    companyMcpStores: () => (companiesRef ? companiesRef.list().map((c) => companiesRef!.get(c.id)!.mcp) : []),
+    companyMcpStores: () => (runtimeRefs.companies ? runtimeRefs.companies.list().map((c) => runtimeRefs.companies!.get(c.id)!.mcp) : []),
     log,
   })
 
@@ -218,7 +219,12 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       onEvent: (e) => emit({ type: 'knowledge:source', source: e.source }),
     })
     await knowledge.init()
-    const memory = new PersonaMemoryService({ data, llm, log: (m) => log(`${tag} ${m}`), enabled: async () => (await data.readSettings()).memory.personaNotes })
+    const memory = new PersonaMemoryService({
+      data,
+      llm,
+      log: (m) => log(`${tag} ${m}`),
+      enabled: async () => (await data.readSettings()).memory.personaNotes,
+    })
     const companySecrets = new CompanySecrets(secretStoreFactory(join(dir, 'secrets.key')), join(dir, 'secrets.meta.json'))
     const mcp = new McpStore(dir, { warn: (m) => log(`${tag} ${m}`) })
     const discussionMcp = new DiscussionMcpHost({ log: (m) => log(`${tag} ${m}`), fetchImpl: opts.fetchImpl })
@@ -226,12 +232,21 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     const engine = new RoomEngine({
       data,
       llm,
-      prompts: { persona: buildPersonaSystemPrompt, convergence: buildConvergencePrompt, history: renderHistory, moderator: buildModeratorPrompt },
+      prompts: {
+        persona: buildPersonaSystemPrompt,
+        convergence: buildConvergencePrompt,
+        history: renderHistory,
+        moderator: buildModeratorPrompt,
+      },
       log: (m) => log(`${tag} ${m}`),
       // 岗位发言前按议题 + 最近三条发言检索知识库；预算按三层切分
-      retrieve: ({ room, history, maxChars }) => knowledge.retrieve([room.topic, ...history.slice(-3).map((m) => m.content)].join('\n'), { limit: 6, maxChars }),
+      retrieve: ({ room, history, maxChars }) =>
+        knowledge.retrieve([room.topic, ...history.slice(-3).map((m) => m.content)].join('\n'), { limit: 6, maxChars }),
       // 岗位备忘：按议题 + 最近一条发言挑几条
-      personaMemory: async ({ room, persona, history }) => ((await data.readSettings()).memory.personaNotes ? memory.notesFor(persona.id, [room.topic, history.at(-1)?.content ?? ''].join(' ')) : []),
+      personaMemory: async ({ room, persona, history }) =>
+        (await data.readSettings()).memory.personaNotes
+          ? memory.notesFor(persona.id, [room.topic, history.at(-1)?.content ?? ''].join(' '))
+          : [],
       visionModel: async () => (await settings.load()).llm.visionModel || undefined,
       toolsFor: async ({ room }) => {
         const secretsMap = await companySecrets.all()
@@ -250,7 +265,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     const offEngine = attachEngine(engine, emit)
     const tasks = new TaskStore(data, { warn: (m) => log(`${tag} ${m}`) })
     const checkDailyBudget = (trigger: 'manual' | 'auto') => evaluateDailyBudget({ data, tasks, trigger })
-    let remoteController: RemoteController | undefined
+    const ctrlRef: { current?: RemoteController } = {}
     // 群聊桥：飞书 / 企业微信 / Telegram 群里的客人发言进房间，对外摘要（默认待你确认）发回群里；支持主人远程控场（v0.9 D 包）
     const bridge = new BridgeService({
       store: new BridgeStore(join(dir, 'bridge'), { warn: (m) => log(`${tag} ${m}`) }),
@@ -262,9 +277,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       resolveSecret: (name) => companySecrets.get(name),
       chatText: (system, user) => llm.chatText(system, user),
       executeControl: (cmd, ctx) =>
-        remoteController
-          ? remoteController.execute(cmd, ctx)
-          : Promise.resolve('远程控场尚未就绪，请稍后再试。'),
+        ctrlRef.current ? ctrlRef.current.execute(cmd, ctx) : Promise.resolve('远程控场尚未就绪，请稍后再试。'),
       // 和「开始」接口一样：等讨论真正进入 running 才算开成（开不成就返回原因，不占每日次数、不给群里错误的回执）
       startTurn: async (roomId) => {
         if (!(await llmReady())) return { ok: false, reason: '还没有配置讨论模型' }
@@ -338,8 +351,8 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       emit: (e) => {
         if (e.type === 'task:status') {
           emit({ type: 'task:status', roomId: e.roomId, task: e.task })
-          if (remoteController && (e.task.status === 'needs_input' || e.task.status === 'needs_review')) {
-            void remoteController
+          if (ctrlRef.current && (e.task.status === 'needs_input' || e.task.status === 'needs_review')) {
+            void ctrlRef.current
               .buildTaskPushNotice(e.task)
               .then((notice) => (notice ? bridge.pushControlNotice(notice) : 0))
               .catch((err: Error) => log(`${tag} 推送控场待办失败：${err.message}`))
@@ -356,8 +369,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       },
       idleTimeoutMs: initialSettings.execution.timeoutMinutes * 60_000,
       maxParallel: () => settings.peek()?.execution.maxParallel ?? initialSettings.execution.maxParallel,
-      autoVerifyMaxRetries: () =>
-        settings.peek()?.execution.autoVerifyMaxRetries ?? initialSettings.execution.autoVerifyMaxRetries,
+      autoVerifyMaxRetries: () => settings.peek()?.execution.autoVerifyMaxRetries ?? initialSettings.execution.autoVerifyMaxRetries,
       allowFullPolicy: async () => (await settings.load()).execution.allowFull,
       aiReviewTask: async ({ task, room, cwd, verification }) => {
         const s = await settings.load()
@@ -415,8 +427,8 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       log: (m) => log(`${tag} ${m}`),
       emit: (run) => {
         emit({ type: 'workflow:run', run })
-        if (remoteController && run.status === 'waiting_approval') {
-          void remoteController
+        if (ctrlRef.current && run.status === 'waiting_approval') {
+          void ctrlRef.current
             .buildWorkflowPushNotice(run)
             .then((notice) => (notice ? bridge.pushControlNotice(notice) : 0))
             .catch((err: Error) => log(`${tag} 推送工作流控场提醒失败：${err.message}`))
@@ -424,7 +436,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       },
       emitMessage: (roomId, message) => emit({ type: 'engine:message', roomId, message }),
     })
-    remoteController = new RemoteController({
+    ctrlRef.current = new RemoteController({
       data,
       tasks,
       queue,
@@ -475,7 +487,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   const companies = new CompanyRuntimes({ store: companyStore, build, log })
   await companies.init()
   if (companies.size === 0) await companies.create(FIRST_COMPANY_NAME)
-  companiesRef = companies
+  runtimeRefs.companies = companies
   await plugins.refresh()
 
   const app = createApp({

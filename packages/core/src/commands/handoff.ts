@@ -35,7 +35,9 @@ export async function handoffCommand(sessionDir: string, opts: HandoffOpts = {})
   const actions = new Map(extract.action_items.map((a) => [a.id, a]))
   for (const it of state.items) {
     if (it.status !== 'created' && !actions.has(it.id)) {
-      throw new Error(`${ISSUES_FILE} 里的 [${it.id}]「${it.title}」在 ${EXTRACT_FILE} 中找不到对应行动项，两个文件不一致，请核对会话目录 ${sessionDir}`)
+      throw new Error(
+        `${ISSUES_FILE} 里的 [${it.id}]「${it.title}」在 ${EXTRACT_FILE} 中找不到对应行动项，两个文件不一致，请核对会话目录 ${sessionDir}`,
+      )
     }
   }
   const sessionTitle = await sessionTitleOf(sessionDir)

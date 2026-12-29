@@ -93,7 +93,10 @@ function stripBotMention(raw: string, botUsername: string | undefined): { cleane
   const mentionRe = new RegExp(`@${escaped}\\b`, 'gi')
   const mentioned = mentionRe.test(raw)
   // 保留斜杠命令本身（例如 `/bind@MyBot 123456` → `/bind 123456`），移除普通 @MyBot
-  const cleaned = raw.replace(new RegExp(`@${escaped}\\b`, 'gi'), '').replace(/[ \t]{2,}/g, ' ').trim()
+  const cleaned = raw
+    .replace(new RegExp(`@${escaped}\\b`, 'gi'), '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
   return { cleaned, mentioned }
 }
 
@@ -140,7 +143,7 @@ export function telegramAdapterFactory(opts: TelegramAdapterOptions = {}): Adapt
       currentHealth = {
         state,
         since,
-        ...(lastEventAt ?? currentHealth.lastEventAt ? { lastEventAt: lastEventAt ?? currentHealth.lastEventAt } : {}),
+        ...((lastEventAt ?? currentHealth.lastEventAt) ? { lastEventAt: lastEventAt ?? currentHealth.lastEventAt } : {}),
         ...(detail ? { detail } : {}),
       }
       sinkRef?.onHealth(currentHealth)
@@ -332,7 +335,7 @@ export function telegramAdapterFactory(opts: TelegramAdapterOptions = {}): Adapt
           pollAbort.abort()
           pollAbort = undefined
         }
-        await pollTask?.catch(() => undefined)
+        if (pollTask) await Promise.allSettled([pollTask])
         pollTask = undefined
         setHealth('stopped')
       },

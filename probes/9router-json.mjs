@@ -20,10 +20,18 @@ async function ask(withFormat) {
     body: JSON.stringify(body),
   })
   const text = await res.text()
-  let content = null
-  try { content = JSON.parse(text).choices?.[0]?.message?.content ?? null } catch {}
-  let parses = false
-  try { parses = content !== null && typeof JSON.parse(content) === 'object' } catch {}
+  let content
+  try {
+    content = JSON.parse(text).choices?.[0]?.message?.content ?? null
+  } catch {
+    content = null
+  }
+  let parses
+  try {
+    parses = content !== null && typeof JSON.parse(content) === 'object'
+  } catch {
+    parses = false
+  }
   console.log(`response_format=${withFormat}: HTTP ${res.status}, content 可解析为 JSON=${parses}`)
   if (!res.ok) console.log('  body:', text.slice(0, 300))
   else console.log('  content:', String(content).slice(0, 120))

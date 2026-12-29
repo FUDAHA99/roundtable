@@ -5,20 +5,12 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { TaskVerifyResult } from '../contracts.js'
 import { defaultKillTree, scrubEnv } from '../executor/process.js'
 import type { Task } from '../executor/types.js'
 import { ReviewError } from './review.js'
 
-export type TaskVerifyResult = {
-  ok: boolean
-  command: string
-  exitCode: number | null
-  durationMs: number
-  timedOut: boolean
-  truncated: boolean
-  output: string
-  ranAt: string
-}
+export type { TaskVerifyResult }
 
 export type VerifyTaskOptions = {
   timeoutMs?: number
@@ -90,11 +82,7 @@ export async function detectWorkspaceVerifyCommands(workspacePath: string): Prom
  * 在指定工作目录内安全运行一条验证命令（支持超时与 AbortSignal 杀进程树）。
  * 既供审阅台手动运行（verifyTaskWorktree），也供 TaskQueue 编码完成后自动质检与自愈循环调用。
  */
-export async function runVerifyInDir(
-  cwd: string,
-  rawCommand: string,
-  opts: VerifyTaskOptions = {},
-): Promise<TaskVerifyResult> {
+export async function runVerifyInDir(cwd: string, rawCommand: string, opts: VerifyTaskOptions = {}): Promise<TaskVerifyResult> {
   const dirStat = await stat(cwd).catch(() => null)
   if (!dirStat?.isDirectory()) {
     throw new ReviewError('worktree_missing', `隔离工作目录不存在或已被清理：${cwd}`)
@@ -189,11 +177,7 @@ export async function runVerifyInDir(
   })
 }
 
-export async function verifyTaskWorktree(
-  task: Task,
-  rawCommand: string,
-  opts: VerifyTaskOptions = {},
-): Promise<TaskVerifyResult> {
+export async function verifyTaskWorktree(task: Task, rawCommand: string, opts: VerifyTaskOptions = {}): Promise<TaskVerifyResult> {
   if (task.status !== 'needs_review' && task.status !== 'failed') {
     throw new ReviewError('not_reviewable', `任务当前状态为 ${task.status}，只有待审阅或失败的任务能运行验证`)
   }
@@ -203,16 +187,10 @@ export async function verifyTaskWorktree(
   return runVerifyInDir(task.worktreePath, rawCommand, opts)
 }
 
-export function buildVerifyFixInstruction(
-  result: Pick<TaskVerifyResult, 'command' | 'exitCode' | 'timedOut' | 'output'>,
-): string {
-  const statusDesc = result.timedOut
-    ? '执行超时'
-    : `退出码 ${result.exitCode ?? '未知'}`
+export function buildVerifyFixInstruction(result: Pick<TaskVerifyResult, 'command' | 'exitCode' | 'timedOut' | 'output'>): string {
+  const statusDesc = result.timedOut ? '执行超时' : `退出码 ${result.exitCode ?? '未知'}`
   const tail = [...result.output].slice(-6000).join('').trim()
-  const lines = [
-    `在隔离分支运行验证命令 \`${result.command}\` 未通过（${statusDesc}），请根据以下报错修复代码并确保该验证命令通过：`,
-  ]
+  const lines = [`在隔离分支运行验证命令 \`${result.command}\` 未通过（${statusDesc}），请根据以下报错修复代码并确保该验证命令通过：`]
   if (tail) {
     lines.push('', '```text', tail, '```')
   }

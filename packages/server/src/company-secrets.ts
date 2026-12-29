@@ -59,8 +59,10 @@ export class CompanySecrets {
   }
 
   async set(name: string, value: string): Promise<SecretMeta> {
-    if (!SECRET_NAME_RE.test(name)) throw new CompanySecretsError('invalid_input', '密钥名只能是大写字母、数字、下划线，以字母开头，最长 64 位')
-    if (typeof value !== 'string' || value.length === 0 || value.length > SECRET_VALUE_MAX) throw new CompanySecretsError('invalid_input', `密钥值长度须在 1–${SECRET_VALUE_MAX} 之间`)
+    if (!SECRET_NAME_RE.test(name))
+      throw new CompanySecretsError('invalid_input', '密钥名只能是大写字母、数字、下划线，以字母开头，最长 64 位')
+    if (typeof value !== 'string' || value.length === 0 || value.length > SECRET_VALUE_MAX)
+      throw new CompanySecretsError('invalid_input', `密钥值长度须在 1–${SECRET_VALUE_MAX} 之间`)
     await this.store.set(name, value)
     const meta = await this.readMeta()
     const updatedAt = this.now().toISOString()

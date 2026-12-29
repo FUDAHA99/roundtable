@@ -5,7 +5,16 @@ import { createLlm, type LlmClient } from '../llm.js'
 import { createFileSource, renderTranscriptMarkdown } from '../source/file.js'
 import { assertValidSince, createQunicaSource, resolveQunicaToken } from '../source/qunica.js'
 import type { TranscriptSource } from '../source/types.js'
-import { EXTRACT_FILE, ISSUES_FILE, TRANSCRIPT_FILE, createSessionDir, sessionDirName, writeAtomic, writeMeta, type Meta } from '../store.js'
+import {
+  EXTRACT_FILE,
+  ISSUES_FILE,
+  TRANSCRIPT_FILE,
+  createSessionDir,
+  sessionDirName,
+  writeAtomic,
+  writeMeta,
+  type Meta,
+} from '../store.js'
 
 export type ExtractArgs = { file?: string; qunica?: string; thread?: string; since?: string; config?: string }
 
@@ -63,7 +72,14 @@ export async function extractCommand(args: ExtractArgs, deps: ExtractDeps = {}):
   if (basename(dir) !== sessionDirName(transcript.title, now)) print(`同名会话目录已存在，本次写到：${dir}`)
   await writeAtomic(join(dir, TRANSCRIPT_FILE), transcriptMd)
   await writeAtomic(join(dir, EXTRACT_FILE), JSON.stringify(extract, null, 2))
-  await writeAtomic(join(dir, ISSUES_FILE), JSON.stringify(initialIssueState(extract, (r) => resolveAgent(cfg, r)), null, 2))
+  await writeAtomic(
+    join(dir, ISSUES_FILE),
+    JSON.stringify(
+      initialIssueState(extract, (r) => resolveAgent(cfg, r)),
+      null,
+      2,
+    ),
+  )
   await writeMeta(dir, meta)
 
   print(`会话目录：${dir}\n`)

@@ -23,10 +23,22 @@
         "name": "电商团队",
         "personas": [
           { "id": "ops", "name": "王姐", "title": "电商运营", "department": "operations", "defaultExecutor": "human" },
-          { "id": "engineer", "name": "陈工", "title": "电商研发", "department": "engineering", "defaultExecutor": "plugin:acme-tools:echo" }
+          {
+            "id": "engineer",
+            "name": "陈工",
+            "title": "电商研发",
+            "department": "engineering",
+            "defaultExecutor": "plugin:acme-tools:echo"
+          }
         ],
         "templates": [
-          { "id": "ecommerce-review", "name": "电商运营复盘", "personaIds": ["ops", "engineer"], "moderatorPersonaId": "ops", "deciderPersonaId": "ops" }
+          {
+            "id": "ecommerce-review",
+            "name": "电商运营复盘",
+            "personaIds": ["ops", "engineer"],
+            "moderatorPersonaId": "ops",
+            "deciderPersonaId": "ops"
+          }
         ]
       }
     ],
@@ -35,16 +47,15 @@
         "name": "电商运营周会",
         "trigger": { "kind": "manual" },
         "steps": {
-          "meeting": { "templateId": "ecommerce-review", "topicTemplate": "{{company}} {{date}} 运营复盘：{{input}}。上次摘要：{{lastDigest}}。" },
+          "meeting": {
+            "templateId": "ecommerce-review",
+            "topicTemplate": "{{company}} {{date}} 运营复盘：{{input}}。上次摘要：{{lastDigest}}。"
+          },
           "notify": { "channelId": "plugin:acme-tools:feishu-ops", "on": ["waiting_approval", "waiting_input", "done", "failed"] }
         }
       }
     ],
-    "knowledgePresets": [
-      { "kind": "url", "name": "产品文档", "url": { "href": "https://example.com/docs" } }
-    ],
-    "notifiers": [
-      { "id": "feishu-ops", "name": "飞书运维群", "type": "webhook", "url": "$secret:FEISHU_WEBHOOK", "template": "feishu" }
-    ]
+    "knowledgePresets": [{ "kind": "url", "name": "产品文档", "url": { "href": "https://example.com/docs" } }],
+    "notifiers": [{ "id": "feishu-ops", "name": "飞书运维群", "type": "webhook", "url": "$secret:FEISHU_WEBHOOK", "template": "feishu" }]
   }
 }

@@ -74,7 +74,8 @@ test('并行工位：maxParallel=2 时，3 个 Git Worktree 任务前 2 个真�
   })
 
   // 任务启动后写一个 started-<title> 标记，然后等 release.flag 出现再写工作区文件退出
-  const adapter = makeAdapter((title) => `
+  const adapter = makeAdapter(
+    (title) => `
     const fs = require('fs');
     const path = require('path');
     fs.writeFileSync(${JSON.stringify(coordDir)} + '/' + ${JSON.stringify(title)} + '.started', '1');
@@ -86,7 +87,8 @@ test('并行工位：maxParallel=2 时，3 个 Git Worktree 任务前 2 个真�
         process.exit(0);
       }
     }, 20);
-  `)
+  `,
+  )
 
   const queue = new TaskQueue({
     data,
@@ -109,8 +111,14 @@ test('并行工位：maxParallel=2 时，3 个 Git Worktree 任务前 2 个真�
     await waitUntil(async () => {
       const a = await tasks.getTask('r1', t1!.id)
       const b = await tasks.getTask('r1', t2!.id)
-      const aStarted = await stat(join(coordDir, 'taskA.started')).then(() => true, () => false)
-      const bStarted = await stat(join(coordDir, 'taskB.started')).then(() => true, () => false)
+      const aStarted = await stat(join(coordDir, 'taskA.started')).then(
+        () => true,
+        () => false,
+      )
+      const bStarted = await stat(join(coordDir, 'taskB.started')).then(
+        () => true,
+        () => false,
+      )
       return a?.status === 'running' && b?.status === 'running' && aStarted && bStarted
     })
 
@@ -150,7 +158,8 @@ test('原地任务保持串行：非 Git 目录即使设置 maxParallel=3 也绝
     updatedAt: at,
   })
 
-  const adapter = makeAdapter((title) => `
+  const adapter = makeAdapter(
+    (title) => `
     const fs = require('fs');
     if (${JSON.stringify(title)} === 'first') {
       fs.writeFileSync(${JSON.stringify(join(coordDir, 'first.started'))}, '1');
@@ -166,7 +175,8 @@ test('原地任务保持串行：非 Git 目录即使设置 maxParallel=3 也绝
       console.log(JSON.stringify({ type: 'text', text: 'second done' }));
       process.exit(0);
     }
-  `)
+  `,
+  )
 
   const queue = new TaskQueue({
     data,
@@ -184,9 +194,17 @@ test('原地任务保持串行：非 Git 目录即使设置 maxParallel=3 也绝
       { title: 'second', description: '', executor: 'codex', policy: 'sandbox' },
     ])
 
-    await waitUntil(async () => stat(join(coordDir, 'first.started')).then(() => true, () => false))
+    await waitUntil(async () =>
+      stat(join(coordDir, 'first.started')).then(
+        () => true,
+        () => false,
+      ),
+    )
     await new Promise((r) => setTimeout(r, 80))
-    const secondStartedEarly = await stat(join(coordDir, 'second.started')).then(() => true, () => false)
+    const secondStartedEarly = await stat(join(coordDir, 'second.started')).then(
+      () => true,
+      () => false,
+    )
     assert.equal(secondStartedEarly, false, '非 Git 目录下第二个任务不得在第一个结束前启动')
     assert.equal((await tasks.getTask('r1', t2!.id))?.status, 'queued')
 
@@ -226,10 +244,12 @@ test('合并冲突预检与重叠检测：两并行任务改同一文件 → 先
     updatedAt: at,
   })
 
-  const adapter = makeAdapter((title) => `
+  const adapter = makeAdapter(
+    (title) => `
     require('fs').writeFileSync('shared.txt', 'modified by ' + ${JSON.stringify(title)} + '\\n');
     console.log(JSON.stringify({ type: 'text', text: 'edited shared.txt' }));
-  `)
+  `,
+  )
 
   const queue = new TaskQueue({
     data,

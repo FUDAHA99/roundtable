@@ -57,13 +57,15 @@ export class InboxNotificationMatcher {
     }
 
     if (event.type === 'task:status') {
-      const task = event.task as {
-        id?: string
-        roomId?: string
-        title?: string
-        status?: string
-        result?: { questions?: string; summary?: string }
-      } | undefined
+      const task = event.task as
+        | {
+            id?: string
+            roomId?: string
+            title?: string
+            status?: string
+            result?: { questions?: string; summary?: string }
+          }
+        | undefined
       const roomId = task?.roomId ?? (typeof event.roomId === 'string' ? event.roomId : undefined)
       if (!task?.id || !roomId) return null
 

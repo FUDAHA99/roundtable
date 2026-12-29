@@ -35,19 +35,19 @@
 }
 ```
 
-| 字段 | 必填 | 说明 |
-|---|---|---|
-| `llm.baseUrl` | 是 | 9router 的 OpenAI 兼容端点。 |
-| `llm.model` | 是 | 交给 9router 的模型 id，必须是 9router 里已连接 provider 的模型，例如 OpenCode Go 的 `ocg/glm-5.3`、Claude Code 订阅的 `cc/claude-sonnet-5`；可用列表看 `GET http://localhost:20128/v1/models`。 |
-| `llm.apiKeyEnv` | 否 | 放 API key 的环境变量名，默认 `ROUNDTABLE_LLM_KEY`；没设置时发占位字符串 `local`。9router 0.5.x 默认开启"需要 API 密钥"，要么在后台"端点与密钥"页关掉这个开关，要么把后台里的密钥放进该环境变量。 |
-| `llm.temperature` | 否 | 采样温度，默认 0.2。有些模型只接受固定值（实测 `ocg/kimi-k2.7-code` 只允许 1），换模型报 `invalid temperature` 时改这里。 |
-| `qunica.baseUrl` | 否 | qunica 桌面版地址，默认 `http://127.0.0.1:8765`。 |
-| `qunica.tokenEnv` | 否 | 放 qunica access_token 的环境变量名，默认 `QUNICA_TOKEN`。 |
-| `multica.bin` | 否 | `multica` 可执行文件，默认 `multica`（走 PATH）；Windows 见上一节。 |
-| `multica.projectId` | 否 | 建 issue 时的 `--project`；不用就把这一行删掉（或设为空字串），留着示例里的占位文字会被原样传给 multica。用 `multica project list --output json` 查。 |
-| `multica.roleToAgent` | 否 | 提取出的角色（`engineer` / `product` / `design` / `ops` / `qa`）到 Multica agent 名的映射，不区分大小写；没命中用 `defaultAgent`，`handoff` 时还能改。 |
-| `multica.defaultAgent` | 是 | 兜底的 agent 名。 |
-| `sessionsDir` | 否 | 会话目录的根，默认 `sessions`（已在 `.gitignore`）。 |
+| 字段                   | 必填 | 说明                                                                                                                                                                                              |
+| ---------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `llm.baseUrl`          | 是   | 9router 的 OpenAI 兼容端点。                                                                                                                                                                      |
+| `llm.model`            | 是   | 交给 9router 的模型 id，必须是 9router 里已连接 provider 的模型，例如 OpenCode Go 的 `ocg/glm-5.3`、Claude Code 订阅的 `cc/claude-sonnet-5`；可用列表看 `GET http://localhost:20128/v1/models`。  |
+| `llm.apiKeyEnv`        | 否   | 放 API key 的环境变量名，默认 `ROUNDTABLE_LLM_KEY`；没设置时发占位字符串 `local`。9router 0.5.x 默认开启"需要 API 密钥"，要么在后台"端点与密钥"页关掉这个开关，要么把后台里的密钥放进该环境变量。 |
+| `llm.temperature`      | 否   | 采样温度，默认 0.2。有些模型只接受固定值（实测 `ocg/kimi-k2.7-code` 只允许 1），换模型报 `invalid temperature` 时改这里。                                                                         |
+| `qunica.baseUrl`       | 否   | qunica 桌面版地址，默认 `http://127.0.0.1:8765`。                                                                                                                                                 |
+| `qunica.tokenEnv`      | 否   | 放 qunica access_token 的环境变量名，默认 `QUNICA_TOKEN`。                                                                                                                                        |
+| `multica.bin`          | 否   | `multica` 可执行文件，默认 `multica`（走 PATH）；Windows 见上一节。                                                                                                                               |
+| `multica.projectId`    | 否   | 建 issue 时的 `--project`；不用就把这一行删掉（或设为空字串），留着示例里的占位文字会被原样传给 multica。用 `multica project list --output json` 查。                                             |
+| `multica.roleToAgent`  | 否   | 提取出的角色（`engineer` / `product` / `design` / `ops` / `qa`）到 Multica agent 名的映射，不区分大小写；没命中用 `defaultAgent`，`handoff` 时还能改。                                            |
+| `multica.defaultAgent` | 是   | 兜底的 agent 名。                                                                                                                                                                                 |
+| `sessionsDir`          | 否   | 会话目录的根，默认 `sessions`（已在 `.gitignore`）。                                                                                                                                              |
 
 敏感值都放环境变量。qunica 凭据两种给法，任选其一：
 
@@ -76,12 +76,12 @@ npm run bridge -- extract --qunica <groupId> [--thread <threadId>] [--since 2026
 
 成功后在 `<sessionsDir>/<本地日期>-<标题 slug>/` 下写四个文件，并打印摘要、决议、待定和行动项：
 
-| 文件 | 内容 |
-|---|---|
-| `transcript.md` | 统一格式的讨论记录（首行 `# 标题`）。`handoff` 和 `sync` 从它取会话标题。 |
-| `extract.json` | 模型输出：`summary` / `decisions` / `disagreements` / `open_questions` / `action_items`（`a1`, `a2`… 每项含 description、rationale、suggested_role、priority），加 `model` 和 `extracted_at`。 |
-| `issues.json` | 每个行动项一条：`id` / `title` / `status`（初始全部 `proposed`）/ `assignee`。后续命令只改这个文件。 |
-| `meta.json` | 会话来源：`--qunica` 写 `{ "groupId", "threadId"? }`，`--file` 写 `{}`。`sync --post` 据此决定发回哪里。 |
+| 文件            | 内容                                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transcript.md` | 统一格式的讨论记录（首行 `# 标题`）。`handoff` 和 `sync` 从它取会话标题。                                                                                                                      |
+| `extract.json`  | 模型输出：`summary` / `decisions` / `disagreements` / `open_questions` / `action_items`（`a1`, `a2`… 每项含 description、rationale、suggested_role、priority），加 `model` 和 `extracted_at`。 |
+| `issues.json`   | 每个行动项一条：`id` / `title` / `status`（初始全部 `proposed`）/ `assignee`。后续命令只改这个文件。                                                                                           |
+| `meta.json`     | 会话来源：`--qunica` 写 `{ "groupId", "threadId"? }`，`--file` 写 `{}`。`sync --post` 据此决定发回哪里。                                                                                       |
 
 同一天同一标题再次提取时不会覆盖已有目录，而是写到 `…-2`、`…-3` 并在终端提示实际目录（已交接的会话及其 issue id 保持不变）；只想拉新增的讨论请加 `--since`。
 

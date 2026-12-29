@@ -1,20 +1,10 @@
 // 跨房间历史检索（v0.5 M2）：在一家公司的全部房间标题/议题、会议结论（决议/分歧/行动项）、任务与发言记录中执行大小写不敏感匹配。
+import type { SearchHit, SearchHitKind } from '../contracts.js'
 import { listRoomExtracts } from '../engine/session.js'
 import type { DataDir } from './data-dir.js'
 import type { TaskStore } from './task-store.js'
 
-export type SearchHitKind = 'room' | 'decision' | 'task' | 'message'
-
-export type SearchHit = {
-  id: string
-  kind: SearchHitKind
-  roomId: string
-  roomTitle: string
-  messageId?: string
-  title: string
-  snippet: string
-  updatedAt: string
-}
+export type { SearchHit, SearchHitKind }
 
 export type SearchCompanyArgs = {
   data: DataDir

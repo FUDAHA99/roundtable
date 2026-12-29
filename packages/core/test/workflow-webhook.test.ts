@@ -4,12 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { WorkflowStore } from '../src/workflow/store.js'
-import {
-  constantTimeTokenEquals,
-  generateWebhookToken,
-  MAX_WEBHOOK_INPUT_CHARS,
-  parseWebhookPayload,
-} from '../src/workflow/webhook.js'
+import { constantTimeTokenEquals, generateWebhookToken, MAX_WEBHOOK_INPUT_CHARS, parseWebhookPayload } from '../src/workflow/webhook.js'
 
 test('generateWebhookToken 与 constantTimeTokenEquals：长度稳定、不等长安全返回 false', () => {
   const t1 = generateWebhookToken()
@@ -23,10 +18,7 @@ test('generateWebhookToken 与 constantTimeTokenEquals：长度稳定、不等�
 })
 
 test('parseWebhookPayload：支持通用 JSON、纯文本、超长截断与 GitHub Issue 过滤', () => {
-  assert.deepEqual(
-    parseWebhookPayload({ rawText: '{}', githubEvent: 'ping', filter: 'github_issue_opened' }),
-    { kind: 'pong' },
-  )
+  assert.deepEqual(parseWebhookPayload({ rawText: '{}', githubEvent: 'ping', filter: 'github_issue_opened' }), { kind: 'pong' })
 
   const ignoredEvent = parseWebhookPayload({
     rawText: '{"action":"created"}',
@@ -46,7 +38,13 @@ test('parseWebhookPayload：支持通用 JSON、纯文本、超长截断与 GitH
     rawText: JSON.stringify({
       action: 'opened',
       repository: { full_name: 'acme/app' },
-      issue: { number: 42, title: '结账页白屏', html_url: 'https://github.com/acme/app/issues/42', user: { login: 'alice' }, body: 'iOS Safari 必现' },
+      issue: {
+        number: 42,
+        title: '结账页白屏',
+        html_url: 'https://github.com/acme/app/issues/42',
+        user: { login: 'alice' },
+        body: 'iOS Safari 必现',
+      },
     }),
     githubEvent: 'issues',
     filter: 'github_issue_opened',

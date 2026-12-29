@@ -6,7 +6,17 @@ import { describeError } from '../api/errors'
 import { normalizeBindingCommand } from '../lib/bridgeBinding'
 import { applyMentionPick, filterMentionPersonas, findActiveMention, type MentionRange } from '../lib/mentionInput'
 import { useShell } from '../components/shell/ShellContext'
-import { PLATFORM_LABELS, personaColor, statusLabels, type Message, type MessageAttachment, type Persona, type Room, type Task, type Turn } from '../api/types'
+import {
+  PLATFORM_LABELS,
+  personaColor,
+  statusLabels,
+  type Message,
+  type MessageAttachment,
+  type Persona,
+  type Room,
+  type Task,
+  type Turn,
+} from '../api/types'
 import { emptyRoomBridge, useBridgeStore } from '../stores/bridge'
 import { healthTone, healthLabels } from '../components/BridgeHealth'
 import type { connectWs } from '../api/ws'
@@ -19,10 +29,29 @@ import { useRoundtableStore } from '../stores/roundtable'
 import { useSettingsStore } from '../stores/settings'
 import { useSummariesStore } from '../stores/summaries'
 import { useTasksStore } from '../stores/tasks'
-import { Button, Dialog, EmptyState, Field, IconButton, Icon, InlineAlert, Input, Panel, Select, StatusBadge, Switch, Textarea } from '../components/ui'
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  IconButton,
+  Icon,
+  InlineAlert,
+  Input,
+  Panel,
+  Select,
+  StatusBadge,
+  Switch,
+  Textarea,
+} from '../components/ui'
 import styles from './RoomPage.module.css'
 
-const endReasons: Record<NonNullable<Turn['endReason']>, string> = { converged: '收敛', budget: '预算用尽', user_stop: '已结束', error: '出错' }
+const endReasons: Record<NonNullable<Turn['endReason']>, string> = {
+  converged: '收敛',
+  budget: '预算用尽',
+  user_stop: '已结束',
+  error: '出错',
+}
 type Props = {
   roomId: string
   ws: ReturnType<typeof connectWs> | null
@@ -30,7 +59,10 @@ type Props = {
   detailsToggle?: ReactNode
   onReviewTask?: (task: Task) => void
 }
-type DisplayMessage = Pick<Message, 'id' | 'senderId' | 'senderName' | 'senderType' | 'content' | 'createdAt' | 'kind' | 'refs' | 'origin' | 'attachments' | 'toolCalls'> & {
+type DisplayMessage = Pick<
+  Message,
+  'id' | 'senderId' | 'senderName' | 'senderType' | 'content' | 'createdAt' | 'kind' | 'refs' | 'origin' | 'attachments' | 'toolCalls'
+> & {
   roomId?: string
   seq?: number
   turnId?: string
@@ -128,7 +160,11 @@ function MessageBubble({
       <div className={styles.messageMain}>
         <div className={styles.messageMeta}>
           <strong>{isUser ? '你 · 创始人' : message.senderName}</strong>
-          {isGuest && message.origin && <StatusBadge tone="info">{PLATFORM_LABELS[message.origin.platform]}</StatusBadge>}
+          {isGuest && message.origin && (
+            <StatusBadge tone="info">
+              {(PLATFORM_LABELS as Record<string, string>)[message.origin.platform] ?? message.origin.platform}
+            </StatusBadge>
+          )}
           {persona && !isGuest && <span className={styles.roleTag}>{persona.title}</span>}
           <time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('zh-CN')}>
             {new Date(message.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
@@ -194,17 +230,30 @@ export function RoomPage(props: Props) {
 function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTask }: Props) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { onToast } = useShell()
   const bridge = useBridgeStore((state) => state.rooms[roomId] ?? emptyRoomBridge)
   useEffect(() => {
-    void useBridgeStore.getState().loadRoom(roomId)
-    void useTasksStore.getState().loadRoom(roomId).catch(() => {})
-    return ws?.status$.subscribe(() => {
+    let mounted = true
+    const syncRoom = () => {
+      void useBridgeStore.getState().loadRoom(roomId)
+      void useTasksStore
+        .getState()
+        .loadRoom(roomId)
+        .catch((cause: unknown) => {
+          if (mounted) onToast(describeError(cause), 'error')
+        })
+    }
+    syncRoom()
+    const off = ws?.status$.subscribe(() => {
       if (ws.status$.getSnapshot() === 'connected') {
-        void useBridgeStore.getState().loadRoom(roomId)
-        void useTasksStore.getState().loadRoom(roomId).catch(() => {})
+        syncRoom()
       }
     })
-  }, [roomId, ws])
+    return () => {
+      mounted = false
+      off?.()
+    }
+  }, [roomId, ws, onToast])
 
   const room = useRoundtableStore((state) => state.rooms.find((candidate) => candidate.id === roomId))
   const personas = useRoundtableStore((state) => state.personas)
@@ -222,7 +271,6 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
   const [mentionIndex, setMentionIndex] = useState(0)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const [bindingCommand, setBindingCommand] = useState<string | null>(null)
-  const { onToast } = useShell()
   const [command, setCommand] = useState('')
   const [exporting, setExporting] = useState(false)
   const [attaching, setAttaching] = useState(false)
@@ -245,7 +293,15 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
   const [forkError, setForkError] = useState('')
   const settings = useSettingsStore((state) => state.settings)
   const loadSettings = useSettingsStore((state) => state.load)
-  useEffect(() => { void loadSettings().catch(() => {}) }, [loadSettings])
+  useEffect(() => {
+    let mounted = true
+    void loadSettings().catch((cause: unknown) => {
+      if (mounted) setModelError(describeError(cause))
+    })
+    return () => {
+      mounted = false
+    }
+  }, [loadSettings])
   const noModel = settings !== null && !(settings.llm.baseUrl && settings.llm.defaultModel)
   const moreRef = useRef<HTMLButtonElement>(null)
   const [controlsOpen, setControlsOpen] = useState(false)
@@ -343,36 +399,65 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
     let mounted = true
     const load = () => {
       setSummaryError('')
-      void useSummariesStore.getState().load(roomId).catch((cause: unknown) => {
-        if (mounted) setSummaryError(describeError(cause))
-      })
+      void useSummariesStore
+        .getState()
+        .load(roomId)
+        .catch((cause: unknown) => {
+          if (mounted) setSummaryError(describeError(cause))
+        })
     }
     load()
-    const offStatus = ws?.status$.subscribe(() => { if (ws.status$.getSnapshot() === 'connected') load() })
-    return () => { mounted = false; offStatus?.() }
+    const offStatus = ws?.status$.subscribe(() => {
+      if (ws.status$.getSnapshot() === 'connected') load()
+    })
+    return () => {
+      mounted = false
+      offStatus?.()
+    }
   }, [roomId, room?.currentTurnId, ws, summaryReload])
 
   useEffect(() => {
     active.current = true
-    return () => { active.current = false }
+    return () => {
+      active.current = false
+    }
   }, [])
 
   useEffect(() => {
     if (!controlsOpen) return
-    const closeOutside = (event: PointerEvent) => { if (!controls.current?.contains(event.target as Node)) setControlsOpen(false) }
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setControlsOpen(false); moreRef.current?.focus() } }
-    document.addEventListener('pointerdown', closeOutside)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeOnEscape) }
-  }, [controlsOpen])
-
-  useEffect(() => ws?.onBatch((events) => {
-    for (const event of events) {
-      if (event.roomId === roomId && event.type === 'engine:error' && typeof event.error === 'string' && event.error.includes('无法连接模型端点：')) {
-        setModelError(describeError(new ApiError(400, 'llm_unreachable', event.error)))
+    const closeOutside = (event: PointerEvent) => {
+      if (!controls.current?.contains(event.target as Node)) setControlsOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setControlsOpen(false)
+        moreRef.current?.focus()
       }
     }
-  }), [roomId, ws])
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [controlsOpen])
+
+  useEffect(
+    () =>
+      ws?.onBatch((events) => {
+        for (const event of events) {
+          if (
+            event.roomId === roomId &&
+            event.type === 'engine:error' &&
+            typeof event.error === 'string' &&
+            event.error.includes('无法连接模型端点：')
+          ) {
+            setModelError(describeError(new ApiError(400, 'llm_unreachable', event.error)))
+          }
+        }
+      }),
+    [roomId, ws],
+  )
 
   useLayoutEffect(() => {
     const element = scroller.current
@@ -414,7 +499,11 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
       if (active.current) await refresh()
     } catch (error) {
       if (active.current) {
-        if (error instanceof ApiError && error.code === 'llm_not_configured') void loadSettings().catch(() => {})
+        if (error instanceof ApiError && error.code === 'llm_not_configured') {
+          void loadSettings().catch((cause: unknown) => {
+            if (active.current) setModelError(describeError(cause))
+          })
+        }
         if (error instanceof ApiError && error.code === 'daily_budget_exceeded' && (action === 'start' || action === 'resume')) {
           setBudgetExceededAction(action)
           setActionError(describeError(error))
@@ -543,7 +632,8 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
       }
       if (file.size === 0) continue
       const ext = file.type === 'image/png' ? 'png' : file.type === 'image/jpeg' ? 'jpg' : 'webp'
-      const name = file.name && file.name.trim() ? file.name.trim() : `截图-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.${ext}`
+      const name =
+        file.name && file.name.trim() ? file.name.trim() : `截图-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.${ext}`
       try {
         const dataUrl = await readFileAsDataUrl(file)
         nextItems.push({
@@ -589,7 +679,10 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
     const text = input.trim()
     if ((!text && pendingImages.length === 0) || busySending.current) return
     const binding = text && pendingImages.length === 0 ? normalizeBindingCommand(text) : null
-    if (binding && !asIdea) { setBindingCommand(binding); return }
+    if (binding && !asIdea) {
+      setBindingCommand(binding)
+      return
+    }
     setBindingCommand(null)
     busySending.current = true
     setSending(true)
@@ -597,34 +690,28 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
     try {
       let uploadedAttachments: MessageAttachment[] | undefined
       if (pendingImages.length > 0) {
-        const up = await api<{ attachments: MessageAttachment[] }>(
-          `${companyPath()}/rooms/${encodeURIComponent(roomId)}/attachments`,
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              files: pendingImages.map((img) => ({
-                name: img.name,
-                mime: img.mime,
-                dataBase64: img.dataUrl,
-              })),
-            }),
-          },
-        )
-        uploadedAttachments = up.attachments
-      }
-      const result = await api<{ message: Message }>(
-        `${companyPath()}/rooms/${encodeURIComponent(roomId)}/engine/interject`,
-        {
+        const up = await api<{ attachments: MessageAttachment[] }>(`${companyPath()}/rooms/${encodeURIComponent(roomId)}/attachments`, {
           method: 'POST',
           body: JSON.stringify({
-            text,
-            ...(uploadedAttachments ? { attachments: uploadedAttachments } : {}),
+            files: pendingImages.map((img) => ({
+              name: img.name,
+              mime: img.mime,
+              dataBase64: img.dataUrl,
+            })),
           }),
-        },
-      )
+        })
+        uploadedAttachments = up.attachments
+      }
+      const result = await api<{ message: Message }>(`${companyPath()}/rooms/${encodeURIComponent(roomId)}/engine/interject`, {
+        method: 'POST',
+        body: JSON.stringify({
+          text,
+          ...(uploadedAttachments ? { attachments: uploadedAttachments } : {}),
+        }),
+      })
       if (!active.current) return
       acceptMessage(result.message)
-      setInput((current) => current === input ? '' : current)
+      setInput((current) => (current === input ? '' : current))
       setPendingImages([])
       setMentionRange(null)
       scrollToBottom()
@@ -636,13 +723,29 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
     }
   }
 
-  if (!room) return <EmptyState title={loading ? '正在加载房间…' : loadError ? '房间加载失败' : '没有找到这个房间'} description={loadError || (loading ? '请稍候。' : '请从侧栏选择其他房间。')} action={loadError ? <Button size="sm" onClick={() => void refresh()}>重试</Button> : undefined} />
+  if (!room)
+    return (
+      <EmptyState
+        title={loading ? '正在加载房间…' : loadError ? '房间加载失败' : '没有找到这个房间'}
+        description={loadError || (loading ? '请稍候。' : '请从侧栏选择其他房间。')}
+        action={
+          loadError ? (
+            <Button size="sm" onClick={() => void refresh()}>
+              重试
+            </Button>
+          ) : undefined
+        }
+      />
+    )
 
-  const statusHint = room.status === 'running'
-    ? '下一位发言前会读到'
-    : room.status === 'paused' && lastMessage?.kind === 'moderator_question'
-      ? (noModel ? '配置模型后可继续' : '回复后自动继续')
-      : 'Enter 发送'
+  const statusHint =
+    room.status === 'running'
+      ? '下一位发言前会读到'
+      : room.status === 'paused' && lastMessage?.kind === 'moderator_question'
+        ? noModel
+          ? '配置模型后可继续'
+          : '回复后自动继续'
+        : 'Enter 发送'
   const readyStat = reviewReadyTask?.result?.diffStat
 
   return (
@@ -652,7 +755,10 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
         <div className={styles.titleRow}>
           <span className={styles.crumbPrefix}>圆桌议题 /</span>
           <h1>{room.title}</h1>
-          <StatusBadge tone={room.status === 'paused' ? 'warning' : ['running', 'converging', 'extracting'].includes(room.status) ? 'info' : 'neutral'} dot={room.status === 'running'}>
+          <StatusBadge
+            tone={room.status === 'paused' ? 'warning' : ['running', 'converging', 'extracting'].includes(room.status) ? 'info' : 'neutral'}
+            dot={room.status === 'running'}
+          >
             {statusLabels[room.status]}
           </StatusBadge>
           {room.forkedFrom && (
@@ -673,8 +779,13 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
             </span>
           )}
           {bridge.binding && (
-            <StatusBadge dot tone={bridge.binding.status === 'broken' ? 'warning' : healthTone(bridge.connection?.health)} title={bridge.binding.lastError ?? bridge.connection?.health.detail}>
-              {bridge.connection ? PLATFORM_LABELS[bridge.connection.platform] : '群聊'} · {bridge.binding.status === 'broken' ? '异常' : bridge.connection ? healthLabels[bridge.connection.health.state] : '同步中'}
+            <StatusBadge
+              dot
+              tone={bridge.binding.status === 'broken' ? 'warning' : healthTone(bridge.connection?.health)}
+              title={bridge.binding.lastError ?? bridge.connection?.health.detail}
+            >
+              {bridge.connection ? PLATFORM_LABELS[bridge.connection.platform] : '群聊'} ·{' '}
+              {bridge.binding.status === 'broken' ? '异常' : bridge.connection ? healthLabels[bridge.connection.health.state] : '同步中'}
             </StatusBadge>
           )}
         </div>
@@ -692,22 +803,113 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
           )}
           {detailsToggle}
           <div className={styles.controlsWrap} ref={controls}>
-            <IconButton ref={moreRef} size="sm" className={styles.controlsToggle} label="讨论控制菜单" aria-expanded={controlsOpen} aria-controls="discussion-controls" onClick={() => setControlsOpen(!controlsOpen)}><Icon name="menu" /></IconButton>
+            <IconButton
+              ref={moreRef}
+              size="sm"
+              className={styles.controlsToggle}
+              label="讨论控制菜单"
+              aria-expanded={controlsOpen}
+              aria-controls="discussion-controls"
+              onClick={() => setControlsOpen(!controlsOpen)}
+            >
+              <Icon name="menu" />
+            </IconButton>
             <div id="discussion-controls" className={`${styles.controls} ${controlsOpen ? styles.controlsOpen : ''}`}>
-              <Button size="sm" type="button" variant="ghost" icon={<Icon name="fork" />} disabled={loading} title="复制当前阵容与上下文，分叉出平行房间推演另一套方案" onClick={() => openForkDialog()}>分叉推演</Button>
-              <Button size="sm" type="button" variant="ghost" icon={<Icon name="download" />} disabled={exporting || loading} onClick={() => void exportMarkdown()}>{exporting ? '导出中…' : '导出纪要'}</Button>
-              {(room.status === 'idle' || room.status === 'ended') && <Button size="sm" type="button" variant="primary" icon={<Icon name="play" />} disabled={Boolean(command) || loading || noModel} title={noModel ? '先在设置里选择讨论模型' : undefined} onClick={() => void control('start')}>{command === 'start' ? '正在开始…' : '开始讨论'}</Button>}
-              {room.status === 'running' && <><Button size="sm" type="button" icon={<Icon name="pause" />} disabled={Boolean(command)} onClick={() => void control('pause')}>暂停</Button><Button size="sm" type="button" variant="secondary" disabled={Boolean(command)} onClick={() => void control('converge')}>要求收敛</Button></>}
-              {room.status === 'paused' && <Button size="sm" type="button" variant="primary" icon={<Icon name="play" />} disabled={Boolean(command) || noModel} title={noModel ? '先在设置里选择讨论模型' : undefined} onClick={() => void control('resume')}>继续</Button>}
-              {(room.status === 'running' || room.status === 'paused') && <Button size="sm" type="button" variant="danger" disabled={Boolean(command)} onClick={() => void control('stop')}>结束</Button>}
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                icon={<Icon name="fork" />}
+                disabled={loading}
+                title="复制当前阵容与上下文，分叉出平行房间推演另一套方案"
+                onClick={() => openForkDialog()}
+              >
+                分叉推演
+              </Button>
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                icon={<Icon name="download" />}
+                disabled={exporting || loading}
+                onClick={() => void exportMarkdown()}
+              >
+                {exporting ? '导出中…' : '导出纪要'}
+              </Button>
+              {(room.status === 'idle' || room.status === 'ended') && (
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="primary"
+                  icon={<Icon name="play" />}
+                  disabled={Boolean(command) || loading || noModel}
+                  title={noModel ? '先在设置里选择讨论模型' : undefined}
+                  onClick={() => void control('start')}
+                >
+                  {command === 'start' ? '正在开始…' : '开始讨论'}
+                </Button>
+              )}
+              {room.status === 'running' && (
+                <>
+                  <Button
+                    size="sm"
+                    type="button"
+                    icon={<Icon name="pause" />}
+                    disabled={Boolean(command)}
+                    onClick={() => void control('pause')}
+                  >
+                    暂停
+                  </Button>
+                  <Button size="sm" type="button" variant="secondary" disabled={Boolean(command)} onClick={() => void control('converge')}>
+                    要求收敛
+                  </Button>
+                </>
+              )}
+              {room.status === 'paused' && (
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="primary"
+                  icon={<Icon name="play" />}
+                  disabled={Boolean(command) || noModel}
+                  title={noModel ? '先在设置里选择讨论模型' : undefined}
+                  onClick={() => void control('resume')}
+                >
+                  继续
+                </Button>
+              )}
+              {(room.status === 'running' || room.status === 'paused') && (
+                <Button size="sm" type="button" variant="danger" disabled={Boolean(command)} onClick={() => void control('stop')}>
+                  结束
+                </Button>
+              )}
               {(room.status === 'converging' || room.status === 'extracting') && <span className={styles.controlStatus}>正在收敛…</span>}
             </div>
           </div>
         </div>
       </header>
 
-      {modelError && <div className={styles.alertStrip}><InlineAlert tone="danger">{modelError} <Link to="/settings">去设置检查</Link></InlineAlert></div>}
-      {loadError && <div className={styles.alertStrip}><InlineAlert tone="danger" actions={<Button size="sm" onClick={() => void refresh()}>重新加载</Button>}>{loadError}</InlineAlert></div>}
+      {modelError && (
+        <div className={styles.alertStrip}>
+          <InlineAlert tone="danger">
+            {modelError} <Link to="/settings">去设置检查</Link>
+          </InlineAlert>
+        </div>
+      )}
+      {loadError && (
+        <div className={styles.alertStrip}>
+          <InlineAlert
+            tone="danger"
+            actions={
+              <Button size="sm" onClick={() => void refresh()}>
+                重新加载
+              </Button>
+            }
+          >
+            {loadError}
+          </InlineAlert>
+        </div>
+      )}
       {actionError && (
         <div className={styles.alertStrip}>
           <InlineAlert
@@ -721,7 +923,15 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
                   <Button size="sm" variant="secondary" onClick={() => void navigate('/usage')}>
                     去调整预算
                   </Button>
-                  <IconButton label="关闭提示" size="sm" variant="ghost" onClick={() => { setActionError(''); setBudgetExceededAction(null) }}>
+                  <IconButton
+                    label="关闭提示"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setActionError('')
+                      setBudgetExceededAction(null)
+                    }}
+                  >
                     <Icon name="x" />
                   </IconButton>
                 </>
@@ -736,17 +946,46 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
           </InlineAlert>
         </div>
       )}
-      {notice && <div className={styles.alertStrip}><InlineAlert tone="info">{notice}</InlineAlert></div>}
-      {summaryError && <div className={styles.alertStrip}><InlineAlert tone="danger" actions={<Button size="sm" onClick={() => setSummaryReload((value) => value + 1)}>重试</Button>}>前情提要加载失败：{summaryError}</InlineAlert></div>}
+      {notice && (
+        <div className={styles.alertStrip}>
+          <InlineAlert tone="info">{notice}</InlineAlert>
+        </div>
+      )}
+      {summaryError && (
+        <div className={styles.alertStrip}>
+          <InlineAlert
+            tone="danger"
+            actions={
+              <Button size="sm" onClick={() => setSummaryReload((value) => value + 1)}>
+                重试
+              </Button>
+            }
+          >
+            前情提要加载失败：{summaryError}
+          </InlineAlert>
+        </div>
+      )}
 
       <div className={styles.flow}>
-        <div ref={scroller} className={styles.messages} role="log" aria-label="讨论消息" aria-relevant="additions text" tabIndex={0} onWheel={(event) => {
-          if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) { following.current = false; setShowBottom(true) }
-        }} onScroll={(event) => {
-          const element = event.currentTarget
-          following.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 2
-          setShowBottom(!following.current)
-        }}>
+        <div
+          ref={scroller}
+          className={styles.messages}
+          role="log"
+          aria-label="讨论消息"
+          aria-relevant="additions text"
+          tabIndex={0}
+          onWheel={(event) => {
+            if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) {
+              following.current = false
+              setShowBottom(true)
+            }
+          }}
+          onScroll={(event) => {
+            const element = event.currentTarget
+            following.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 2
+            setShowBottom(!following.current)
+          }}
+        >
           <div className={styles.editorialColumn}>
             {/* H 元素融入讨论室：温润圆桌围坐席位舞台（随画布自然呈现，点击席位高亮并自动 @点名） */}
             <div className={styles.virtualTableBar} role="group" aria-label="圆桌在座岗位（点击可点名与聚焦）">
@@ -791,19 +1030,29 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
             {/* 方案 B 杂志大标题级议题锚点（零外框，纯粹排版层级） */}
             <div className={styles.topicHero}>
               <span className={styles.topicKicker}>议题主旨</span>
-              <h2 id="room-topic" className={styles.topicHeadline}>{room.topic || room.title}</h2>
+              <h2 id="room-topic" className={styles.topicHeadline}>
+                {room.topic || room.title}
+              </h2>
             </div>
 
             {summary && (
               <details key={summary.turnId} className={styles.summary}>
                 <summary>
                   前情提要（覆盖至第 {summary.upToSeq} 条发言）·{' '}
-                  <time dateTime={summary.updatedAt}>{new Date(summary.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</time>
+                  <time dateTime={summary.updatedAt}>
+                    {new Date(summary.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
+                  </time>
                   <span className={styles.summaryPreview}>
-                    {summary.text.split(/^##\s+.*$/m)[1]?.split('\n').find((line) => line.trim())?.replace(/^\s*[-*]\s+/, '')}
+                    {summary.text
+                      .split(/^##\s+.*$/m)[1]
+                      ?.split('\n')
+                      .find((line) => line.trim())
+                      ?.replace(/^\s*[-*]\s+/, '')}
                   </span>
                 </summary>
-                <div className={styles.summaryBody}><Markdown text={summary.text} /></div>
+                <div className={styles.summaryBody}>
+                  <Markdown text={summary.text} />
+                </div>
               </details>
             )}
 
@@ -811,7 +1060,11 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
             {!loading && messages.length === 0 && !draft && (
               <div className={styles.empty}>
                 <strong>圆桌席位已就绪</strong>
-                <p>{noModel ? '先前往「设置与连接」选好讨论模型，即可开启本轮交锋' : '点击右上角「开始讨论」，或点选上方在席岗位直接 @点名发问'}</p>
+                <p>
+                  {noModel
+                    ? '先前往「设置与连接」选好讨论模型，即可开启本轮交锋'
+                    : '点击右上角「开始讨论」，或点选上方在席岗位直接 @点名发问'}
+                </p>
               </div>
             )}
 
@@ -820,7 +1073,12 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
                 key={message.id}
                 message={message}
                 persona={message.senderId ? personaById.get(message.senderId) : undefined}
-                dimmed={Boolean(filterPersonaId && message.senderType === 'persona' && message.senderId !== filterPersonaId && message.kind !== 'convergence')}
+                dimmed={Boolean(
+                  filterPersonaId &&
+                  message.senderType === 'persona' &&
+                  message.senderId !== filterPersonaId &&
+                  message.kind !== 'convergence',
+                )}
                 canStart={(room.status === 'idle' || room.status === 'ended') && !loading && !command && !noModel}
                 starting={command === 'start'}
                 startBlockedHint={noModel ? '先在设置里配置讨论模型' : undefined}
@@ -843,17 +1101,24 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
 
             {room.status === 'ended' && latestTurn && (
               <p className={styles.turnEnd}>
-                本轮已收敛结束 · {latestTurn.endReason ? endReasons[latestTurn.endReason] : '完成'} · {latestTurn.steps} 步 · {latestTurn.tokens.toLocaleString('zh-CN')} tok
+                本轮已收敛结束 · {latestTurn.endReason ? endReasons[latestTurn.endReason] : '完成'} · {latestTurn.steps} 步 ·{' '}
+                {latestTurn.tokens.toLocaleString('zh-CN')} tok
               </p>
             )}
           </div>
         </div>
-        {showBottom && <Button size="sm" type="button" variant="secondary" className={styles.backBottom} onClick={scrollToBottom}>回到底部</Button>}
+        {showBottom && (
+          <Button size="sm" type="button" variant="secondary" className={styles.backBottom} onClick={scrollToBottom}>
+            回到底部
+          </Button>
+        )}
       </div>
 
       {/* 方案 B 温润轻盈悬浮胶囊输入岛 */}
       <form className={styles.composer} onSubmit={(event) => void send(event)}>
-        <label className={styles.srOnly} htmlFor="discussion-input">补充想法</label>
+        <label className={styles.srOnly} htmlFor="discussion-input">
+          补充想法
+        </label>
         <input
           ref={imageInputRef}
           type="file"
@@ -868,7 +1133,12 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
         />
         <div
           className={`${styles.composerCard} ${dragActive ? styles.composerDropActive : ''}`}
-          onDragOver={(e) => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) { e.preventDefault(); setDragActive(true) } }}
+          onDragOver={(e) => {
+            if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) {
+              e.preventDefault()
+              setDragActive(true)
+            }
+          }}
           onDragLeave={() => setDragActive(false)}
           onDrop={handleDrop}
         >
@@ -877,7 +1147,9 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
               {pendingImages.map((img) => (
                 <div key={img.key} className={styles.draftImageItem}>
                   <img src={img.dataUrl} alt={img.name} className={styles.draftImagePreview} />
-                  <span className={styles.draftImageName} title={img.name}>{img.name}</span>
+                  <span className={styles.draftImageName} title={img.name}>
+                    {img.name}
+                  </span>
                   <button
                     type="button"
                     className={styles.draftImageRemove}
@@ -899,7 +1171,10 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
                   role="option"
                   aria-selected={idx === mentionIndex}
                   className={`${styles.mentionItem} ${idx === mentionIndex ? styles.mentionItemActive : ''}`}
-                  onMouseDown={(e) => { e.preventDefault(); pickMention(p) }}
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    pickMention(p)
+                  }}
                   onMouseEnter={() => setMentionIndex(idx)}
                 >
                   <span className={styles.mentionDot} style={{ backgroundColor: personaColor(p.id) }} aria-hidden="true" />
@@ -916,26 +1191,66 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
             id="discussion-input"
             rows={1}
             maxLength={20000}
-            placeholder={roomRoster.length > 0 ? '点击上方圆桌成员自动 @点名插话，可直接 Ctrl+V 粘贴截图…' : '写下你的想法或粘贴截图，随时加入讨论…'}
+            placeholder={
+              roomRoster.length > 0 ? '点击上方圆桌成员自动 @点名插话，可直接 Ctrl+V 粘贴截图…' : '写下你的想法或粘贴截图，随时加入讨论…'
+            }
             value={input}
             onPaste={handlePaste}
-            onChange={(event) => { setInput(event.target.value); setBindingCommand(null); syncMention(event.target.value, event.target.selectionStart) }}
+            onChange={(event) => {
+              setInput(event.target.value)
+              setBindingCommand(null)
+              syncMention(event.target.value, event.target.selectionStart)
+            }}
             onClick={(event) => syncMention(event.currentTarget.value, event.currentTarget.selectionStart)}
-            onCompositionStart={() => { composing.current = true }}
-            onCompositionEnd={(event) => { composing.current = false; syncMention(event.currentTarget.value, event.currentTarget.selectionStart) }}
+            onCompositionStart={() => {
+              composing.current = true
+            }}
+            onCompositionEnd={(event) => {
+              composing.current = false
+              syncMention(event.currentTarget.value, event.currentTarget.selectionStart)
+            }}
             onKeyDown={(event) => {
               if (mentionCandidates.length > 0 && !event.nativeEvent.isComposing && !composing.current) {
-                if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); setMentionIndex((i) => (i + 1) % mentionCandidates.length); return }
-                if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); setMentionIndex((i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length); return }
-                if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey)) { event.preventDefault(); pickMention(mentionCandidates[mentionIndex] ?? mentionCandidates[0]!); return }
-                if (event.key === 'Escape') { event.preventDefault(); setMentionRange(null); return }
+                if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+                  event.preventDefault()
+                  setMentionIndex((i) => (i + 1) % mentionCandidates.length)
+                  return
+                }
+                if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+                  event.preventDefault()
+                  setMentionIndex((i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length)
+                  return
+                }
+                if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey)) {
+                  event.preventDefault()
+                  pickMention(mentionCandidates[mentionIndex] ?? mentionCandidates[0]!)
+                  return
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setMentionRange(null)
+                  return
+                }
               }
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229) { event.preventDefault(); void send() }
+              if (
+                event.key === 'Enter' &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing &&
+                !composing.current &&
+                event.keyCode !== 229
+              ) {
+                event.preventDefault()
+                void send()
+              }
             }}
           />
           <div className={styles.composerFoot}>
             <div className={styles.inputActions}>
-              {roomRoster.length > 0 && <button type="button" className={styles.composerToolBtn} onClick={triggerAtButton}>@ 点名</button>}
+              {roomRoster.length > 0 && (
+                <button type="button" className={styles.composerToolBtn} onClick={triggerAtButton}>
+                  @ 点名
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.composerToolBtn}
@@ -945,7 +1260,11 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
               >
                 🖼 截图{pendingImages.length > 0 ? ` (${pendingImages.length}/${MAX_IMAGES_COUNT})` : ''}
               </button>
-              {room.workspace && <button type="button" className={styles.composerToolBtn} onClick={() => setAttaching(true)}>📎 附加文件</button>}
+              {room.workspace && (
+                <button type="button" className={styles.composerToolBtn} onClick={() => setAttaching(true)}>
+                  📎 附加文件
+                </button>
+              )}
             </div>
             <div className={styles.composerRight}>
               <span className={styles.inputHint}>{statusHint}</span>
@@ -957,20 +1276,53 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
         </div>
         {bindingCommand && (
           <div className={styles.bindingAlertWrap}>
-            <InlineAlert tone="warning" actions={<><Button size="sm" onClick={() => void navigator.clipboard.writeText(bindingCommand).then(() => onToast('已复制，到飞书 / 企业微信里 @机器人 后粘贴发送')).catch((cause: unknown) => onToast(describeError(cause), 'error'))}>复制指令</Button><Button size="sm" disabled={sending} onClick={() => void send(undefined, true)}>仍然作为想法发送</Button></>}>
+            <InlineAlert
+              tone="warning"
+              actions={
+                <>
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      void navigator.clipboard
+                        .writeText(bindingCommand)
+                        .then(() => onToast('已复制，到飞书 / 企业微信里 @机器人 后粘贴发送'))
+                        .catch((cause: unknown) => onToast(describeError(cause), 'error'))
+                    }
+                  >
+                    复制指令
+                  </Button>
+                  <Button size="sm" disabled={sending} onClick={() => void send(undefined, true)}>
+                    仍然作为想法发送
+                  </Button>
+                </>
+              }
+            >
               这是群聊绑定指令，要在飞书 / 企业微信里 @机器人 发送，发在这里不会绑定。
             </InlineAlert>
           </div>
         )}
       </form>
 
-      {attaching && room.workspace && <WorkspaceFilePicker roomId={roomId} open={attaching} onClose={() => setAttaching(false)} onAttached={(msg, count) => { acceptMessage(msg); scrollToBottom(); onToast(`已附加 ${count} 个工作区文件`) }} />}
+      {attaching && room.workspace && (
+        <WorkspaceFilePicker
+          roomId={roomId}
+          open={attaching}
+          onClose={() => setAttaching(false)}
+          onAttached={(msg, count) => {
+            acceptMessage(msg)
+            scrollToBottom()
+            onToast(`已附加 ${count} 个工作区文件`)
+          }}
+        />
+      )}
       {forkDialog && (
         <Dialog
           open
           title="分叉平行推演室"
           description="完整继承本房间的参会岗位阵容、工作区与历史讨论上下文，克隆出独立分支推演另一套备选方案。"
-          onClose={() => { if (!forking) setForkDialog(null) }}
+          onClose={() => {
+            if (!forking) setForkDialog(null)
+          }}
         >
           <form className={styles.forkForm} onSubmit={(e) => void submitFork(e)}>
             <Field label="新分叉讨论室标题">
@@ -982,10 +1334,7 @@ function DiscussionRoom({ roomId, ws, visible = true, detailsToggle, onReviewTas
               />
             </Field>
             <Field label="历史上下文截断节点">
-              <Select
-                value={forkDialog.baseline}
-                onChange={(e) => setForkDialog({ ...forkDialog, baseline: e.target.value })}
-              >
+              <Select value={forkDialog.baseline} onChange={(e) => setForkDialog({ ...forkDialog, baseline: e.target.value })}>
                 <option value="latest">继承当前全部发言（共 {messages.length} 条）</option>
                 {forkDialog.upToSeq !== undefined && forkDialog.baseline === `seq:${forkDialog.upToSeq}` && (
                   <option value={`seq:${forkDialog.upToSeq}`}>截断至所选备忘录节点（前 {forkDialog.upToSeq} 条发言）</option>

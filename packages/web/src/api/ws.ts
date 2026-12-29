@@ -92,13 +92,17 @@ export function connectWs() {
     },
     onBatch(handler: (events: ServerEvent[]) => void) {
       batchHandlers.add(handler)
-      return () => { batchHandlers.delete(handler) }
+      return () => {
+        batchHandlers.delete(handler)
+      }
     },
     status$: {
       getSnapshot: () => status,
       subscribe(listener: () => void) {
         statusListeners.add(listener)
-        return () => { statusListeners.delete(listener) }
+        return () => {
+          statusListeners.delete(listener)
+        }
       },
     },
     close() {

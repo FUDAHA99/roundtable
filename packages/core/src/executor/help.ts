@@ -5,7 +5,7 @@ export const HELP_MARKER = '【需要你回答】'
 /** 给任务说明用的约束条目 */
 export const HELP_INSTRUCTION = `- 如果缺少只有人能提供的信息（凭据、取舍、业务规则）而无法继续，不要猜。停下来，在最后一条消息里以 ${HELP_MARKER} 开头，逐条列出问题，然后结束。`
 
-const MARKER_RE = /^\s*[【\[]\s*需要你回答\s*[】\]]\s*[:：]?\s*/u
+const MARKER_RE = /^\s*[【[]\s*需要你回答\s*[】\]]\s*[:：]?\s*/u
 
 /** 最后一条消息是否是求助；是则返回问题原文（去掉标记），否则 undefined */
 export function detectHelpRequest(summary: string | undefined): string | undefined {
@@ -18,5 +18,13 @@ export function detectHelpRequest(summary: string | undefined): string | undefin
 
 /** 用户回答后追加给 agent 的指令 */
 export function composeAnswerInstruction(questions: string, answer: string): string {
-  return [`你上次停下来提出了以下问题：`, questions.trim(), '', '我的回答：', answer.trim(), '', '请据此继续完成任务；如果还有只有人能回答的问题，同样以标记开头列出。'].join('\n')
+  return [
+    `你上次停下来提出了以下问题：`,
+    questions.trim(),
+    '',
+    '我的回答：',
+    answer.trim(),
+    '',
+    '请据此继续完成任务；如果还有只有人能回答的问题，同样以标记开头列出。',
+  ].join('\n')
 }

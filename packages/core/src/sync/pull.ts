@@ -88,7 +88,11 @@ async function readList<T>(runner: MulticaRunner, args: string[], keys: string[]
   if (raw === null || Array.isArray(raw)) return asList<T>(raw, ...keys)
   const rec = asRecord(raw)
   if (!rec) {
-    throw new MulticaCliError(`${args.slice(0, 3).join(' ')} 返回的不是数组也不是对象（${typeof raw}）`, 'parse_error', JSON.stringify(raw)?.slice(0, 500))
+    throw new MulticaCliError(
+      `${args.slice(0, 3).join(' ')} 返回的不是数组也不是对象（${typeof raw}）`,
+      'parse_error',
+      JSON.stringify(raw)?.slice(0, 500),
+    )
   }
   if (!keys.some((k) => Array.isArray(rec[k]))) {
     throw new MulticaCliError(
@@ -114,7 +118,9 @@ function checkShape(list: unknown[], usable: (x: unknown) => boolean, command: s
       JSON.stringify(list[0])?.slice(0, 500),
     )
   }
-  warnings.push(`${command} 有 ${bad.length}/${list.length} 条没有${field}字段（首条缺失项的顶层字段：${keysOf(bad[0])}），这些条目每次同步都会重复播报`)
+  warnings.push(
+    `${command} 有 ${bad.length}/${list.length} 条没有${field}字段（首条缺失项的顶层字段：${keysOf(bad[0])}），这些条目每次同步都会重复播报`,
+  )
 }
 
 /** issue get 的 status；顶层没有就看 {issue: {...}}；都没有则抛 parse_error 并列出顶层字段，方便对照 CLI 输出 */
@@ -160,7 +166,11 @@ async function pullComments(runner: MulticaRunner, issueId: string, cursor: Curs
   const times = fresh.map((c) => ms(c.created_at)).filter((t) => !Number.isNaN(t))
   if (times.length) {
     const newMax = Math.max(...times)
-    const idsAt = (t: number) => list.filter((c) => ms(c.created_at) === t).map(idOf).filter((id): id is string => id !== undefined)
+    const idsAt = (t: number) =>
+      list
+        .filter((c) => ms(c.created_at) === t)
+        .map(idOf)
+        .filter((id): id is string => id !== undefined)
     if (Number.isNaN(since) || newMax > since) {
       cursor.lastCommentAt = fresh.find((c) => ms(c.created_at) === newMax)!.created_at
       setIds(cursor, idsAt(newMax))
@@ -194,7 +204,9 @@ function pickLatest(runs: AgentTask[]): AgentTask | undefined {
   const times = runs.map((r) => ms(asRecord(r)?.created_at))
   if (times.some(Number.isNaN)) return runs[0]
   let best = 0
-  times.forEach((t, i) => { if (t > times[best]) best = i })
+  times.forEach((t, i) => {
+    if (t > times[best]) best = i
+  })
   return runs[best]
 }
 
@@ -220,7 +232,13 @@ function summarizeRun(task: AgentTask): RunSummary {
  * 同一个 run：带 --since <lastRunSeq>，只前进 seq。换了 run：不带 --since 全量拉，seq 从新 run 重新计。
  * 失败或形状对不上：记警告，run 游标完全不动，下次同步原样重试。
  */
-async function pullRunMessages(runner: MulticaRunner, issueId: string, run: RunSummary, cursor: Cursor, warnings: string[]): Promise<RunMessage[]> {
+async function pullRunMessages(
+  runner: MulticaRunner,
+  issueId: string,
+  run: RunSummary,
+  cursor: Cursor,
+  warnings: string[],
+): Promise<RunMessage[]> {
   const sameRun = cursor.lastRunId === run.id
   const args = ['issue', 'run-messages', run.id, '--issue', issueId]
   if (sameRun && cursor.lastRunSeq !== undefined) args.push('--since', String(cursor.lastRunSeq))

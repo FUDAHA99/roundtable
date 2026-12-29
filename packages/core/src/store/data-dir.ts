@@ -589,7 +589,10 @@ export class DataDir {
     // 链上的失败不影响后来者
     this.appendChains.set(
       roomId,
-      next.catch(() => undefined),
+      next.then(
+        () => undefined,
+        () => undefined,
+      ),
     )
     return next
   }
@@ -616,7 +619,10 @@ export class DataDir {
     })
     this.appendChains.set(
       roomId,
-      next.catch(() => undefined),
+      next.then(
+        () => undefined,
+        () => undefined,
+      ),
     )
     return next
   }
@@ -722,10 +728,7 @@ export class DataDir {
     return join(this.attachmentsDir(roomId), `${att.id}.${this.attachmentExt(att.mime)}`)
   }
 
-  async saveAttachment(
-    roomId: string,
-    input: { name: string; mime: string; data: Buffer; id?: string },
-  ): Promise<MessageAttachment> {
+  async saveAttachment(roomId: string, input: { name: string; mime: string; data: Buffer; id?: string }): Promise<MessageAttachment> {
     if (!(ALLOWED_IMAGE_MIMES as readonly string[]).includes(input.mime)) {
       throw new Error('只支持 PNG、JPG、WebP 格式图片')
     }

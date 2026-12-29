@@ -36,7 +36,12 @@ export async function sendNotification(def: NotifierDefinition, text: string, de
   const ac = new AbortController()
   const timer = setTimeout(() => ac.abort(), deps.timeoutMs ?? 10_000)
   try {
-    const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(notificationBody(def.type, text)), signal: ac.signal })
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(notificationBody(def.type, text)),
+      signal: ac.signal,
+    })
     return res.ok ? { ok: true, status: res.status } : { ok: false, status: res.status, error: `HTTP ${res.status}` }
   } catch (e) {
     return { ok: false, error: (e as Error).name === 'AbortError' ? '发送超时' : (e as Error).message }

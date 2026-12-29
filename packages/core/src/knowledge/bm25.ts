@@ -37,7 +37,7 @@ export class Bm25Index {
     this.totalLength += tokens.length
     for (const [term, tf] of terms) {
       let posting = this.postings.get(term)
-      if (!posting) this.postings.set(term, posting = new Map())
+      if (!posting) this.postings.set(term, (posting = new Map()))
       posting.set(index, tf)
     }
   }
@@ -64,8 +64,12 @@ export class Bm25Index {
     return count
   }
 
-  has(id: string): boolean { return this.ids.has(id) }
-  get size(): number { return this.ids.size }
+  has(id: string): boolean {
+    return this.ids.has(id)
+  }
+  get size(): number {
+    return this.ids.size
+  }
 
   /** 标准 BM25；查询词去重，零分不返回，同分按文档顺序稳定排列。 */
   search(query: string, limit = 10): SearchHit[] {
@@ -77,13 +81,15 @@ export class Bm25Index {
       if (!posting) continue
       const idf = Math.log(1 + (this.size - posting.size + 0.5) / (posting.size + 0.5))
       for (const [index, tf] of posting) {
-        const norm = this.k1 * (1 - this.b + this.b * this.docs[index]!.len / avgLength)
-        scores.set(index, (scores.get(index) ?? 0) + idf * tf * (this.k1 + 1) / (tf + norm))
+        const norm = this.k1 * (1 - this.b + (this.b * this.docs[index]!.len) / avgLength)
+        scores.set(index, (scores.get(index) ?? 0) + (idf * tf * (this.k1 + 1)) / (tf + norm))
       }
     }
-    return [...scores].filter(([, score]) => score > 0)
+    return [...scores]
+      .filter(([, score]) => score > 0)
       .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-      .slice(0, limit).map(([index, score]) => ({ id: this.docs[index]!.id, score }))
+      .slice(0, limit)
+      .map(([index, score]) => ({ id: this.docs[index]!.id, score }))
   }
 
   /** 压实删除留下的空洞，并将倒排表中的文档编号同步重排。 */
@@ -95,9 +101,9 @@ export class Bm25Index {
       indices.set(index, docs.length)
       docs.push({ id: doc.id, len: doc.len })
     })
-    const postings = Object.fromEntries([...this.postings].map(([term, posting]) => [
-      term, [...posting].map(([index, tf]) => [indices.get(index)!, tf] as [number, number]),
-    ]))
+    const postings = Object.fromEntries(
+      [...this.postings].map(([term, posting]) => [term, [...posting].map(([index, tf]) => [indices.get(index)!, tf] as [number, number])]),
+    )
     return { version: 1, k1: this.k1, b: this.b, docs, postings }
   }
 

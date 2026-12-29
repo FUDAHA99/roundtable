@@ -16,8 +16,7 @@ import { SettingsStore } from '../src/settings.js'
 import { Broadcaster } from '../src/ws.js'
 
 // 1x1 透明 PNG
-const TINY_PNG_B64 =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+const TINY_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
 test('生产抗压 1：常规 API 超过 1MB 返回 413 payload_too_large，图片附件大包通道（≤30MB）正常放行', async () => {
   // 1a. Hono 流式与 Content-Length 双路径验证：常规接口 >1MB 即返回 413 payload_too_large
@@ -335,7 +334,10 @@ test('生产抗压 5：pruneDiscardedTags 按 keepDiscardedDays 自动清理过�
   const removed = await pruneDiscardedTags(ws, 30, now)
   assert.deepEqual(removed, [oldTag])
 
-  const remaining = (await runGit(ws, ['tag', '-l'])).split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+  const remaining = (await runGit(ws, ['tag', '-l']))
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
   assert.ok(!remaining.includes(oldTag), '超过 30 天的丢弃标签应已清理')
   assert.ok(remaining.includes(freshTag), '5 天内的丢弃标签应保留')
   assert.ok(remaining.includes('v1.0.0'), '非 roundtable/discarded 业务标签绝不触碰')
@@ -379,10 +381,16 @@ test('生产抗压 6：DataDir 房间与消息 LRU 缓存在容量淘汰、拷�
   assert.deepEqual(data.cachedMessageRoomIds(), ['r1', 'r3'])
 
   // 被淘汰的 r2 再次读取与继续追加时从磁盘透明恢复，seq 连续不丢
-  assert.deepEqual((await data.readMessages('r2')).map((m) => m.content), ['r2-m1'])
+  assert.deepEqual(
+    (await data.readMessages('r2')).map((m) => m.content),
+    ['r2-m1'],
+  )
   const r2m2 = await data.appendMessage('r2', { roomId: 'r2', senderType: 'user', senderName: '你', content: 'r2-m2' })
   assert.equal(r2m2.seq, 2)
-  assert.deepEqual((await data.readMessages('r2', 1)).map((m) => m.content), ['r2-m2'])
+  assert.deepEqual(
+    (await data.readMessages('r2', 1)).map((m) => m.content),
+    ['r2-m2'],
+  )
 
   // 删除房间同步清空房间缓存与消息缓存
   await data.deleteRoom('r2')

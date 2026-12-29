@@ -17,7 +17,16 @@ const prompts: PromptBuilders = {
 }
 
 const persona = (id: string, name: string): Persona => ({
-  id, name, title: '工程师', department: 'engineering', responsibilities: [], concerns: [], style: '', authority: 'advise', createdAt: at, updatedAt: at,
+  id,
+  name,
+  title: '工程师',
+  department: 'engineering',
+  responsibilities: [],
+  concerns: [],
+  style: '',
+  authority: 'advise',
+  createdAt: at,
+  updatedAt: at,
 })
 
 test('引擎的知识库钩子：检索文本拼进系统提示词，引用记到消息上；检索抛错不影响发言', async () => {
@@ -25,14 +34,25 @@ test('引擎的知识库钩子：检索文本拼进系统提示词，引用记�
   await dir.init()
   await dir.savePersona(persona('a', '甲'))
   const room: Room = {
-    id: 'r1', title: '会', topic: '登录超时', personaIds: ['a'], mode: 'round_robin',
-    budget: { maxSteps: 4, maxStepsPerPersona: 4, rounds: 2, contextChars: 24_000 }, status: 'idle', createdAt: at, updatedAt: at,
+    id: 'r1',
+    title: '会',
+    topic: '登录超时',
+    personaIds: ['a'],
+    mode: 'round_robin',
+    budget: { maxSteps: 4, maxStepsPerPersona: 4, rounds: 2, contextChars: 24_000 },
+    status: 'idle',
+    createdAt: at,
+    updatedAt: at,
   }
   await dir.saveRoom(room)
   const requests: StreamRequest[] = []
   const llm: LlmClient = {
-    async chatJson() { throw new Error('no') },
-    async chatText() { throw new Error('no') },
+    async chatJson() {
+      throw new Error('no')
+    },
+    async chatText() {
+      throw new Error('no')
+    },
     async ping() {},
     async chatStream(req): Promise<StreamResult> {
       requests.push(req)
@@ -43,11 +63,18 @@ test('引擎的知识库钩子：检索文本拼进系统提示词，引用记�
   const queries: string[] = []
   let calls = 0
   const engine = new RoomEngine({
-    data: dir, llm, prompts, retryDelayMs: 0,
+    data: dir,
+    llm,
+    prompts,
+    retryDelayMs: 0,
     retrieve: async ({ room: r, history }) => {
       calls++
       queries.push([r.topic, ...history.map((m) => m.content)].join('|'))
-      if (calls === 1) return { text: '相关资料\n[1] 手册 › 登录 › 超时\n网关等 30 秒', refs: [{ chunkId: 's1::text#0', sourceId: 's1', sourceName: '手册', heading: '登录 › 超时' }] }
+      if (calls === 1)
+        return {
+          text: '相关资料\n[1] 手册 › 登录 › 超时\n网关等 30 秒',
+          refs: [{ chunkId: 's1::text#0', sourceId: 's1', sourceName: '手册', heading: '登录 › 超时' }],
+        }
       throw new Error('索引坏了')
     },
   })

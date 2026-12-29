@@ -51,7 +51,8 @@
   font-size: 11.5px;
 }
 
-.headerActions, .actions {
+.headerActions,
+.actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -65,7 +66,7 @@
   border: 0;
   border-radius: var(--radius-md);
   background: var(--success);
-  color: #FFFFFF;
+  color: #ffffff;
   font-size: var(--type-caption);
   font-weight: var(--weight-strong);
   box-shadow: var(--shadow-xs);
@@ -114,8 +115,12 @@
   color: var(--text);
 }
 
-.summaryFull p { margin: 0 0 6px; }
-.summaryFull p:last-child { margin-bottom: 0; }
+.summaryFull p {
+  margin: 0 0 6px;
+}
+.summaryFull p:last-child {
+  margin-bottom: 0;
+}
 
 .inlineLinkBtn {
   flex: none;
@@ -268,7 +273,9 @@
   outline: 1px solid var(--accent);
 }
 
-.modified { color: var(--info); }
+.modified {
+  color: var(--info);
+}
 
 .diff {
   flex: 1;
@@ -305,10 +312,19 @@
   border-bottom: 1px solid var(--border);
 }
 
-.addition { background: var(--diff-add); }
-.deletion { background: var(--diff-remove); }
-.hunk { color: var(--muted); background: var(--surface-inset); }
-.context { color: var(--text); }
+.addition {
+  background: var(--diff-add);
+}
+.deletion {
+  background: var(--diff-remove);
+}
+.hunk {
+  color: var(--muted);
+  background: var(--surface-inset);
+}
+.context {
+  color: var(--text);
+}
 
 .truncated {
   margin: 0;
@@ -635,11 +651,33 @@
 }
 
 @media (max-width: 768px) {
-  .header, .footer { padding: 10px 12px; }
-  .header { max-height: 52%; }
-  .footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-  .line, .filePillsBar, .deliverableToolbar, .deliverableContent { padding-left: 12px; padding-right: 12px; }
-  .filePillsBar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .filePillsBar::-webkit-scrollbar { display: none; }
-  .continueInput, .compactInput { font-size: 16px !important; }
+  .header,
+  .footer {
+    padding: 10px 12px;
+  }
+  .header {
+    max-height: 52%;
+  }
+  .footer {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .line,
+  .filePillsBar,
+  .deliverableToolbar,
+  .deliverableContent {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .filePillsBar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .filePillsBar::-webkit-scrollbar {
+    display: none;
+  }
+  .continueInput,
+  .compactInput {
+    font-size: 16px !important;
+  }
 }

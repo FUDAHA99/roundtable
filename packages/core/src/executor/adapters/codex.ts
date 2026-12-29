@@ -11,9 +11,7 @@ export const codexAdapter: ExecutorAdapter = {
 
   buildCommand(input, entry) {
     // Codex 0.155.1：`-s` 与 `--approve-for-me` 互斥（真机 exit 2），沙箱档只传 workspace-write
-    const permissions = input.policy === 'sandbox'
-      ? ['-s', 'workspace-write']
-      : ['-s', 'danger-full-access']
+    const permissions = input.policy === 'sandbox' ? ['-s', 'workspace-write'] : ['-s', 'danger-full-access']
     const output = ['--json', '-o', input.lastMessageFile, '--skip-git-repo-check']
     // Codex 0.155.1 的 resume 不接受目录和权限选项，必须放在父命令 exec 上。
     const args = input.resume
@@ -66,8 +64,9 @@ export const codexAdapter: ExecutorAdapter = {
             return events
           }
           case 'file_change': {
-            if (!Array.isArray(item.changes) || !item.changes.every(change => isRecord(change) && typeof change.path === 'string')) return raw
-            return [{ type: 'tool_use', tool: 'file_change', input: oneLine(item.changes.map(change => change.path)) }]
+            if (!Array.isArray(item.changes) || !item.changes.every((change) => isRecord(change) && typeof change.path === 'string'))
+              return raw
+            return [{ type: 'tool_use', tool: 'file_change', input: oneLine(item.changes.map((change) => change.path)) }]
           }
           case 'reasoning':
             return []
@@ -87,7 +86,7 @@ export const codexAdapter: ExecutorAdapter = {
     try {
       summary = (await readFile(lastMessageFile)).trim()
     } catch {
-      summary = [...events].reverse().find(event => event.type === 'text')?.text ?? ''
+      summary = [...events].reverse().find((event) => event.type === 'text')?.text ?? ''
     }
     return { summary, agentSessionId: state.agentSessionId }
   },

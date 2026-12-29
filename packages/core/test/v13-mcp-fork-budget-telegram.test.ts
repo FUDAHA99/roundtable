@@ -48,10 +48,10 @@ describe('v1.3: 远程 HTTP/SSE MCP、单工具讨论白名单与五家 CLI 透�
       seenSessions.push(headers.get('mcp-session-id'))
       const body = JSON.parse(String(init?.body ?? '{}')) as { id?: number; method: string; params?: Record<string, unknown> }
       if (body.method === 'initialize') {
-        return new Response(
-          JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { protocolVersion: '2025-03-26', capabilities: {} } }),
-          { status: 200, headers: { 'content-type': 'application/json', 'mcp-session-id': 'sess-abc-123' } },
-        )
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { protocolVersion: '2025-03-26', capabilities: {} } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json', 'mcp-session-id': 'sess-abc-123' },
+        })
       }
       if (body.method === 'notifications/initialized') {
         return new Response('', { status: 202 })
@@ -65,7 +65,11 @@ describe('v1.3: 远程 HTTP/SSE MCP、单工具讨论白名单与五家 CLI 透�
               id: body.id,
               result: {
                 tools: [
-                  { name: 'search_issues', description: '只读搜索 Issue', inputSchema: { type: 'object', properties: { q: { type: 'string' } } } },
+                  {
+                    name: 'search_issues',
+                    description: '只读搜索 Issue',
+                    inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+                  },
                   { name: 'merge_pull_request', description: '危险写操作合并 PR', inputSchema: { type: 'object', properties: {} } },
                 ],
               },
@@ -177,7 +181,16 @@ describe('v1.3: 远程 HTTP/SSE MCP、单工具讨论白名单与五家 CLI 透�
   it('五家编码 CLI（Claude / Codex / Qwen / OpenCode / Gemini）均支持本地与远程 MCP 透传', () => {
     const servers: ResolvedMcpServer[] = [
       { id: '1', name: 'local-fs', transport: 'stdio', command: 'npx', args: ['-y', 'mcp-fs'], env: { K: 'V' } },
-      { id: '2', name: 'remote-linear', transport: 'http', command: '', args: [], url: 'https://mcp.linear.app/sse', headers: { Authorization: 'Bearer tok' }, env: {} },
+      {
+        id: '2',
+        name: 'remote-linear',
+        transport: 'http',
+        command: '',
+        args: [],
+        url: 'https://mcp.linear.app/sse',
+        headers: { Authorization: 'Bearer tok' },
+        env: {},
+      },
     ]
     const claude = JSON.parse(claudeMcpArgs(servers)[1]!) as { mcpServers: Record<string, Record<string, unknown>> }
     assert.equal(claude.mcpServers['local-fs']?.command, 'npx')
@@ -221,7 +234,16 @@ describe('v1.3: 圆桌分叉平行推演与每日 Token 预算熔断护栏', () 
           updatedAt: now,
         }),
       )
-      await data.saveTurn({ id: 't1', roomId: 'room-src', startedAt: now, endedAt: now, endReason: 'converged', steps: 2, moderatorCalls: 1, tokens: 1200 })
+      await data.saveTurn({
+        id: 't1',
+        roomId: 'room-src',
+        startedAt: now,
+        endedAt: now,
+        endReason: 'converged',
+        steps: 2,
+        moderatorCalls: 1,
+        tokens: 1200,
+      })
       const att = await data.saveAttachment('room-src', {
         id: 'arch-png',
         name: 'arch.png',
@@ -246,7 +268,16 @@ describe('v1.3: 圆桌分叉平行推演与每日 Token 预算熔断护栏', () 
         content: '第一轮结论：先比较成本。',
       })
       // 第二轮消息（分叉到 t1 时不应带入）
-      await data.saveTurn({ id: 't2', roomId: 'room-src', startedAt: now, endedAt: now, endReason: 'converged', steps: 1, moderatorCalls: 0, tokens: 600 })
+      await data.saveTurn({
+        id: 't2',
+        roomId: 'room-src',
+        startedAt: now,
+        endedAt: now,
+        endReason: 'converged',
+        steps: 1,
+        moderatorCalls: 0,
+        tokens: 600,
+      })
       await data.appendMessage('room-src', {
         roomId: 'room-src',
         turnId: 't2',
@@ -381,16 +412,22 @@ describe('v1.3: Telegram 零门槛控场适配器与知识库源码符号级切�
             { status: 200 },
           )
         }
-        return new Response(JSON.stringify({ ok: false, error_code: 409, description: 'Conflict: terminated by other getUpdates request' }), {
-          status: 409,
-        })
+        return new Response(
+          JSON.stringify({ ok: false, error_code: 409, description: 'Conflict: terminated by other getUpdates request' }),
+          {
+            status: 409,
+          },
+        )
       }
       if (url.endsWith('/sendMessage')) {
         const payload = JSON.parse(String(init?.body ?? '{}')) as { chat_id: string; text: string }
         if (payload.chat_id === 'rate-limit-chat') {
-          return new Response(JSON.stringify({ ok: false, error_code: 429, description: 'Too Many Requests', parameters: { retry_after: 3 } }), {
-            status: 429,
-          })
+          return new Response(
+            JSON.stringify({ ok: false, error_code: 429, description: 'Too Many Requests', parameters: { retry_after: 3 } }),
+            {
+              status: 429,
+            },
+          )
         }
         return new Response(JSON.stringify({ ok: true, result: { message_id: 777 } }), { status: 200 })
       }
@@ -408,7 +445,9 @@ describe('v1.3: Telegram 零门槛控场适配器与知识库源码符号级切�
       updatedAt: '2026-12-28T00:00:00.000Z',
     }
     const factory = telegramAdapterFactory({ fetchImpl: fakeTgFetch, pollTimeoutSec: 1, reconnectBaseMs: 20 })
-    const adapter = await factory(conn, async (name) => (name === 'TELEGRAM_BOT_TOKEN' ? '99001:ABCDEFGHIJKLMNOPQRSTUVWXYZ123456' : undefined))
+    const adapter = await factory(conn, async (name) =>
+      name === 'TELEGRAM_BOT_TOKEN' ? '99001:ABCDEFGHIJKLMNOPQRSTUVWXYZ123456' : undefined,
+    )
 
     await adapter.connect({
       onMessage: async (m) => {

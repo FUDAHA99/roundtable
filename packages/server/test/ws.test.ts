@@ -56,7 +56,10 @@ test('真实端口：本地令牌换 Cookie，WS 订阅房间后只收到该房�
     running.broadcaster.emit({ type: 'server:notice', text: '全体' })
     await new Promise((r) => setTimeout(r, 120))
 
-    assert.ok(received.some((m) => (m as { type: string }).type === 'pong'), '收到 pong')
+    assert.ok(
+      received.some((m) => (m as { type: string }).type === 'pong'),
+      '收到 pong',
+    )
     const batches = received.filter((m) => (m as { type: string }).type === 'batch') as Array<{ events: Array<Record<string, unknown>> }>
     const events = batches.flatMap((b) => b.events)
     assert.deepEqual(

@@ -31,7 +31,10 @@ test('公司 CRUD：列表、新建（导入预置）、改名、删除需输入
   assert.equal((await req(`/api/companies/${second.id}`)).status, 404)
   assert.equal((await req(`/api/companies/${second.id}/rooms`)).status, 404)
   assert.equal((await (await req(`/api/companies/${second.id}/rooms`)).json()).code, 'company_not_found')
-  assert.ok((await readdir(join(dir, 'trash'))).some((n) => n.startsWith(second.id)), '删除的公司挪进 trash')
+  assert.ok(
+    (await readdir(join(dir, 'trash'))).some((n) => n.startsWith(second.id)),
+    '删除的公司挪进 trash',
+  )
   assert.equal(companies.size, 1)
 
   const last = await json(`/api/companies/${cid}`, 'DELETE', { confirmName: '测试公司' })

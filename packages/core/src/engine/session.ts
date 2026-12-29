@@ -2,44 +2,25 @@
 //   本轮消息 → transcript（沿用第一阶段格式）→ 会话目录 → 带阵容的提取提示词 → extract.json（行动项归到岗位）。
 // 提取用的模型调用走 llm.chatJson，失败由调用方处理（房间状态回到 ended，可手动重试）。
 import { join } from 'node:path'
-import { z } from 'zod'
+import {
+  RoomActionItemLlmSchema,
+  RoomActionItemSchema,
+  RoomExtractLlmSchema,
+  RoomExtractSchema,
+  type RoomActionItem,
+  type RoomExtract,
+} from '../contracts.js'
 import { buildExtractUser, LONG_PROMPT_CHARS, PRIORITY_GUIDE } from '../extract/extract.js'
 import type { LlmClient } from '../llm.js'
 import { renderTranscriptMarkdown } from '../source/file.js'
 import { EXTRACT_FILE, TRANSCRIPT_FILE, writeAtomic } from '../store.js'
 import type { DataDir } from '../store/data-dir.js'
-import { ActionItemSchema, ExtractLlmSchema, type Transcript } from '../types.js'
+import type { Transcript } from '../types.js'
 import { summarizeWorkspaceSkeleton } from './discussion-tools.js'
 import { neutralizeGuestText, rosterTable } from './prompt.js'
 import type { Message, Persona, Room, Turn } from './types.js'
 
-/** 模型返回的行动项：把第一阶段的 suggested_role 换成从阵容里选的 owner_role，并补充代码库感知路径与前置依赖（v1.1） */
-export const RoomActionItemLlmSchema = ActionItemSchema.omit({ id: true, suggested_role: true }).extend({
-  owner_role: z.string().default(''),
-  target_files: z.array(z.string()).optional(),
-  depends_on: z.array(z.string()).optional(),
-})
-export const RoomExtractLlmSchema = ExtractLlmSchema.extend({ action_items: z.array(RoomActionItemLlmSchema) })
-
-export const RoomActionItemSchema = RoomActionItemLlmSchema.extend({
-  id: z.string(),
-  ownerPersonaId: z.string().optional(),
-})
-export type RoomActionItem = z.infer<typeof RoomActionItemSchema>
-
-export const RoomExtractSchema = z.object({
-  roomId: z.string(),
-  turnId: z.string(),
-  sessionId: z.string(),
-  summary: z.string(),
-  decisions: z.array(z.string()),
-  disagreements: z.array(z.string()),
-  open_questions: z.array(z.string()),
-  action_items: z.array(RoomActionItemSchema),
-  model: z.string(),
-  extracted_at: z.string(),
-})
-export type RoomExtract = z.infer<typeof RoomExtractSchema>
+export { RoomActionItemLlmSchema, RoomActionItemSchema, RoomExtractLlmSchema, RoomExtractSchema, type RoomActionItem, type RoomExtract }
 
 export function buildRoomExtractSystem(roster: Persona[], hasWorkspace = false): string {
   return `你是一场公司内部会议的会议秘书。阅读完整讨论记录，用中文输出一个 JSON 对象，字段：
@@ -104,7 +85,11 @@ export function sanitizeActionItemDag<T extends { id: string; depends_on?: strin
 
   return items.map((item) => ({
     ...item,
-    target_files: [...new Set((item.target_files ?? []).map((f) => f.trim().replace(/\\/g, '/').replace(/^\/+/, '')).filter((f) => f && !f.includes('..')))].slice(0, 10),
+    target_files: [
+      ...new Set(
+        (item.target_files ?? []).map((f) => f.trim().replace(/\\/g, '/').replace(/^\/+/, '')).filter((f) => f && !f.includes('..')),
+      ),
+    ].slice(0, 10),
     depends_on: safeAdj.get(item.id) ?? [],
   }))
 }
@@ -126,7 +111,12 @@ export function turnToTranscript(room: Room, messages: Message[], personas: Map<
     const p = m.senderId ? personas.get(m.senderId) : undefined
     const speaker = m.senderType === 'user' ? '你' : m.senderType === 'guest' ? m.senderName : p ? `${p.name}·${p.title}` : m.senderName
     const content = m.senderType === 'guest' ? neutralizeGuestText(m.content) : m.content
-    out.push({ speaker, role: ROLE_MAP[m.senderType], text: m.kind === 'convergence' ? `【收敛陈述】\n${content}` : content, at: m.createdAt })
+    out.push({
+      speaker,
+      role: ROLE_MAP[m.senderType],
+      text: m.kind === 'convergence' ? `【收敛陈述】\n${content}` : content,
+      at: m.createdAt,
+    })
   }
   return { source: 'file', title: room.title, messages: out }
 }

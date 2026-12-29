@@ -4,7 +4,10 @@ import { ExtractLlmSchema, IssueStateSchema, TranscriptSchema } from '../src/typ
 
 test('ExtractLlmSchema 拒绝缺标题的行动项', () => {
   const r = ExtractLlmSchema.safeParse({
-    summary: 's', decisions: [], disagreements: [], open_questions: [],
+    summary: 's',
+    decisions: [],
+    disagreements: [],
+    open_questions: [],
     action_items: [{ description: 'd', rationale: 'r', suggested_role: 'engineer', priority: 'high' }],
   })
   assert.equal(r.success, false)
@@ -12,7 +15,10 @@ test('ExtractLlmSchema 拒绝缺标题的行动项', () => {
 
 test('ExtractLlmSchema 接受合法输入且不要求 id', () => {
   const r = ExtractLlmSchema.safeParse({
-    summary: 's', decisions: ['a'], disagreements: [], open_questions: [],
+    summary: 's',
+    decisions: ['a'],
+    disagreements: [],
+    open_questions: [],
     action_items: [{ title: 't', description: 'd', rationale: 'r', suggested_role: 'engineer', priority: 'low' }],
   })
   assert.equal(r.success, true)

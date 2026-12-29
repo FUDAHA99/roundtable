@@ -70,7 +70,10 @@ export class KnowledgeStore {
   }
 
   async loadIndex(): Promise<SerializedIndex | undefined> {
-    return this.readJson('index.json', z.custom<SerializedIndex>((v) => !!v && typeof v === 'object' && (v as { version?: unknown }).version === 1))
+    return this.readJson(
+      'index.json',
+      z.custom<SerializedIndex>((v) => !!v && typeof v === 'object' && (v as { version?: unknown }).version === 1),
+    )
   }
   saveIndex(index: SerializedIndex): Promise<void> {
     return this.writeJson('index.json', index)
@@ -78,7 +81,10 @@ export class KnowledgeStore {
 
   /** 向量：元信息 JSON + 紧挨着的 Float32 二进制 */
   async loadVectors(): Promise<{ meta: SerializedVectors; data: Float32Array } | undefined> {
-    const meta = await this.readJson('vectors.json', z.custom<SerializedVectors>((v) => !!v && typeof v === 'object' && (v as { version?: unknown }).version === 1))
+    const meta = await this.readJson(
+      'vectors.json',
+      z.custom<SerializedVectors>((v) => !!v && typeof v === 'object' && (v as { version?: unknown }).version === 1),
+    )
     if (!meta) return undefined
     try {
       const buf = await readFile(join(this.dir, 'vectors.bin'))

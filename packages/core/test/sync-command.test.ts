@@ -21,13 +21,19 @@ const cfg: Config = {
 /** 两个已建 issue（一个有完整游标、一个只有状态游标）和一个跳过的项；跳过的项不该出现在摘要里 */
 const items: IssueItem[] = [
   {
-    id: 'a1', title: '支付回调幂等处理', status: 'created', assignee: 'codex-dev',
+    id: 'a1',
+    title: '支付回调幂等处理',
+    status: 'created',
+    assignee: 'codex-dev',
     multica: { issueId: 'id-1', key: 'STW-1' },
     cursor: { lastCommentAt: '2026-09-28T00:00:00Z', lastRunId: 'run-1', lastRunSeq: 2, lastStatus: 'todo' },
     createdAt: '2026-09-28T00:00:00Z',
   },
   {
-    id: 'a2', title: '订单列表分页', status: 'created', assignee: 'codex-dev',
+    id: 'a2',
+    title: '订单列表分页',
+    status: 'created',
+    assignee: 'codex-dev',
     multica: { issueId: 'id-2', key: 'STW-2' },
     cursor: { lastStatus: 'todo' },
     createdAt: '2026-09-28T00:00:00Z',
@@ -115,14 +121,33 @@ function fakeRunner(script: Script) {
 const happy: Script = {
   'workspace list': [],
   'get id-1': { id: 'id-1', identifier: 'STW-1', status: 'in_progress' },
-  'comment list id-1': [{ id: 'c1', author_id: 'ag', author_type: 'agent', content: '开始做了，先补测试', created_at: '2026-09-28T02:00:00Z' }],
-  'runs id-1': [{ id: 'run-2', agent_id: 'ag', issue_id: 'id-1', status: 'running', created_at: '2026-09-28T01:50:00Z', completed_at: null, error: null, result: null }],
+  'comment list id-1': [
+    { id: 'c1', author_id: 'ag', author_type: 'agent', content: '开始做了，先补测试', created_at: '2026-09-28T02:00:00Z' },
+  ],
+  'runs id-1': [
+    {
+      id: 'run-2',
+      agent_id: 'ag',
+      issue_id: 'id-1',
+      status: 'running',
+      created_at: '2026-09-28T01:50:00Z',
+      completed_at: null,
+      error: null,
+      result: null,
+    },
+  ],
   'run-messages run-2': [{ seq: 1, type: 'text', content: '正在实现幂等键' }],
   'get id-2': { id: 'id-2', identifier: 'STW-2', status: 'done' },
   'comment list id-2': [],
   'runs id-2': [],
 }
-const advancedA1 = { lastCommentAt: '2026-09-28T02:00:00Z', lastCommentIds: ['c1'], lastRunId: 'run-2', lastRunSeq: 1, lastStatus: 'in_progress' }
+const advancedA1 = {
+  lastCommentAt: '2026-09-28T02:00:00Z',
+  lastCommentIds: ['c1'],
+  lastRunId: 'run-2',
+  lastRunSeq: 1,
+  lastStatus: 'in_progress',
+}
 const advancedA2 = { lastStatus: 'done' }
 
 // ---------- 假 fetch：按 "METHOD /path" 路由 ----------
@@ -133,7 +158,12 @@ function fakeFetch(routes: Record<string, unknown | ((call: FetchCall) => unknow
     const url = new URL(String(input))
     const headers: Record<string, string> = {}
     for (const [k, v] of Object.entries((init?.headers ?? {}) as Record<string, string>)) headers[k.toLowerCase()] = v
-    const call: FetchCall = { url: url.toString(), method: init?.method ?? 'GET', headers, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) }
+    const call: FetchCall = {
+      url: url.toString(),
+      method: init?.method ?? 'GET',
+      headers,
+      body: init?.body === undefined ? undefined : JSON.parse(String(init.body)),
+    }
     calls.push(call)
     const key = `${call.method} ${url.pathname.replace(/^\/api\/v2/, '')}`
     if (!(key in routes)) return new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 })
@@ -147,19 +177,31 @@ function fakeFetch(routes: Record<string, unknown | ((call: FetchCall) => unknow
 
 function printed() {
   const lines: string[] = []
-  return { lines, print: (l: string) => { lines.push(l) }, text: () => lines.join('\n') }
+  return {
+    lines,
+    print: (l: string) => {
+      lines.push(l)
+    },
+    text: () => lines.join('\n'),
+  }
 }
 
 function fakeLlm(reply = '一句话摘要：STW-1 进行中，STW-2 已完成') {
   const calls: { ping: number; text: Array<[string, string]> } = { ping: 0, text: [] }
   const llm: LlmClient = {
-    async chatJson() { throw new Error('sync 不该调 chatJson') },
-    async chatStream() { throw new Error('sync 不该调 chatStream') },
+    async chatJson() {
+      throw new Error('sync 不该调 chatJson')
+    },
+    async chatStream() {
+      throw new Error('sync 不该调 chatStream')
+    },
     async chatText(system, user) {
       calls.text.push([system, user])
       return reply
     },
-    async ping() { calls.ping++ },
+    async ping() {
+      calls.ping++
+    },
   }
   return { llm, calls }
 }
@@ -169,7 +211,10 @@ const noPost = { post: false, summarize: false }
 // ---------- 前置检查 ----------
 
 test('没有已创建的 issue：中文报错提示先 handoff，不碰 multica', async () => {
-  const dir = await session([{ id: 'a1', title: 't', status: 'proposed' }, { id: 'a2', title: 't2', status: 'skipped' }])
+  const dir = await session([
+    { id: 'a1', title: 't', status: 'proposed' },
+    { id: 'a2', title: 't2', status: 'skipped' },
+  ])
   const { runner, calls } = fakeRunner({})
   await assert.rejects(syncCommand(dir, noPost, { config: cfg, runner, now, print: () => {} }), /还没有已创建的 issue[\s\S]*handoff/)
   assert.equal(calls.length, 0)
@@ -192,7 +237,10 @@ test('预检 auth 失败：提示 multica login 并点名 sync，不拉任何 is
   const dir = await session()
   const before = await readFile(join(dir, ISSUES_FILE), 'utf8')
   const { runner, keys } = fakeRunner({ 'workspace list': authError() })
-  await assert.rejects(syncCommand(dir, noPost, { config: cfg, runner, now, print: () => {} }), /multica 预检失败[\s\S]*multica login[\s\S]*重新执行 sync/)
+  await assert.rejects(
+    syncCommand(dir, noPost, { config: cfg, runner, now, print: () => {} }),
+    /multica 预检失败[\s\S]*multica login[\s\S]*重新执行 sync/,
+  )
   assert.deepEqual(keys(), ['workspace list'])
   assert.equal(await readFile(join(dir, ISSUES_FILE), 'utf8'), before)
   assert.deepEqual(await syncFiles(dir), [])
@@ -206,13 +254,25 @@ test('happy path：预检在最前，串行拉两条，摘要按拉取前的游�
   const out = printed()
   const r = await syncCommand(dir, noPost, { config: cfg, runner, now, print: out.print })
 
-  assert.deepEqual(keys(), ['workspace list', 'get id-1', 'comment list id-1', 'runs id-1', 'run-messages run-2', 'get id-2', 'comment list id-2', 'runs id-2'])
+  assert.deepEqual(keys(), [
+    'workspace list',
+    'get id-1',
+    'comment list id-1',
+    'runs id-1',
+    'run-messages run-2',
+    'get id-2',
+    'comment list id-2',
+    'runs id-2',
+  ])
   assert.equal(r.pulled, 2)
   assert.equal(r.failed, 0)
   assert.equal(r.posted, false)
 
   assert.match(r.digest, /^## 「支付方案讨论」Multica 执行进度\n同步时间：2026-09-28 10:15\n/)
-  assert.match(r.digest, /### STW-1 支付回调幂等处理\n- 状态：todo → in_progress\n- 新评论 1 条：\n {2}- \(agent\) 开始做了，先补测试\n- 最近运行 run-2：running\n- 执行日志末尾：\n {2}- 正在实现幂等键/)
+  assert.match(
+    r.digest,
+    /### STW-1 支付回调幂等处理\n- 状态：todo → in_progress\n- 新评论 1 条：\n {2}- \(agent\) 开始做了，先补测试\n- 最近运行 run-2：running\n- 执行日志末尾：\n {2}- 正在实现幂等键/,
+  )
   assert.match(r.digest, /### STW-2 订单列表分页\n- 状态：todo → done\n- 还没有运行记录/)
   assert.ok(!r.digest.includes('移动端降级'), '跳过的项不在摘要里')
   assert.ok(!r.digest.includes('<details>'))
@@ -236,7 +296,10 @@ test('happy path：预检在最前，串行拉两条，摘要按拉取前的游�
 
 test('一条 issue get 失败：摘要标注拉取失败并给原因，其余游标照常推进，lastSyncAt 仍写', async () => {
   const dir = await session()
-  const { runner, keys } = fakeRunner({ ...happy, 'get id-2': new MulticaCliError('multica 命令失败（exit 1）：issue not found', 'cli_error', 'issue not found') })
+  const { runner, keys } = fakeRunner({
+    ...happy,
+    'get id-2': new MulticaCliError('multica 命令失败（exit 1）：issue not found', 'cli_error', 'issue not found'),
+  })
   const r = await syncCommand(dir, noPost, { config: cfg, runner, now, print: () => {} })
 
   assert.equal(r.pulled, 1)
@@ -324,8 +387,16 @@ test('--summarize：模型不可达时 sync 失败且游标不推进（下次重
   const dir = await session()
   const before = await readFile(join(dir, ISSUES_FILE), 'utf8')
   const { runner } = fakeRunner(happy)
-  const llm: LlmClient = { ...fakeLlm().llm, async ping() { throw new Error('无法连接 9router') } }
-  await assert.rejects(syncCommand(dir, { post: false, summarize: true }, { config: cfg, runner, llm, now, print: () => {} }), /无法连接 9router/)
+  const llm: LlmClient = {
+    ...fakeLlm().llm,
+    async ping() {
+      throw new Error('无法连接 9router')
+    },
+  }
+  await assert.rejects(
+    syncCommand(dir, { post: false, summarize: true }, { config: cfg, runner, llm, now, print: () => {} }),
+    /无法连接 9router/,
+  )
   assert.equal(await readFile(join(dir, ISSUES_FILE), 'utf8'), before)
   assert.deepEqual(await syncFiles(dir), [])
 })
@@ -338,7 +409,11 @@ test('--post 但会话没有 meta.json / 没有 groupId：只落盘并说明，�
     const { runner } = fakeRunner(happy)
     const { fetchImpl, calls } = fakeFetch()
     const out = printed()
-    const r = await syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: out.print })
+    const r = await syncCommand(
+      dir,
+      { post: true, summarize: false },
+      { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: out.print },
+    )
     assert.equal(r.posted, false)
     assert.equal(calls.length, 0)
     assert.ok(out.text().includes('这个会话不是从 qunica 拉取的，没有房间可发回；只落盘。'), out.text())
@@ -368,7 +443,11 @@ test('--post 有房间和线程：先落盘再 POST，body 带 thread_id 和摘�
   const { runner } = fakeRunner(happy)
   const { fetchImpl, calls } = fakeFetch({ 'POST /groups/g1/messages': { user_message: { id: 'x' } } })
   const out = printed()
-  const r = await syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: out.print })
+  const r = await syncCommand(
+    dir,
+    { post: true, summarize: false },
+    { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: out.print },
+  )
 
   assert.equal(r.posted, true)
   assert.equal(calls.length, 1)
@@ -386,7 +465,11 @@ test('--post 只有 groupId：body 不带 thread_id', async () => {
   const dir = await session(items, { meta: { groupId: 'g1' } })
   const { runner } = fakeRunner(happy)
   const { fetchImpl, calls } = fakeFetch({ 'POST /groups/g1/messages': {} })
-  const r = await syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: () => {} })
+  const r = await syncCommand(
+    dir,
+    { post: true, summarize: false },
+    { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: () => {} },
+  )
   assert.equal(r.posted, true)
   assert.deepEqual(calls[0].body, { content: r.digest, attachments: [] })
 })
@@ -395,9 +478,16 @@ test('--post 只有邮箱密码：先登录再发，两次请求', async () => {
   const dir = await session(items, { meta: { groupId: 'g1' } })
   const { runner } = fakeRunner(happy)
   const { fetchImpl, calls } = fakeFetch({ 'POST /auth/login': { access_token: 'tok-login' }, 'POST /groups/g1/messages': {} })
-  const r = await syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'pw' }, now, print: () => {} })
+  const r = await syncCommand(
+    dir,
+    { post: true, summarize: false },
+    { config: cfg, runner, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'pw' }, now, print: () => {} },
+  )
   assert.equal(r.posted, true)
-  assert.deepEqual(calls.map((c) => c.url.replace(/^.*\/api\/v2/, '')), ['/auth/login', '/groups/g1/messages'])
+  assert.deepEqual(
+    calls.map((c) => c.url.replace(/^.*\/api\/v2/, '')),
+    ['/auth/login', '/groups/g1/messages'],
+  )
   assert.equal(calls[1].headers.authorization, 'Bearer tok-login')
 })
 
@@ -407,7 +497,11 @@ test('--post 有邮箱密码但登录 401：先落盘、游标已推进，然后
   const { fetchImpl, calls } = fakeFetch({ 'POST /auth/login': () => new Response('bad', { status: 401 }) })
   const out = printed()
   await assert.rejects(
-    syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'wrong' }, now, print: out.print }),
+    syncCommand(
+      dir,
+      { post: true, summarize: false },
+      { config: cfg, runner, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'wrong' }, now, print: out.print },
+    ),
     (e: Error) => {
       assert.match(e.message, /^已保存到 .*sync-2026-09-28-101500\.md，但发回 qunica 失败：/)
       assert.match(e.message, /POST \/auth\/login/)
@@ -431,16 +525,26 @@ test('--post 有邮箱密码但 qunica 不可达：同样先落盘再报错，�
   const dir = await session(items, { meta: { groupId: 'g1' } })
   const { runner } = fakeRunner(happy)
   const urls: string[] = []
-  const fetchImpl = (async (input: RequestInfo | URL) => { urls.push(String(input)); throw new TypeError('fetch failed') }) as unknown as typeof fetch
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    urls.push(String(input))
+    throw new TypeError('fetch failed')
+  }) as unknown as typeof fetch
   await assert.rejects(
-    syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'pw' }, now, print: () => {} }),
+    syncCommand(
+      dir,
+      { post: true, summarize: false },
+      { config: cfg, runner, fetchImpl, env: { QUNICA_EMAIL: 'a@b.c', QUNICA_PASSWORD: 'pw' }, now, print: () => {} },
+    ),
     (e: Error) => {
       assert.match(e.message, /^已保存到 .*sync-2026-09-28-101500\.md，但发回 qunica 失败：无法连接 qunica：POST \/auth\/login/)
       assert.match(e.message, /fetch failed/)
       return true
     },
   )
-  assert.deepEqual(urls.map((u) => u.replace(/^.*\/api\/v2/, '')), ['/auth/login'])
+  assert.deepEqual(
+    urls.map((u) => u.replace(/^.*\/api\/v2/, '')),
+    ['/auth/login'],
+  )
   assert.deepEqual(await syncFiles(dir), [SYNC_FILE])
 })
 
@@ -450,7 +554,11 @@ test('--post 发回 HTTP 500：文件已存在、游标已推进，错误点名�
   const { fetchImpl, calls } = fakeFetch({ 'POST /groups/g1/messages': () => new Response('内部错误：数据库连接失败', { status: 500 }) })
   const out = printed()
   await assert.rejects(
-    syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: out.print }),
+    syncCommand(
+      dir,
+      { post: true, summarize: false },
+      { config: cfg, runner, fetchImpl, env: { MY_QUNICA_TOKEN: 'tok' }, now, print: out.print },
+    ),
     (e: Error) => {
       assert.match(e.message, /^已保存到 .*sync-2026-09-28-101500\.md，但发回 qunica 失败：/)
       assert.match(e.message, /POST \/groups\/g1\/messages/)
@@ -473,7 +581,9 @@ test('--post 时 meta.json 坏了：在碰 multica 之前就报错', async () =>
   const dir = await session()
   await writeFile(join(dir, META_FILE), '{oops', 'utf8')
   const { runner, calls } = fakeRunner(happy)
-  await assert.rejects(syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, now, print: () => {} }), (e: Error) => e.message.includes(META_FILE))
+  await assert.rejects(syncCommand(dir, { post: true, summarize: false }, { config: cfg, runner, now, print: () => {} }), (e: Error) =>
+    e.message.includes(META_FILE),
+  )
   assert.equal(calls.length, 0)
 })
 

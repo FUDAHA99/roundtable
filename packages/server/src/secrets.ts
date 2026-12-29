@@ -56,7 +56,10 @@ export class PlainFileSecretStore implements SecretStore {
 export class AesGcmSecretStore implements SecretStore {
   readonly encrypted = true
   private readonly key: Buffer
-  constructor(private readonly file: string, dataKey: string) {
+  constructor(
+    private readonly file: string,
+    dataKey: string,
+  ) {
     if (!dataKey) throw new Error('DATA_KEY 不能为空')
     this.key = scryptSync(dataKey, 'roundtable-secret-store', 32)
   }

@@ -4,5 +4,12 @@ import styles from './Input.module.css'
 
 export type InputProps = ComponentPropsWithRef<'input'> & { pathLike?: boolean }
 export function Input({ type = 'text', pathLike = false, spellCheck, className = '', ...props }: InputProps) {
-  return <input {...props} type={type === 'path' ? 'text' : type} spellCheck={spellCheck ?? !(pathLike || type === 'path' || type === 'url' || type === 'email')} className={`${styles.input} ${className}`} />
+  return (
+    <input
+      {...props}
+      type={type === 'path' ? 'text' : type}
+      spellCheck={spellCheck ?? !(pathLike || type === 'path' || type === 'url' || type === 'email')}
+      className={`${styles.input} ${className}`}
+    />
+  )
 }

@@ -21,14 +21,18 @@ export const useSecretsStore = create<SecretsState>((set) => {
   const changes = new Map<string, SecretMeta | null>()
   function accept(key: string, item: SecretMeta | null) {
     changes.set(key, item)
-    set((state) => ({ secrets: item
-      ? [...state.secrets.filter((value) => value.name !== key), item]
-      : state.secrets.filter((value) => value.name !== key) }))
+    set((state) => ({
+      secrets: item ? [...state.secrets.filter((value) => value.name !== key), item] : state.secrets.filter((value) => value.name !== key),
+    }))
   }
   return {
-    secrets: [], loading: false, error: '',
+    secrets: [],
+    loading: false,
+    error: '',
     reset() {
-      ++generation; ++request; changes.clear()
+      ++generation
+      ++request
+      changes.clear()
       set({ secrets: [], loading: false, error: '' })
     },
     async load() {
@@ -46,11 +50,16 @@ export const useSecretsStore = create<SecretsState>((set) => {
         set({ secrets: [...merged.values()] })
       } catch (cause) {
         if (current === request) set({ error: describeError(cause) })
-      } finally { if (current === request) set({ loading: false }) }
+      } finally {
+        if (current === request) set({ loading: false })
+      }
     },
     async set(name, value) {
       const current = generation
-      const secret = await api<SecretMeta>(`${companyPath()}/secrets/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify({ value }) })
+      const secret = await api<SecretMeta>(`${companyPath()}/secrets/${encodeURIComponent(name)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ value }),
+      })
       if (current === generation) accept(name, secret)
       return secret
     },

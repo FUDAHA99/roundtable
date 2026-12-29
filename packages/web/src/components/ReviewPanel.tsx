@@ -21,10 +21,21 @@ import styles from './ReviewPanel.module.css'
 
 function DiscardDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: () => void; onConfirm: () => void }) {
   return (
-    <Dialog open title="确认丢弃工位改动？" onClose={() => { if (!busy) onClose() }} description="将先为当前改动打保留标签，再清理隔离分支与工位目录；日后仍可通过保留标签找回。">
+    <Dialog
+      open
+      title="确认丢弃工位改动？"
+      onClose={() => {
+        if (!busy) onClose()
+      }}
+      description="将先为当前改动打保留标签，再清理隔离分支与工位目录；日后仍可通过保留标签找回。"
+    >
       <div className={styles.actions}>
-        <Button disabled={busy} onClick={onClose}>取消</Button>
-        <Button variant="danger" busy={busy} onClick={onConfirm}>确认丢弃</Button>
+        <Button disabled={busy} onClick={onClose}>
+          取消
+        </Button>
+        <Button variant="danger" busy={busy} onClick={onConfirm}>
+          确认丢弃
+        </Button>
       </div>
     </Dialog>
   )
@@ -63,7 +74,8 @@ export function ReviewPanel({
   const room = useRoundtableStore((state) => state.rooms.find((r) => r.id === task.roomId))
   const allPersonas = useRoundtableStore((state) => state.personas)
   const roomPersonas = useMemo(
-    () => (room ? room.personaIds.map((pid) => allPersonas.find((p) => p.id === pid)).filter((p): p is NonNullable<typeof p> => Boolean(p)) : []),
+    () =>
+      room ? room.personaIds.map((pid) => allPersonas.find((p) => p.id === pid)).filter((p): p is NonNullable<typeof p> => Boolean(p)) : [],
     [room, allPersonas],
   )
   const [selectedReviewerId, setSelectedReviewerId] = useState('')
@@ -99,9 +111,7 @@ export function ReviewPanel({
   const [selectedRun, setSelectedRun] = useState(latestRun)
   const runId = task.runs.includes(selectedRun) ? selectedRun : latestRun
   const reviewable = task.status === 'needs_review' || task.status === 'failed'
-  const roomTasksSignature = useTasksStore((state) =>
-    (state.rooms[task.roomId]?.tasks ?? []).map((t) => `${t.id}:${t.status}`).join(','),
-  )
+  const roomTasksSignature = useTasksStore((state) => (state.rooms[task.roomId]?.tasks ?? []).map((t) => `${t.id}:${t.status}`).join(','))
   const locked = useRef(false)
   const active = useRef(true)
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -109,9 +119,13 @@ export function ReviewPanel({
   const titleId = useId()
   const prefix = useId()
   const stat = diff?.stat ?? task.result?.diffStat
-  const failureReason = task.result?.error || (task.status === 'failed' || (task.result?.exitCode != null && task.result.exitCode !== 0)
-    ? task.result?.exitCode != null ? `执行者退出，退出码 ${task.result.exitCode}` : '执行失败，暂未返回详细原因。'
-    : '')
+  const failureReason =
+    task.result?.error ||
+    (task.status === 'failed' || (task.result?.exitCode != null && task.result.exitCode !== 0)
+      ? task.result?.exitCode != null
+        ? `执行者退出，退出码 ${task.result.exitCode}`
+        : '执行失败，暂未返回详细原因。'
+      : '')
   const fileBlocks = useMemo(() => {
     if (!diff?.patch) return []
     const blocks: Array<{
@@ -156,10 +170,11 @@ export function ReviewPanel({
     else setCollapsedFiles(new Set(fileBlocks.map((b) => b.fileIndex)))
   }
 
+  const initialTaskIdRef = useRef(task.id)
   useEffect(() => {
     active.current = true
     const trigger = returnFocusRef.current
-    const taskId = task.id
+    const taskId = initialTaskIdRef.current
     closeButton.current?.focus()
     return () => {
       active.current = false
@@ -168,26 +183,30 @@ export function ReviewPanel({
         if (target?.getClientRects().length && !target.closest('[inert]')) target.focus()
       })
     }
-  }, [])
-  useEffect(() => { setSelectedRun(latestRun) }, [latestRun])
+  }, [returnFocusRef])
+  useEffect(() => {
+    setSelectedRun(latestRun)
+  }, [latestRun])
+  const hasDeliverable = Boolean(task.result?.deliverable)
+  const verificationSnapshot = task.result?.verification
   useEffect(() => {
     setCollapsedFiles(new Set())
-    setViewMode(task.result?.deliverable ? 'deliverable' : 'diff')
+    setViewMode(hasDeliverable ? 'deliverable' : 'diff')
     setVerifyResult(
-      task.result?.verification
+      verificationSnapshot
         ? {
-            ok: task.result.verification.ok,
-            command: task.result.verification.command,
-            exitCode: task.result.verification.exitCode,
-            durationMs: task.result.verification.durationMs,
-            timedOut: task.result.verification.timedOut,
-            truncated: Boolean(task.result.verification.truncated),
-            output: task.result.verification.output,
-            ranAt: task.result.verification.ranAt,
+            ok: verificationSnapshot.ok,
+            command: verificationSnapshot.command,
+            exitCode: verificationSnapshot.exitCode,
+            durationMs: verificationSnapshot.durationMs,
+            timedOut: verificationSnapshot.timedOut,
+            truncated: Boolean(verificationSnapshot.truncated),
+            output: verificationSnapshot.output,
+            ranAt: verificationSnapshot.ranAt,
           }
         : null,
     )
-  }, [task.id, task.result?.verification?.ranAt, Boolean(task.result?.deliverable)])
+  }, [task.id, hasDeliverable, verificationSnapshot])
 
   useEffect(() => {
     if (!room?.workspace?.path || task.inPlace) {
@@ -207,14 +226,26 @@ export function ReviewPanel({
     }
   }, [room?.id, room?.workspace?.path, task.inPlace])
   useEffect(() => {
-    if (diff || !reviewable || task.inPlace) { setLoading(false); setDiffError(''); return }
+    if (diff || !reviewable || task.inPlace) {
+      setLoading(false)
+      setDiffError('')
+      return
+    }
     let current = true
     setLoading(true)
     setDiffError('')
-    void useTasksStore.getState().loadReviewDiff(task).catch((cause: unknown) => {
-      if (current) setDiffError(describeError(cause))
-    }).finally(() => { if (current) setLoading(false) })
-    return () => { current = false }
+    void useTasksStore
+      .getState()
+      .loadReviewDiff(task)
+      .catch((cause: unknown) => {
+        if (current) setDiffError(describeError(cause))
+      })
+      .finally(() => {
+        if (current) setLoading(false)
+      })
+    return () => {
+      current = false
+    }
   }, [task, diff, reviewable, attempt])
 
   useEffect(() => {
@@ -230,7 +261,9 @@ export function ReviewPanel({
       .catch(() => {
         if (current) setMergeCheck(null)
       })
-    return () => { current = false }
+    return () => {
+      current = false
+    }
   }, [task.id, task.inPlace, reviewable, roomTasksSignature, attempt])
 
   async function execute(action: 'merge' | 'discard' | 'continue', customInstruction?: string) {
@@ -250,9 +283,13 @@ export function ReviewPanel({
       } else {
         const result = await useTasksStore.getState().reviewAction(task, action)
         if (!active.current) return
-        onToast(action === 'merge'
-          ? result.sha ? `已批准合入主分支 · ${result.sha.slice(0, 8)}` : '任务已标记为已合并'
-          : result.note || (result.task.discardTag ? `任务已丢弃，保留标签：${result.task.discardTag}` : '任务已丢弃'))
+        onToast(
+          action === 'merge'
+            ? result.sha
+              ? `已批准合入主分支 · ${result.sha.slice(0, 8)}`
+              : '任务已标记为已合并'
+            : result.note || (result.task.discardTag ? `任务已丢弃，保留标签：${result.task.discardTag}` : '任务已丢弃'),
+        )
         onClose()
       }
     } catch (cause) {
@@ -280,15 +317,20 @@ export function ReviewPanel({
     try {
       try {
         if (currentCompanyId) localStorage.setItem(`rt.verifyCmd.${currentCompanyId}`, cmd)
-      } catch { /* ignore */ }
-      const res = await api<TaskVerifyResult>(
-        `${companyPath()}/tasks/${encodeURIComponent(task.id)}/verify`,
-        { method: 'POST', body: JSON.stringify({ command: cmd }) },
-      )
+      } catch {
+        /* ignore */
+      }
+      const res = await api<TaskVerifyResult>(`${companyPath()}/tasks/${encodeURIComponent(task.id)}/verify`, {
+        method: 'POST',
+        body: JSON.stringify({ command: cmd }),
+      })
       if (!active.current) return
       setVerifyResult(res)
       setVerifyExpanded(!res.ok)
-      onToast(res.ok ? `验证通过：${res.command}` : `验证未通过（${res.timedOut ? '超时' : `退出码 ${res.exitCode ?? '未知'}`}）`, res.ok ? 'success' : 'error')
+      onToast(
+        res.ok ? `验证通过：${res.command}` : `验证未通过（${res.timedOut ? '超时' : `退出码 ${res.exitCode ?? '未知'}`}）`,
+        res.ok ? 'success' : 'error',
+      )
     } catch (cause) {
       if (active.current) setError(describeError(cause))
     } finally {
@@ -314,10 +356,10 @@ export function ReviewPanel({
     setBusy('ai-review')
     setError('')
     try {
-      const res = await api<{ task: Task; aiReview: TaskAiReview }>(
-        `${companyPath()}/tasks/${encodeURIComponent(task.id)}/ai-review`,
-        { method: 'POST', body: JSON.stringify(personaId ? { personaId } : {}) },
-      )
+      const res = await api<{ task: Task; aiReview: TaskAiReview }>(`${companyPath()}/tasks/${encodeURIComponent(task.id)}/ai-review`, {
+        method: 'POST',
+        body: JSON.stringify(personaId ? { personaId } : {}),
+      })
       if (!active.current) return
       useTasksStore.getState().upsertTask(res.task)
       onToast(`${res.aiReview.reviewerName}已完成交叉预审`, 'success')
@@ -348,10 +390,10 @@ export function ReviewPanel({
     setBusy('pr')
     setError('')
     try {
-      const res = await api<CreateTaskPrResponse>(
-        `${companyPath()}/tasks/${encodeURIComponent(task.id)}/pr`,
-        { method: 'POST', body: JSON.stringify({}) },
-      )
+      const res = await api<CreateTaskPrResponse>(`${companyPath()}/tasks/${encodeURIComponent(task.id)}/pr`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      })
       if (!active.current) return
       useTasksStore.getState().upsertTask(res.task)
       if (res.prUrl) {
@@ -376,10 +418,9 @@ export function ReviewPanel({
     setBusy('archive-kb')
     setError('')
     try {
-      const res = await api<{ task: Task; sourceId: string }>(
-        `${companyPath()}/tasks/${encodeURIComponent(task.id)}/archive-knowledge`,
-        { method: 'POST' },
-      )
+      const res = await api<{ task: Task; sourceId: string }>(`${companyPath()}/tasks/${encodeURIComponent(task.id)}/archive-knowledge`, {
+        method: 'POST',
+      })
       if (!active.current) return
       useTasksStore.getState().upsertTask(res.task)
       onToast('交付文档已归档存入公司知识库，后续会议可直接检索引用', 'success')
@@ -438,9 +479,7 @@ export function ReviewPanel({
             <TaskDuration task={task} />
             {task.inPlace && !isWorkspaceFreeBuiltin && <StatusBadge tone="warning">无隔离</StatusBadge>}
             {verifyResult && (
-              <StatusBadge tone={verifyResult.ok ? 'success' : 'danger'}>
-                {verifyResult.ok ? '✓ 质检通过' : '✕ 质检未过'}
-              </StatusBadge>
+              <StatusBadge tone={verifyResult.ok ? 'success' : 'danger'}>{verifyResult.ok ? '✓ 质检通过' : '✕ 质检未过'}</StatusBadge>
             )}
             {mergeCheck?.supported && mergeCheck.clean === true && !mergeCheck.dirtyWorkspace && (
               <StatusBadge tone="success">✓ 可干净合并</StatusBadge>
@@ -450,7 +489,8 @@ export function ReviewPanel({
             )}
             {stat && (
               <span className={styles.statChip}>
-                {stat.files} 文件 · <span className={taskStyles.insertions}>+{stat.insertions}</span> / <span className={taskStyles.deletions}>-{stat.deletions}</span>
+                {stat.files} 文件 · <span className={taskStyles.insertions}>+{stat.insertions}</span> /{' '}
+                <span className={taskStyles.deletions}>-{stat.deletions}</span>
               </span>
             )}
           </div>
@@ -462,7 +502,14 @@ export function ReviewPanel({
               </a>
             )}
             {!task.inPlace && reviewable && (
-              <Button size="sm" variant="secondary" type="button" busy={busy === 'pr'} disabled={Boolean(busy)} onClick={() => void handleCreatePr()}>
+              <Button
+                size="sm"
+                variant="secondary"
+                type="button"
+                busy={busy === 'pr'}
+                disabled={Boolean(busy)}
+                onClick={() => void handleCreatePr()}
+              >
                 {busy === 'pr' ? '正在推送…' : task.prUrl ? '更新远端 PR' : '推送建 PR'}
               </Button>
             )}
@@ -495,26 +542,42 @@ export function ReviewPanel({
           </div>
         </div>
 
-        <h1 id={titleId} className={styles.taskTitle}>{task.title}</h1>
+        <h1 id={titleId} className={styles.taskTitle}>
+          {task.title}
+        </h1>
 
         {task.result?.summary && (
           <div className={styles.summaryWell} aria-label="Agent 总结">
             <div id={`${prefix}-summary`} className={summaryExpanded ? styles.summaryFull : styles.summaryPreview}>
               {summaryExpanded ? <Markdown text={task.result.summary} /> : task.result.summary}
             </div>
-            <button type="button" className={styles.inlineLinkBtn} aria-expanded={summaryExpanded} aria-controls={`${prefix}-summary`} onClick={() => setSummaryExpanded(!summaryExpanded)}>
+            <button
+              type="button"
+              className={styles.inlineLinkBtn}
+              aria-expanded={summaryExpanded}
+              aria-controls={`${prefix}-summary`}
+              onClick={() => setSummaryExpanded(!summaryExpanded)}
+            >
               {summaryExpanded ? '收起说明' : '展开说明'}
             </button>
           </div>
         )}
 
-        {failureReason && <InlineAlert tone="danger"><strong>失败原因</strong><p>{failureReason}</p></InlineAlert>}
-        {reviewable && (!task.inPlace || Boolean(deliverable)) && (
-          aiReview ? (
+        {failureReason && (
+          <InlineAlert tone="danger">
+            <strong>失败原因</strong>
+            <p>{failureReason}</p>
+          </InlineAlert>
+        )}
+        {reviewable &&
+          (!task.inPlace || Boolean(deliverable)) &&
+          (aiReview ? (
             <div className={styles.aiReviewCard} aria-label="圆桌岗位 AI 交叉预审">
               <div className={styles.aiReviewTop}>
                 <div className={styles.aiReviewerMeta}>
-                  <span>🧐 {aiReview.reviewerName} · {aiReview.reviewerTitle}</span>
+                  <span>
+                    🧐 {aiReview.reviewerName} · {aiReview.reviewerTitle}
+                  </span>
                   <StatusBadge tone={aiReview.verdict === 'approve' ? 'success' : aiReview.verdict === 'concern' ? 'warning' : 'danger'}>
                     {aiReview.verdict === 'approve' ? '✓ 建议合入' : aiReview.verdict === 'concern' ? '⚠ 需留意边界' : '✕ 建议打回修复'}
                   </StatusBadge>
@@ -535,11 +598,20 @@ export function ReviewPanel({
                     >
                       <option value="">自动挑人</option>
                       {roomPersonas.map((p) => (
-                        <option key={p.id} value={p.id}>{p.name} · {p.title}</option>
+                        <option key={p.id} value={p.id}>
+                          {p.name} · {p.title}
+                        </option>
                       ))}
                     </select>
                   )}
-                  <Button size="sm" variant="ghost" type="button" busy={busy === 'ai-review'} disabled={Boolean(busy)} onClick={() => void runAiReview(selectedReviewerId || undefined)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    type="button"
+                    busy={busy === 'ai-review'}
+                    disabled={Boolean(busy)}
+                    onClick={() => void runAiReview(selectedReviewerId || undefined)}
+                  >
                     {busy === 'ai-review' ? '审阅中…' : '重审'}
                   </Button>
                 </div>
@@ -547,7 +619,9 @@ export function ReviewPanel({
               <p className={styles.aiReviewSummary}>{aiReview.summary}</p>
               {aiReview.highlights.length > 0 && (
                 <ul className={styles.aiHighlights}>
-                  {aiReview.highlights.map((h, i) => <li key={i}>✓ {h}</li>)}
+                  {aiReview.highlights.map((h, i) => (
+                    <li key={i}>✓ {h}</li>
+                  ))}
                 </ul>
               )}
               {aiReview.concerns.length > 0 && (
@@ -578,24 +652,35 @@ export function ReviewPanel({
                   >
                     <option value="">自动挑选交叉岗位</option>
                     {roomPersonas.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} · {p.title}</option>
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {p.title}
+                      </option>
                     ))}
                   </select>
                 )}
-                <Button size="sm" variant="secondary" type="button" busy={busy === 'ai-review'} disabled={Boolean(busy)} onClick={() => void runAiReview(selectedReviewerId || undefined)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  type="button"
+                  busy={busy === 'ai-review'}
+                  disabled={Boolean(busy)}
+                  onClick={() => void runAiReview(selectedReviewerId || undefined)}
+                >
                   {busy === 'ai-review' ? '正在预审…' : '🧐 岗位 AI 预审'}
                 </Button>
               </div>
             </div>
-          )
-        )}
+          ))}
         {mergeCheck?.dirtyWorkspace && (
           <InlineAlert tone="warning">主工作目录存在未提交改动，点击批准合并前请先在主目录提交或暂存（stash）。</InlineAlert>
         )}
         {mergeCheck?.supported && mergeCheck.clean === false && conflicts.length === 0 && (
           <InlineAlert tone="danger">
             <strong>合并冲突预检</strong>
-            <p>与当前主分支存在冲突文件：{mergeCheck.conflictFiles.join('、') || '未知文件'}。可先向工位下达变基/修改指令，或在主目录处理后再合并。</p>
+            <p>
+              与当前主分支存在冲突文件：{mergeCheck.conflictFiles.join('、') || '未知文件'}
+              。可先向工位下达变基/修改指令，或在主目录处理后再合并。
+            </p>
           </InlineAlert>
         )}
         {mergeCheck && mergeCheck.overlaps.length > 0 && (
@@ -622,7 +707,17 @@ export function ReviewPanel({
                   ))}
                 </div>
               )}
-              {runId ? <RunEvents key={runId} roomId={task.roomId} taskId={task.id} runId={runId} running={task.status === 'running' && runId === latestRun} /> : <p className={styles.muted}>暂无运行记录</p>}
+              {runId ? (
+                <RunEvents
+                  key={runId}
+                  roomId={task.roomId}
+                  taskId={task.id}
+                  runId={runId}
+                  running={task.status === 'running' && runId === latestRun}
+                />
+              ) : (
+                <p className={styles.muted}>暂无运行记录</p>
+              )}
             </>
           )}
         </details>
@@ -666,9 +761,22 @@ export function ReviewPanel({
       ) : !reviewable ? (
         <EmptyState title="任务当前不可审阅" description={`任务当前为“${taskStatusLabels[task.status]}”，请等待执行结束。`} />
       ) : loading ? (
-        <div className={styles.statePad}><InlineAlert tone="info">正在读取工位隔离分支差异…</InlineAlert></div>
+        <div className={styles.statePad}>
+          <InlineAlert tone="info">正在读取工位隔离分支差异…</InlineAlert>
+        </div>
       ) : diffError ? (
-        <div className={styles.statePad}><InlineAlert tone="danger" actions={<Button size="sm" onClick={() => setAttempt((value) => value + 1)}>重试</Button>}>{diffError}</InlineAlert></div>
+        <div className={styles.statePad}>
+          <InlineAlert
+            tone="danger"
+            actions={
+              <Button size="sm" onClick={() => setAttempt((value) => value + 1)}>
+                重试
+              </Button>
+            }
+          >
+            {diffError}
+          </InlineAlert>
+        </div>
       ) : (
         <div className={styles.body}>
           {diff && diff.files.length > 0 && (
@@ -694,7 +802,9 @@ export function ReviewPanel({
                       fileHeaders.current.get(index)?.scrollIntoView({ block: 'start', inline: 'nearest' })
                     }}
                   >
-                    <span className={file.status === 'A' ? taskStyles.insertions : file.status === 'D' ? taskStyles.deletions : styles.modified}>
+                    <span
+                      className={file.status === 'A' ? taskStyles.insertions : file.status === 'D' ? taskStyles.deletions : styles.modified}
+                    >
                       {file.status}
                     </span>
                     <span>{file.path}</span>
@@ -736,10 +846,13 @@ export function ReviewPanel({
                         aria-expanded={!isCollapsed}
                         onClick={() => toggleFileCollapse(block.fileIndex)}
                       >
-                        <span className={styles.chevron} aria-hidden="true">{isCollapsed ? '▸' : '▾'}</span>
+                        <span className={styles.chevron} aria-hidden="true">
+                          {isCollapsed ? '▸' : '▾'}
+                        </span>
                         <span className={styles.fileHeaderText}>{block.headerText}</span>
                         <span className={styles.fileStatMini}>
-                          <span className={taskStyles.insertions}>+{block.adds}</span> / <span className={taskStyles.deletions}>-{block.dels}</span>
+                          <span className={taskStyles.insertions}>+{block.adds}</span> /{' '}
+                          <span className={taskStyles.deletions}>-{block.dels}</span>
                         </span>
                       </button>
                     </div>
@@ -768,7 +881,15 @@ export function ReviewPanel({
         {error && (
           <InlineAlert tone="danger">
             <p>{error}</p>
-            {conflicts.length > 0 && <ul className={styles.conflicts}>{conflicts.map((file) => <li key={file}><code>{file}</code></li>)}</ul>}
+            {conflicts.length > 0 && (
+              <ul className={styles.conflicts}>
+                {conflicts.map((file) => (
+                  <li key={file}>
+                    <code>{file}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
           </InlineAlert>
         )}
 
@@ -787,12 +908,7 @@ export function ReviewPanel({
                   {busy === 'verify' && verifyCommand === preset ? '验证中…' : `▶ ${preset}`}
                 </button>
               ))}
-              <button
-                type="button"
-                className={styles.presetBtn}
-                disabled={Boolean(busy)}
-                onClick={() => setShowCustomVerify((v) => !v)}
-              >
+              <button type="button" className={styles.presetBtn} disabled={Boolean(busy)} onClick={() => setShowCustomVerify((v) => !v)}>
                 {showCustomVerify ? '收起命令' : '自定义…'}
               </button>
 
@@ -836,9 +952,7 @@ export function ReviewPanel({
               </form>
             )}
 
-            {verifyExpanded && verifyResult?.output && (
-              <pre className={styles.verifyOutput}>{verifyResult.output}</pre>
-            )}
+            {verifyExpanded && verifyResult?.output && <pre className={styles.verifyOutput}>{verifyResult.output}</pre>}
           </div>
         )}
 
@@ -861,7 +975,9 @@ export function ReviewPanel({
         </form>
       </footer>
 
-      {showDiscard && <DiscardDialog busy={busy === 'discard'} onClose={() => setShowDiscard(false)} onConfirm={() => void execute('discard')} />}
+      {showDiscard && (
+        <DiscardDialog busy={busy === 'discard'} onClose={() => setShowDiscard(false)} onConfirm={() => void execute('discard')} />
+      )}
     </section>
   )
 }

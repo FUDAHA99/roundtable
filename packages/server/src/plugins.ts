@@ -1,5 +1,6 @@
 // 插件管理（v0.2 设计第 10 节 + v0.4 第 5 节）：支持本机文件夹、Git 远程仓库与官方内置行业包安装 / 更新 / 启停 / 卸载，
 // 刷新注册表，把插件声明的 MCP 服务器同步进每家公司的清单，并提供"预置目录"给导入接口用。
+import type { BundledPluginItem, PluginView } from '@roundtable/core/contracts'
 import type { McpStore } from '@roundtable/core/executor/mcp'
 import {
   applyPlugins,
@@ -22,22 +23,7 @@ import {
 } from '@roundtable/core/plugins/index'
 import type { Registries } from '@roundtable/core/registry/index'
 
-export type PluginView = PluginSummary & {
-  secretRefs: string[]
-  installSource?: PluginInstallSource
-}
-
-export type BundledPluginItem = {
-  id: string
-  name: string
-  version: string
-  author?: string
-  description: string
-  personas: number
-  templates: number
-  workflows: number
-  installed: boolean
-}
+export type { BundledPluginItem, PluginInstallSource, PluginSummary, PluginView, PresetCatalog }
 
 export class PluginError extends Error {
   constructor(

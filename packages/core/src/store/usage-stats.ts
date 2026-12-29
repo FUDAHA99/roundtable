@@ -1,61 +1,11 @@
 // 公司级 Token 与模型/岗位/执行者/房间多维用量统计（v0.6 M4）：
 // 直接聚合已落盘的房间轮次、岗位发言 usage 与编码任务结果，零额外存储开销。
+import type { CompanyUsageReport, DailyBudgetSummary } from '../contracts.js'
 import type { CompanyBudgetGuard } from '../engine/types.js'
 import type { DataDir } from './data-dir.js'
 import type { TaskStore } from './task-store.js'
 
-export type DailyBudgetSummary = {
-  todayTokens: number
-  dailyTokenLimit: number
-  warnThresholdPercent: number
-  allowManualOverride: boolean
-  status: 'unlimited' | 'ok' | 'warning' | 'exceeded'
-}
-
-export type CompanyUsageReport = {
-  windowDays: number | null
-  totals: {
-    totalTokens: number
-    todayTokens: number
-    discussionTokens: number
-    promptTokens: number
-    completionTokens: number
-    taskTokens: number
-    speeches: number
-    turns: number
-    tasks: number
-  }
-  dailyBudget?: DailyBudgetSummary
-  byModel: Array<{
-    model: string
-    calls: number
-    promptTokens: number
-    completionTokens: number
-    totalTokens: number
-  }>
-  byPersona: Array<{
-    personaId: string
-    name: string
-    title: string
-    speeches: number
-    totalTokens: number
-  }>
-  byExecutor: Array<{
-    executor: string
-    tasks: number
-    totalTokens: number
-    durationMs: number
-  }>
-  byRoom: Array<{
-    roomId: string
-    roomTitle: string
-    turns: number
-    speeches: number
-    tasks: number
-    totalTokens: number
-    updatedAt: string
-  }>
-}
+export type { CompanyUsageReport, DailyBudgetSummary }
 
 export type ComputeUsageArgs = {
   data: DataDir
@@ -83,10 +33,7 @@ export async function computeCompanyUsage(args: ComputeUsageArgs): Promise<Compa
     return !Number.isNaN(ts) && ts >= todayStartMs
   }
 
-  const [rooms, personas] = await Promise.all([
-    args.data.listRooms(),
-    args.data.listPersonas(),
-  ])
+  const [rooms, personas] = await Promise.all([args.data.listRooms(), args.data.listPersonas()])
   const personaMap = new Map(personas.map((p) => [p.id, p]))
 
   const perRoom = await Promise.all(
@@ -109,18 +56,9 @@ export async function computeCompanyUsage(args: ComputeUsageArgs): Promise<Compa
   let totalTurns = 0
   let totalTasks = 0
 
-  const modelAcc = new Map<
-    string,
-    { model: string; calls: number; promptTokens: number; completionTokens: number; totalTokens: number }
-  >()
-  const personaAcc = new Map<
-    string,
-    { personaId: string; name: string; title: string; speeches: number; totalTokens: number }
-  >()
-  const executorAcc = new Map<
-    string,
-    { executor: string; tasks: number; totalTokens: number; durationMs: number }
-  >()
+  const modelAcc = new Map<string, { model: string; calls: number; promptTokens: number; completionTokens: number; totalTokens: number }>()
+  const personaAcc = new Map<string, { personaId: string; name: string; title: string; speeches: number; totalTokens: number }>()
+  const executorAcc = new Map<string, { executor: string; tasks: number; totalTokens: number; durationMs: number }>()
   const roomRows: CompanyUsageReport['byRoom'] = []
 
   const addModel = (modelName: string, pTok: number, cTok: number, totTok: number) => {
@@ -230,15 +168,9 @@ export async function computeCompanyUsage(args: ComputeUsageArgs): Promise<Compa
   const byModel = [...modelAcc.values()].sort(
     (a, b) => b.totalTokens - a.totalTokens || b.calls - a.calls || a.model.localeCompare(b.model),
   )
-  const byPersona = [...personaAcc.values()].sort(
-    (a, b) => b.totalTokens - a.totalTokens || b.speeches - a.speeches,
-  )
-  const byExecutor = [...executorAcc.values()].sort(
-    (a, b) => b.totalTokens - a.totalTokens || b.tasks - a.tasks,
-  )
-  const byRoom = roomRows
-    .sort((a, b) => b.totalTokens - a.totalTokens || b.speeches - a.speeches)
-    .slice(0, 20)
+  const byPersona = [...personaAcc.values()].sort((a, b) => b.totalTokens - a.totalTokens || b.speeches - a.speeches)
+  const byExecutor = [...executorAcc.values()].sort((a, b) => b.totalTokens - a.totalTokens || b.tasks - a.tasks)
+  const byRoom = roomRows.sort((a, b) => b.totalTokens - a.totalTokens || b.speeches - a.speeches).slice(0, 20)
 
   return {
     windowDays,

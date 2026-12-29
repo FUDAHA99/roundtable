@@ -77,7 +77,13 @@ function normalize(v: number[] | Float32Array): Float32Array {
 }
 
 /** OpenAI 兼容的 embeddings 客户端 */
-export function createOpenAiEmbedder(opts: { baseUrl: string; model: string; apiKey?: string; fetchImpl?: typeof fetch; timeoutMs?: number }): Embedder {
+export function createOpenAiEmbedder(opts: {
+  baseUrl: string
+  model: string
+  apiKey?: string
+  fetchImpl?: typeof fetch
+  timeoutMs?: number
+}): Embedder {
   const fetchImpl = opts.fetchImpl ?? fetch
   const url = `${opts.baseUrl.replace(/\/+$/, '')}/embeddings`
   return {

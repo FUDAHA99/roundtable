@@ -61,7 +61,10 @@ test('parseCommand a 后面没有 agent 名时说清楚缺什么', () => {
 test('reviewItems 选择子集', async () => {
   const { io } = scriptedIo(['2'])
   const r = await reviewItems(items, actions, io)
-  assert.deepEqual(r.selected.map((i) => i.id), ['a2'])
+  assert.deepEqual(
+    r.selected.map((i) => i.id),
+    ['a2'],
+  )
 })
 
 test('reviewItems 改标题和指派后 all，且不改动传入的数组', async () => {
@@ -83,7 +86,10 @@ test('reviewItems q 返回空', async () => {
 test('reviewItems 跳过非 proposed 项', async () => {
   const { io } = scriptedIo(['all'])
   const r = await reviewItems([{ ...items[0], status: 'created' }, items[1]], actions, io)
-  assert.deepEqual(r.selected.map((i) => i.id), ['a2'])
+  assert.deepEqual(
+    r.selected.map((i) => i.id),
+    ['a2'],
+  )
 })
 
 // ---------- createConsoleIo：stdin 关闭 / EOF 必须报错，不能静默 ----------

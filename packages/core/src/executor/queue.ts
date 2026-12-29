@@ -172,9 +172,7 @@ export class TaskQueue {
         const lower = clean.toLowerCase()
         const normalizedItem = /^\d+$/.test(lower) ? `a${lower}` : lower
         const mapped =
-          refToTaskId.get(clean) ??
-          refToTaskId.get(`${d.sessionId ?? ''}::${normalizedItem}`) ??
-          refToTaskId.get(normalizedItem)
+          refToTaskId.get(clean) ?? refToTaskId.get(`${d.sessionId ?? ''}::${normalizedItem}`) ?? refToTaskId.get(normalizedItem)
         if (!mapped || mapped === id || resolvedDeps.includes(mapped)) continue
         if (!canReach(mapped, id)) {
           resolvedDeps.push(mapped)
@@ -234,7 +232,8 @@ export class TaskQueue {
   /** 续跑：带追加指令，在同一 worktree、同一 agent 会话上再跑一次 */
   async continueTask(taskId: string, instruction: string): Promise<Task> {
     const task = await this.mustTask(taskId)
-    if (task.status !== 'needs_review' && task.status !== 'failed') throw new Error(`任务状态是 ${task.status}，只有待审阅或失败的任务能继续`)
+    if (task.status !== 'needs_review' && task.status !== 'failed')
+      throw new Error(`任务状态是 ${task.status}，只有待审阅或失败的任务能继续`)
     if (!instruction.trim()) throw new Error('追加指令不能为空')
     const t = await this.deps.tasks.updateTask(task.roomId, taskId, (x) => ({ ...x, status: 'queued', result: undefined }))
     this.pendingInstruction.set(taskId, instruction.trim())
@@ -401,7 +400,7 @@ export class TaskQueue {
           this.log(`任务 ${next.id} 运行器异常：${(e as Error).message}`)
           await this.setStatus(roomId, next.id, 'failed', {
             result: { ...emptyResult(), exitCode: null, durationMs: 0, error: (e as Error).message },
-          }).catch(() => undefined)
+          }).catch((err: unknown) => this.log(`任务 ${next.id} 写入失败状态出错：${(err as Error).message}`))
         }
       })().finally(() => {
         this.claimed.delete(next.id)
@@ -418,16 +417,31 @@ export class TaskQueue {
    * 上次在准备阶段（缺密钥、MCP 起不来、提示词出错等）失败时，worktree 和分支已经建了，但还没记到任务上——
    * 任务只在开跑时才写入 worktreePath。这样的残留从没被 agent 用过，删掉重建，免得重试一直撞上"分支已存在"。
    */
+  private async deleteBranchIfPresent(workspace: string, branch: string): Promise<void> {
+    try {
+      await git.deleteBranch(workspace, branch, this.deps.gitDeps)
+    } catch (err) {
+      const msg = (err as Error).message ?? ''
+      if (!/not found|不存在/i.test(msg)) {
+        this.log(`清理旧任务分支 ${branch} 跳过：${msg}`)
+      }
+    }
+  }
+
   private async clearUnusedWorktree(workspace: string, task0: Task): Promise<void> {
     const deps = this.deps.gitDeps
     const leftover = join(workspace, '.roundtable', 'worktrees', task0.id)
     if (leftover !== task0.worktreePath && (await exists(leftover))) {
-      await git.runGit(workspace, ['worktree', 'remove', '--force', '--', leftover], deps).catch(() => undefined)
+      await git.runGit(workspace, ['worktree', 'remove', '--force', '--', leftover], deps).catch((err: unknown) => {
+        this.log(`清理残留 worktree（${leftover}）失败：${(err as Error).message}`)
+      })
     }
     // 目录已被删掉但 git 里还登记着的 worktree 也会挡住同路径重建
-    await git.runGit(workspace, ['worktree', 'prune'], deps).catch(() => undefined)
+    await git.runGit(workspace, ['worktree', 'prune'], deps).catch((err: unknown) => {
+      this.log(`执行 git worktree prune 失败：${(err as Error).message}`)
+    })
     const branch = git.branchNameFor(task0.id, task0.title)
-    if (branch !== task0.branch) await git.deleteBranch(workspace, branch, deps).catch(() => undefined)
+    if (branch !== task0.branch) await this.deleteBranchIfPresent(workspace, branch)
   }
 
   /** 把房间讨论中最近的截图附件复制到工位目录 .roundtable/attachments/（已被 git info/exclude 排除，不会污染提交） */
@@ -452,7 +466,8 @@ export class TaskQueue {
       for (const att of collected) {
         const buf = await this.deps.data.readAttachment(roomId, att)
         if (!buf || buf.byteLength === 0) continue
-        const safeBase = att.name.replace(/[^A-Za-z0-9._\u4e00-\u9fa5-]+/g, '_').slice(0, 80) || `img.${this.deps.data.attachmentExt(att.mime)}`
+        const safeBase =
+          att.name.replace(/[^A-Za-z0-9._\u4e00-\u9fa5-]+/g, '_').slice(0, 80) || `img.${this.deps.data.attachmentExt(att.mime)}`
         const filename = `${att.id.slice(0, 12)}-${safeBase}`
         await writeFile(join(targetDir, filename), buf)
         out.push({ name: att.name, relativePath: `.roundtable/attachments/${filename}` })
@@ -468,7 +483,10 @@ export class TaskQueue {
     const { data, tasks } = this.deps
     const roomId = task0.roomId
     const fail = (error: string, extra: Partial<TaskResult> = {}) =>
-      this.setStatus(roomId, task0.id, 'failed', { finishedAt: this.now().toISOString(), result: { ...emptyResult(), exitCode: null, durationMs: 0, error, ...extra } })
+      this.setStatus(roomId, task0.id, 'failed', {
+        finishedAt: this.now().toISOString(),
+        result: { ...emptyResult(), exitCode: null, durationMs: 0, error, ...extra },
+      })
 
     const room = await data.getRoom(roomId)
     if (!room) return void (await fail('房间不存在'))
@@ -493,7 +511,9 @@ export class TaskQueue {
     const workspace = room.workspace
     const isGit = await exists(join(workspace.path, '.git'))
     if (isGit !== workspace.isGit) {
-      await data.updateRoom(roomId, (r) => (r.workspace?.path === workspace.path ? { ...r, workspace: { ...r.workspace, isGit } } : r)).catch(() => undefined)
+      await data
+        .updateRoom(roomId, (r) => (r.workspace?.path === workspace.path ? { ...r, workspace: { ...r.workspace, isGit } } : r))
+        .catch((err: unknown) => this.log(`同步房间 ${roomId} Git 工作区状态失败：${(err as Error).message}`))
     }
     if (isGit && task0.policy === 'full' && !(await this.isFullPolicyAllowed())) {
       return void (await fail('当前已禁用「全权限」执行档，任务未启动'))
@@ -515,7 +535,7 @@ export class TaskQueue {
     // 之前在普通目录里原地跑过、目录现在变成了 git：改在新 worktree 里跑，不再碰主目录，也不续接原地的会话
     const leaveInPlace = isGit && task0.inPlace
     let cwd: string
-    let patch: Partial<Task> = {}
+    let patch: Partial<Task>
     if (isGit) {
       try {
         const prepared = await this.withWorkspaceLock(workspace.path, async () => {
@@ -525,7 +545,7 @@ export class TaskQueue {
           if (!(await git.hasHead(workspace.path, this.deps.gitDeps))) {
             return { ok: false as const, emptyRepo: true as const }
           }
-          if (task0.branch) await git.deleteBranch(workspace.path, task0.branch, this.deps.gitDeps).catch(() => undefined)
+          if (task0.branch) await this.deleteBranchIfPresent(workspace.path, task0.branch)
           await this.clearUnusedWorktree(workspace.path, task0)
           const baseRef =
             unmergedPrereqWorktrees.length > 0
@@ -590,10 +610,15 @@ export class TaskQueue {
     const refs = typeof built === 'string' ? undefined : built.refs
     if (refs && refs.length > 0) patch = { ...patch, refs }
     const policy = patch.policy ?? task0.policy
-    const command0 = adapter.buildCommand({ task: { ...task0, ...patch }, cwd, prompt, policy, model: task0.model, lastMessageFile, resume, mcpServers }, entry)
+    const command0 = adapter.buildCommand(
+      { task: { ...task0, ...patch }, cwd, prompt, policy, model: task0.model, lastMessageFile, resume, mcpServers },
+      entry,
+    )
     // 适配器（尤其是插件声明的）env 里的 $secret:NAME 也在这里解出
     const adapterEnv: Record<string, string> = {}
-    const refNames = Object.values(command0.env ?? {}).map((v) => v.match(SECRET_REF_RE)?.[1]).filter((n): n is string => !!n)
+    const refNames = Object.values(command0.env ?? {})
+      .map((v) => v.match(SECRET_REF_RE)?.[1])
+      .filter((n): n is string => !!n)
     const refValues = refNames.length > 0 && this.deps.resolveSecrets ? await this.deps.resolveSecrets(refNames) : {}
     for (const [k, v] of Object.entries(command0.env ?? {})) {
       const ref = v.match(SECRET_REF_RE)?.[1]
@@ -610,7 +635,14 @@ export class TaskQueue {
 
     const startedAt = this.now().toISOString()
     const redact = redactAll
-    const run: Run = { id: runId, taskId: task0.id, executor: task0.executor, command: redact([command.bin, ...command.args].join(' ')), startedAt, eventCount: 0 }
+    const run: Run = {
+      id: runId,
+      taskId: task0.id,
+      executor: task0.executor,
+      command: redact([command.bin, ...command.args].join(' ')),
+      startedAt,
+      eventCount: 0,
+    }
     await tasks.saveRun(roomId, run)
     const task = await this.setStatus(roomId, task0.id, 'running', { ...patch, startedAt, runs: [...task0.runs, runId], result: undefined })
 
@@ -631,7 +663,10 @@ export class TaskQueue {
           const ev = await tasks.appendRunEvent(roomId, task.id, runId, redactEvent(draft, redact))
           this.deps.emit({ type: 'task:event', roomId, taskId: task.id, runId, event: ev })
         },
-        onStderr: (line) => void tasks.appendRawLog(roomId, task.id, runId, redact(line)).catch(() => undefined),
+        onStderr: (line) =>
+          void tasks
+            .appendRawLog(roomId, task.id, runId, redact(line))
+            .catch((err: unknown) => this.log(`任务 ${task.id} 写入原始日志失败：${(err as Error).message}`)),
       })
 
       const events = await tasks.readRunEvents(roomId, task.id, runId)
@@ -800,7 +835,10 @@ export class TaskQueue {
                 const ev = await tasks.appendRunEvent(roomId, activeTask.id, fixRunId, redactEvent(draft, redact))
                 this.deps.emit({ type: 'task:event', roomId, taskId: activeTask.id, runId: fixRunId, event: ev })
               },
-              onStderr: (line) => void tasks.appendRawLog(roomId, activeTask.id, fixRunId, redact(line)).catch(() => undefined),
+              onStderr: (line) =>
+                void tasks
+                  .appendRawLog(roomId, activeTask.id, fixRunId, redact(line))
+                  .catch((err: unknown) => this.log(`任务 ${activeTask.id} 写入自愈日志失败：${(err as Error).message}`)),
             })
 
             const fixEvents = await tasks.readRunEvents(roomId, activeTask.id, fixRunId)
@@ -875,7 +913,7 @@ export class TaskQueue {
         }
       }
 
-      const finalQuestions = status === 'needs_input' ? detectHelpRequest(summary) ?? questions : undefined
+      const finalQuestions = status === 'needs_input' ? (detectHelpRequest(summary) ?? questions) : undefined
       const base: TaskResult = {
         summary,
         diffStat,
@@ -908,7 +946,9 @@ export class TaskQueue {
     const workspace = room.workspace
     const isGit = workspace ? await exists(join(workspace.path, '.git')) : false
     if (workspace && isGit !== workspace.isGit) {
-      await data.updateRoom(roomId, (r) => (r.workspace?.path === workspace.path ? { ...r, workspace: { ...r.workspace, isGit } } : r)).catch(() => undefined)
+      await data
+        .updateRoom(roomId, (r) => (r.workspace?.path === workspace.path ? { ...r, workspace: { ...r.workspace, isGit } } : r))
+        .catch((err: unknown) => this.log(`同步房间 ${roomId} Git 工作区状态失败：${(err as Error).message}`))
     }
 
     const roomTaskList = task0.dependsOn?.length ? await tasks.listTasks(roomId) : []
@@ -925,7 +965,7 @@ export class TaskQueue {
     }
 
     let cwd: string | undefined
-    let patch: Partial<Task> = {}
+    let patch: Partial<Task>
     if (workspace && isGit) {
       const leaveInPlace = task0.inPlace
       try {
@@ -936,7 +976,7 @@ export class TaskQueue {
           if (!(await git.hasHead(workspace.path, this.deps.gitDeps))) {
             return { ok: false as const }
           }
-          if (task0.branch) await git.deleteBranch(workspace.path, task0.branch, this.deps.gitDeps).catch(() => undefined)
+          if (task0.branch) await this.deleteBranchIfPresent(workspace.path, task0.branch)
           await this.clearUnusedWorktree(workspace.path, task0)
           const baseRef =
             unmergedPrereqWorktrees.length > 0
@@ -984,7 +1024,14 @@ export class TaskQueue {
 
     const runId = this.newId()
     const startedAt = this.now().toISOString()
-    const run: Run = { id: runId, taskId: task0.id, executor: BUILTIN_WRITER_ID, command: 'builtin:persona-deliverable', startedAt, eventCount: 0 }
+    const run: Run = {
+      id: runId,
+      taskId: task0.id,
+      executor: BUILTIN_WRITER_ID,
+      command: 'builtin:persona-deliverable',
+      startedAt,
+      eventCount: 0,
+    }
     await tasks.saveRun(roomId, run)
     const task = await this.setStatus(roomId, task0.id, 'running', { ...patch, startedAt, runs: [...task0.runs, runId], result: undefined })
 
@@ -1036,7 +1083,9 @@ export class TaskQueue {
       })
     } catch (e) {
       const durationMs = Math.max(0, Date.now() - t0Ms)
-      await tasks.saveRun(roomId, { ...run, finishedAt: this.now().toISOString(), exitCode: abort.signal.aborted ? null : 1, eventCount }).catch(() => undefined)
+      await tasks
+        .saveRun(roomId, { ...run, finishedAt: this.now().toISOString(), exitCode: abort.signal.aborted ? null : 1, eventCount })
+        .catch((err: unknown) => this.log(`任务 ${task.id} 保存运行记录失败：${(err as Error).message}`))
       if (abort.signal.aborted) {
         await this.setStatus(roomId, task.id, 'cancelled', {
           finishedAt: this.now().toISOString(),

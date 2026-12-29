@@ -36,7 +36,13 @@ export function describeError(error: unknown): string {
     if (error.code === 'bridge_invalid') return `群聊配置无效：${error.message}`
     return error.message
   }
-  if (error instanceof TypeError && /^(Failed to fetch|fetch failed|NetworkError when attempting to fetch resource\.?|Load failed|Network request failed)$/i.test(error.message)) return networkMessage
+  if (
+    error instanceof TypeError &&
+    /^(Failed to fetch|fetch failed|NetworkError when attempting to fetch resource\.?|Load failed|Network request failed)$/i.test(
+      error.message,
+    )
+  )
+    return networkMessage
   if (error instanceof Error) return error.message
   return typeof error === 'string' ? error : '操作失败，请稍后重试'
 }

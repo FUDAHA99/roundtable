@@ -53,16 +53,40 @@ async function gitWorkspace(): Promise<string> {
   return dir
 }
 
-async function setup(opts: { workspace?: string | null; script?: () => string; idleTimeoutMs?: number; adapter?: ExecutorAdapter; mcpServers?: () => Promise<ResolvedMcpServer[]> } = {}) {
+async function setup(
+  opts: {
+    workspace?: string | null
+    script?: () => string
+    idleTimeoutMs?: number
+    adapter?: ExecutorAdapter
+    mcpServers?: () => Promise<ResolvedMcpServer[]>
+  } = {},
+) {
   const data = new DataDir(await mkdtemp(join(tmpdir(), 'rt-q-')), { warn: () => {} })
   await data.init()
   const tasks = new TaskStore(data, { warn: () => {} })
   const workspace = opts.workspace === undefined ? await gitWorkspace() : opts.workspace
   await data.saveRoom({
-    id: 'r1', title: '会', topic: '', personaIds: [], mode: 'round_robin',
-    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 }, status: 'ended',
-    ...(workspace ? { workspace: { path: workspace, isGit: await stat(join(workspace, '.git')).then(() => true, () => false) } } : {}),
-    createdAt: at, updatedAt: at,
+    id: 'r1',
+    title: '会',
+    topic: '',
+    personaIds: [],
+    mode: 'round_robin',
+    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 },
+    status: 'ended',
+    ...(workspace
+      ? {
+          workspace: {
+            path: workspace,
+            isGit: await stat(join(workspace, '.git')).then(
+              () => true,
+              () => false,
+            ),
+          },
+        }
+      : {}),
+    createdAt: at,
+    updatedAt: at,
   })
   const events: QueueEvent[] = []
   let n = 0
@@ -105,7 +129,14 @@ test('runAgentProcess：stdin 提示词送达、事件按序、stderr 捕获、�
   const got: RunEventDraft[] = []
   const errs: string[] = []
   const r = await runAgentProcess({
-    command: { bin: process.execPath, args: ['-e', `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.stringify({type:'text',text:'len='+s.length}));console.error('警告一行');process.exit(5)})`], stdin: '你好世界' },
+    command: {
+      bin: process.execPath,
+      args: [
+        '-e',
+        `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.stringify({type:'text',text:'len='+s.length}));console.error('警告一行');process.exit(5)})`,
+      ],
+      stdin: '你好世界',
+    },
     cwd,
     adapter: fakeAdapter(),
     idleTimeoutMs: 10_000,
@@ -121,16 +152,35 @@ test('runAgentProcess：stdin 提示词送达、事件按序、stderr 捕获、�
 
 test('runAgentProcess：无输出超时杀进程；abort 取消；起不来记 spawnError', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'rt-p-'))
-  const t = await runAgentProcess({ command: { bin: process.execPath, args: ['-e', SCRIPTS.hang] }, cwd, adapter: fakeAdapter(), idleTimeoutMs: 300, onEvent: () => {} })
+  const t = await runAgentProcess({
+    command: { bin: process.execPath, args: ['-e', SCRIPTS.hang] },
+    cwd,
+    adapter: fakeAdapter(),
+    idleTimeoutMs: 300,
+    onEvent: () => {},
+  })
   assert.equal(t.timedOut, true)
   assert.equal(t.cancelled, false)
 
   const ac = new AbortController()
   setTimeout(() => ac.abort(), 200)
-  const c = await runAgentProcess({ command: { bin: process.execPath, args: ['-e', SCRIPTS.hang] }, cwd, adapter: fakeAdapter(), idleTimeoutMs: 10_000, signal: ac.signal, onEvent: () => {} })
+  const c = await runAgentProcess({
+    command: { bin: process.execPath, args: ['-e', SCRIPTS.hang] },
+    cwd,
+    adapter: fakeAdapter(),
+    idleTimeoutMs: 10_000,
+    signal: ac.signal,
+    onEvent: () => {},
+  })
   assert.equal(c.cancelled, true)
 
-  const e = await runAgentProcess({ command: { bin: join(cwd, 'no-such-binary.exe'), args: [] }, cwd, adapter: fakeAdapter(), idleTimeoutMs: 1000, onEvent: () => {} })
+  const e = await runAgentProcess({
+    command: { bin: join(cwd, 'no-such-binary.exe'), args: [] },
+    cwd,
+    adapter: fakeAdapter(),
+    idleTimeoutMs: 1000,
+    onEvent: () => {},
+  })
   assert.match(e.spawnError ?? '', /ENOENT/)
 })
 
@@ -141,7 +191,10 @@ test('队列：两个任务串行执行、在各自 worktree 里跑、结果 nee
     { title: '任务二', description: '', executor: 'codex', policy: 'sandbox' },
     { title: '和渠道确认费率', description: '', executor: 'human', policy: 'sandbox' },
   ])
-  assert.deepEqual(created.map((t) => t.status), ['queued', 'queued', 'todo'])
+  assert.deepEqual(
+    created.map((t) => t.status),
+    ['queued', 'queued', 'todo'],
+  )
   await waitFor(async () => (await tasks.listTasks('r1')).filter((t) => t.executor === 'codex').every((t) => t.status === 'needs_review'))
   const all = await tasks.listTasks('r1')
   const [a, b] = all.filter((t) => t.executor === 'codex')
@@ -152,7 +205,14 @@ test('队列：两个任务串行执行、在各自 worktree 里跑、结果 nee
   assert.match(a.branch ?? '', /^roundtable\/id1/)
   assert.ok(a.worktreePath?.includes('.roundtable'))
   assert.equal(await readFile(join(a.worktreePath!, 'hello.txt'), 'utf8'), '你好')
-  assert.equal(await stat(join(workspace!, 'hello.txt')).then(() => true, () => false), false, '主目录不受影响')
+  assert.equal(
+    await stat(join(workspace!, 'hello.txt')).then(
+      () => true,
+      () => false,
+    ),
+    false,
+    '主目录不受影响',
+  )
   assert.ok(a.finishedAt! <= b.startedAt!, '第二个任务在第一个结束后才开始')
   const evs = events.filter((e) => e.type === 'task:event')
   assert.ok(evs.some((e) => e.type === 'task:event' && e.event.text?.startsWith('读到提示词')))
@@ -232,7 +292,9 @@ test('队列：continueTask 带追加指令在同一 worktree 续跑；recoverOn
   const [t] = await s.queue.enqueue('r1', [{ title: '续跑', description: '', executor: 'codex', policy: 'sandbox' }])
   await waitFor(async () => (await s.tasks.getTask('r1', t.id))?.status === 'needs_review')
   await s.queue.continueTask(t.id, '再加一个文件')
-  await waitFor(async () => (await s.tasks.getTask('r1', t.id))?.runs.length === 2 && (await s.tasks.getTask('r1', t.id))?.status === 'needs_review')
+  await waitFor(
+    async () => (await s.tasks.getTask('r1', t.id))?.runs.length === 2 && (await s.tasks.getTask('r1', t.id))?.status === 'needs_review',
+  )
   const events = await s.tasks.readRunEvents('r1', t.id, (await s.tasks.getTask('r1', t.id))!.runs[1]!)
   assert.ok(events.some((e) => e.text?.includes('读到提示词')))
 
@@ -256,7 +318,14 @@ test('队列：绑定时是普通目录、之后才 git init → 执行时按 gi
   const done = (await tasks.getTask('r1', t.id))!
   assert.equal(done.inPlace, false)
   assert.ok(done.worktreePath?.includes('.roundtable'))
-  assert.equal(await stat(join(plain, 'hello.txt')).then(() => true, () => false), false, '主目录不受影响')
+  assert.equal(
+    await stat(join(plain, 'hello.txt')).then(
+      () => true,
+      () => false,
+    ),
+    false,
+    '主目录不受影响',
+  )
   assert.equal((await data.getRoom('r1'))?.workspace?.isGit, true, '房间记录同步为 Git 仓库')
 })
 
@@ -301,13 +370,25 @@ test('队列：.git 损坏（不是"还没有提交"）时报出 git 的真实�
 
 test('队列：worktree 建好后在准备阶段失败（MCP 起不来），重试会清掉残留重建，不卡在"分支已存在"', async () => {
   let mcpFail = true
-  const { queue, tasks, workspace } = await setup({ mcpServers: async () => { if (mcpFail) throw new Error('mcp 挂了'); return [] } })
+  const { queue, tasks, workspace } = await setup({
+    mcpServers: async () => {
+      if (mcpFail) throw new Error('mcp 挂了')
+      return []
+    },
+  })
   const [t] = await queue.enqueue('r1', [{ title: '写问候', description: '', executor: 'codex', policy: 'sandbox' }])
   await waitFor(async () => (await tasks.getTask('r1', t.id))?.status === 'failed')
   const failed = (await tasks.getTask('r1', t.id))!
   assert.match(failed.result?.error ?? '', /MCP 清单无法启动/)
   assert.equal(failed.worktreePath, undefined, '没开跑就不记 worktree')
-  assert.equal(await stat(join(workspace!, '.roundtable', 'worktrees', t.id)).then(() => true, () => false), true, '残留的 worktree 还在磁盘上')
+  assert.equal(
+    await stat(join(workspace!, '.roundtable', 'worktrees', t.id)).then(
+      () => true,
+      () => false,
+    ),
+    true,
+    '残留的 worktree 还在磁盘上',
+  )
   mcpFail = false
   await queue.retry(t.id)
   await waitFor(async () => ['needs_review', 'failed'].includes((await tasks.getTask('r1', t.id))?.status ?? ''))
@@ -320,9 +401,22 @@ test('队列：原地任务在目录变成 git 后，准备阶段失败一次再
   const plain = await mkdtemp(join(tmpdir(), 'rt-leave-fail-'))
   const resumes: Array<string | undefined> = []
   const base = fakeAdapter()
-  const adapter: ExecutorAdapter = { ...base, buildCommand: (input, entry) => { resumes.push(input.resume?.agentSessionId); return base.buildCommand(input, entry) } }
+  const adapter: ExecutorAdapter = {
+    ...base,
+    buildCommand: (input, entry) => {
+      resumes.push(input.resume?.agentSessionId)
+      return base.buildCommand(input, entry)
+    },
+  }
   let mcpFail = true
-  const { queue, tasks } = await setup({ workspace: plain, adapter, mcpServers: async () => { if (mcpFail) throw new Error('mcp 挂了'); return [] } })
+  const { queue, tasks } = await setup({
+    workspace: plain,
+    adapter,
+    mcpServers: async () => {
+      if (mcpFail) throw new Error('mcp 挂了')
+      return []
+    },
+  })
   const [t] = await queue.enqueue('r1', [{ title: '写问候', description: '', executor: 'codex', policy: 'full' }])
   await waitFor(async () => (await tasks.getTask('r1', t.id))?.status === 'failed')
   assert.equal((await tasks.getTask('r1', t.id))!.policy, 'full', '没开跑的失败不把权限档改成沙箱')

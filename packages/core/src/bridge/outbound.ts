@@ -47,7 +47,8 @@ export function splitForPlatform(text: string, maxBytes: number): string[] {
     const joinedParagraph = lines.join('\n')
     if (utf8Bytes(joinedParagraph) <= budget) {
       const last = pieces[pieces.length - 1]
-      if (last !== undefined && utf8Bytes(`${last}\n\n${joinedParagraph}`) <= budget) pieces[pieces.length - 1] = `${last}\n\n${joinedParagraph}`
+      if (last !== undefined && utf8Bytes(`${last}\n\n${joinedParagraph}`) <= budget)
+        pieces[pieces.length - 1] = `${last}\n\n${joinedParagraph}`
       else pieces.push(joinedParagraph)
     } else {
       for (const line of lines) pushUnit(line)
@@ -57,7 +58,13 @@ export function splitForPlatform(text: string, maxBytes: number): string[] {
 }
 
 /** 绑定成功后发到群里的透明告知（D10） */
-export function bindingNotice(input: { roomTitle: string; approval: ChatBinding['approval']; forward?: ChatBinding['forward']; inboundMode?: 'mention' | 'all'; updated?: boolean }): string {
+export function bindingNotice(input: {
+  roomTitle: string
+  approval: ChatBinding['approval']
+  forward?: ChatBinding['forward']
+  inboundMode?: 'mention' | 'all'
+  updated?: boolean
+}): string {
   const outbound =
     input.forward === 'live'
       ? '讨论过程会实时转发到群里，不经负责人逐条确认。'
@@ -121,7 +128,10 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
  * 客人显示名：主人设的别名 > 平台给的名字 > 按 id 稳定分配的字母（客户A、客户B…）。
  * 同租户成员称「同事」，其他称「客户」。返回 letters 变化时调用方要落盘。
  */
-export function guestDisplayName(binding: ChatBinding, sender: InboundMessage['sender']): { name: string; letters?: Record<string, string> } {
+export function guestDisplayName(
+  binding: ChatBinding,
+  sender: InboundMessage['sender'],
+): { name: string; letters?: Record<string, string> } {
   const prefix = sender.internal ? '同事' : '客户'
   const alias = binding.aliases[sender.id]?.trim()
   if (alias) return { name: `${prefix}·${alias}` }

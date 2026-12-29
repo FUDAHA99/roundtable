@@ -54,9 +54,13 @@ function hasChanges(r: PullResult, prev: string | undefined): boolean {
 function sortedBy<T>(list: T[], key: (x: T) => number): T[] {
   const keys = list.map(key)
   if (keys.some(Number.isNaN)) return list
-  return list.map((x, i) => ({ x, k: keys[i] })).sort((a, b) => a.k - b.k).map((p) => p.x)
+  return list
+    .map((x, i) => ({ x, k: keys[i] }))
+    .sort((a, b) => a.k - b.k)
+    .map((p) => p.x)
 }
-const chronological = (comments: Comment[]): Comment[] => sortedBy(comments, (c) => (typeof c.created_at === 'string' ? Date.parse(c.created_at) : NaN))
+const chronological = (comments: Comment[]): Comment[] =>
+  sortedBy(comments, (c) => (typeof c.created_at === 'string' ? Date.parse(c.created_at) : NaN))
 const bySeq = (messages: RunMessage[]): RunMessage[] => sortedBy(messages, seqOf)
 
 /**
@@ -77,7 +81,10 @@ export function logParagraphs(messages: RunMessage[]): string[] {
     else chunks.push(t)
     prevWasText = true
   }
-  return chunks.flatMap((c) => c.split('\n')).map((s) => s.trim()).filter(Boolean)
+  return chunks
+    .flatMap((c) => c.split('\n'))
+    .map((s) => s.trim())
+    .filter(Boolean)
 }
 
 function runLines(run: RunSummary | null): string[] {

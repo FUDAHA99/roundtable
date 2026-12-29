@@ -19,7 +19,10 @@ test('相同长度下词频更多的文档排前', () => {
   const index = new Bm25Index()
   index.add({ id: 'once', text: '登录 文档 安装' })
   index.add({ id: 'twice', text: '登录 登录 安装' })
-  assert.deepEqual(index.search('登录').map(hit => hit.id), ['twice', 'once'])
+  assert.deepEqual(
+    index.search('登录').map((hit) => hit.id),
+    ['twice', 'once'],
+  )
 })
 
 test('普遍词的分差小于稀有词，评分符合标准公式', () => {
@@ -30,14 +33,17 @@ test('普遍词的分差小于稀有词，评分符合标准公式', () => {
   const common = index.search('common')
   const rare = index.search('rare')
   assert.ok(common[0].score - common[1].score < rare[0].score - rare[1].score)
-  assert.ok(Math.abs(common[0].score - Math.log(1 + 0.5 / 3.5) * 2 * 2.2 / 3.2) < 1e-12)
+  assert.ok(Math.abs(common[0].score - (Math.log(1 + 0.5 / 3.5) * 2 * 2.2) / 3.2) < 1e-12)
 })
 
 test('长度归一化使相同词频的短文档更靠前', () => {
   const index = new Bm25Index()
   index.add({ id: 'long', text: 'login extra words here' })
   index.add({ id: 'short', text: 'login' })
-  assert.deepEqual(index.search('login').map(hit => hit.id), ['short', 'long'])
+  assert.deepEqual(
+    index.search('login').map((hit) => hit.id),
+    ['short', 'long'],
+  )
 })
 
 test('remove 删除命中并更新数量和平均长度', () => {
@@ -65,11 +71,23 @@ test('同 id 替换清除旧词并保持文档数', () => {
 test('按来源批量删除，重复调用返回零', () => {
   const index = new Bm25Index()
   for (const id of ['src#0', 'src#1', 'other#0']) index.add({ id, text: '登录' })
-  assert.equal(index.removeWhere(id => id.startsWith('src#')), 2)
-  assert.equal(index.removeWhere(id => id.startsWith('src#')), 0)
+  assert.equal(
+    index.removeWhere((id) => id.startsWith('src#')),
+    2,
+  )
+  assert.equal(
+    index.removeWhere((id) => id.startsWith('src#')),
+    0,
+  )
   assert.equal(index.size, 1)
-  assert.deepEqual(index.search('登录').map(hit => hit.id), ['other#0'])
-  assert.equal(index.removeWhere(() => true), 1)
+  assert.deepEqual(
+    index.search('登录').map((hit) => hit.id),
+    ['other#0'],
+  )
+  assert.equal(
+    index.removeWhere(() => true),
+    1,
+  )
   assert.deepEqual(index.search('登录'), [])
 })
 
@@ -81,14 +99,20 @@ test('删除空洞后序列化压实，往返顺序和分数保持一致', () =>
   index.add({ id: 'empty', text: '' })
   index.remove('removed')
   const json = JSON.parse(JSON.stringify(index.toJSON())) as SerializedIndex
-  assert.deepEqual(json.docs.map(doc => doc.id), ['a', 'b', 'empty'])
+  assert.deepEqual(
+    json.docs.map((doc) => doc.id),
+    ['a', 'b', 'empty'],
+  )
   for (const posting of Object.values(json.postings)) {
     for (const [docIndex] of posting) assert.ok(docIndex >= 0 && docIndex < json.docs.length)
   }
   const restored = Bm25Index.fromJSON(json)
   const before = index.search('登录超时')
   const after = restored.search('登录超时')
-  assert.deepEqual(after.map(hit => hit.id), before.map(hit => hit.id))
+  assert.deepEqual(
+    after.map((hit) => hit.id),
+    before.map((hit) => hit.id),
+  )
   after.forEach((hit, i) => assert.ok(Math.abs(hit.score - before[i].score) < 1e-9))
   assert.equal(restored.size, 3)
   assert.equal(restored.remove('a'), true)

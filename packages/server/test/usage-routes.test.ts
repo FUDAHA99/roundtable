@@ -14,11 +14,13 @@ test('usage 路由：返回空公司零值、聚合发言与任务 Token，并�
   assert.equal((await badDays.json()).code, 'invalid_days')
 
   const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string }>
-  const room = await (await json(`${base}/rooms`, 'POST', {
-    title: '成本复盘会',
-    topic: '优化模型路由策略',
-    templateId: templates[0]!.id,
-  })).json()
+  const room = await (
+    await json(`${base}/rooms`, 'POST', {
+      title: '成本复盘会',
+      topic: '优化模型路由策略',
+      templateId: templates[0]!.id,
+    })
+  ).json()
 
   await rt.data.appendMessage(room.id, {
     roomId: room.id,

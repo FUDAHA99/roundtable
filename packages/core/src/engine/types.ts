@@ -1,5 +1,6 @@
 // 讨论引擎的数据类型（设计文档第 5 节）。全部用 zod 定义，落盘前解析，读回来也解析，坏数据在边界上报中文错误。
 import { z } from 'zod'
+import { DEFAULT_BUDGET, DEPARTMENT_LABELS, type Department } from '../constants.js'
 import { KnowledgeRefSchema } from '../knowledge/types.js'
 
 export const DepartmentSchema = z.enum([
@@ -13,19 +14,7 @@ export const DepartmentSchema = z.enum([
   'finance_legal',
   'external',
 ])
-export type Department = z.infer<typeof DepartmentSchema>
-
-export const DEPARTMENT_LABELS: Record<Department, string> = {
-  management: '管理',
-  product: '产品',
-  engineering: '技术',
-  design: '设计',
-  quality: '质量',
-  growth: '增长',
-  operations: '运营',
-  finance_legal: '财务法务',
-  external: '外部',
-}
+export { DEFAULT_BUDGET, DEPARTMENT_LABELS, type Department }
 
 export const AuthoritySchema = z.enum(['decide', 'advise', 'execute'])
 export type Authority = z.infer<typeof AuthoritySchema>
@@ -66,15 +55,15 @@ export type RoomMode = z.infer<typeof RoomModeSchema>
 
 export const BudgetSchema = z.object({
   /** 本轮最多多少步（含主持人决策） */
-  maxSteps: z.number().int().min(1).max(500).default(24),
+  maxSteps: z.number().int().min(1).max(500).default(DEFAULT_BUDGET.maxSteps),
   /** 每个岗位最多说几次 */
-  maxStepsPerPersona: z.number().int().min(1).max(100).default(6),
+  maxStepsPerPersona: z.number().int().min(1).max(100).default(DEFAULT_BUDGET.maxStepsPerPersona),
   /** 轮转模式跑几轮 */
-  rounds: z.number().int().min(1).max(20).default(2),
+  rounds: z.number().int().min(1).max(20).default(DEFAULT_BUDGET.rounds),
   /** 本轮 token 上限，不填不限 */
   maxTokens: z.number().int().min(1000).optional(),
   /** 组装上下文时历史最多多少字 */
-  contextChars: z.number().int().min(2000).max(400_000).default(24_000),
+  contextChars: z.number().int().min(2000).max(400_000).default(DEFAULT_BUDGET.contextChars),
 })
 export type Budget = z.infer<typeof BudgetSchema>
 
@@ -175,6 +164,7 @@ export const ToolCallTraceSchema = z.object({
   durationMs: z.number().int().min(0).default(0),
   ok: z.boolean().default(true),
 })
+export type ToolCallTrace = z.infer<typeof ToolCallTraceSchema>
 
 export const MessageSchema = z.object({
   id: z.string().min(1),

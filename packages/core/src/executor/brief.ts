@@ -37,7 +37,13 @@ export function buildTaskPrompt(ctx: BriefContext): string {
   const parts: string[] = []
 
   if (ctx.instruction) {
-    parts.push('# 追加指令', ctx.instruction.trim(), '', '以下是这个任务原本的说明，供你回顾；请在已有改动的基础上继续，不要推翻已完成的部分。', '')
+    parts.push(
+      '# 追加指令',
+      ctx.instruction.trim(),
+      '',
+      '以下是这个任务原本的说明，供你回顾；请在已有改动的基础上继续，不要推翻已完成的部分。',
+      '',
+    )
   }
 
   parts.push(`# 任务：${task.title}`, '')
@@ -52,7 +58,12 @@ export function buildTaskPrompt(ctx: BriefContext): string {
       const note = pre.inheritedInWorktree ? '（其代码改动已包含在你当前的工作目录中，可直接基于它开发）' : ''
       parts.push(`- **${pre.title}**${note}`)
       if (pre.changedFiles && pre.changedFiles.length > 0) {
-        parts.push(`  变更文件：${pre.changedFiles.slice(0, 8).map((f) => `\`${f}\``).join('、')}`)
+        parts.push(
+          `  变更文件：${pre.changedFiles
+            .slice(0, 8)
+            .map((f) => `\`${f}\``)
+            .join('、')}`,
+        )
       }
       if (pre.summary?.trim()) {
         parts.push(`  完成摘要：${pre.summary.trim().replace(/\s+/g, ' ').slice(0, 260)}`)
@@ -65,7 +76,8 @@ export function buildTaskPrompt(ctx: BriefContext): string {
     parts.push(`## 讨论背景（来自「${room.title}」的会议）`)
     if (room.topic.trim()) parts.push(`议题：${room.topic.trim()}`)
     if (ctx.decisions?.length) parts.push('已定的事：', ...ctx.decisions.map((d) => `- ${d}`))
-    if (ctx.openQuestions?.length) parts.push('还没定的事（遇到时按最合理的方式处理并在总结里说明）：', ...ctx.openQuestions.map((q) => `- ${q}`))
+    if (ctx.openQuestions?.length)
+      parts.push('还没定的事（遇到时按最合理的方式处理并在总结里说明）：', ...ctx.openQuestions.map((q) => `- ${q}`))
     parts.push('')
   }
 
@@ -89,7 +101,9 @@ export function buildTaskPrompt(ctx: BriefContext): string {
     '## 约束',
     '- 只改与本任务相关的文件，不做顺手的重构。',
     '- 不要执行 git commit / push / checkout / reset；改动留在工作目录里，由应用审阅后合并。',
-    ctx.inPlace ? '- 这个目录没有版本控制隔离，改动直接落在用户的项目上：每次改文件前先读懂，不删不相关的东西。' : '- 你在一个独立的 git worktree 里，主分支不受影响。',
+    ctx.inPlace
+      ? '- 这个目录没有版本控制隔离，改动直接落在用户的项目上：每次改文件前先读懂，不删不相关的东西。'
+      : '- 你在一个独立的 git worktree 里，主分支不受影响。',
     HELP_INSTRUCTION,
     '- 完成后用三到五句话总结：改了什么文件、怎么验证的、有什么没做完或没把握的。',
   )

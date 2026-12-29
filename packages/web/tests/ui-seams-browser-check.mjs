@@ -15,14 +15,20 @@ await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const checks = []
 const errors = []
-function ok(name) { checks.push(name); console.log(`通过：${name}`) }
+function ok(name) {
+  checks.push(name)
+  console.log(`通过：${name}`)
+}
 try {
   const context = await browser.newContext({ baseURL, storageState: resolve(process.argv[3]) })
-  await context.addInitScript(({ companyId }) => {
-    localStorage.setItem('rt.wizardDone', '1')
-    localStorage.setItem('rt.companyId', companyId)
-    localStorage.removeItem('rt.theme')
-  }, { companyId })
+  await context.addInitScript(
+    ({ companyId }) => {
+      localStorage.setItem('rt.wizardDone', '1')
+      localStorage.setItem('rt.companyId', companyId)
+      localStorage.removeItem('rt.theme')
+    },
+    { companyId },
+  )
   const page = await context.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
   const { tasks } = await (await context.request.get(`${prefix}/rooms/${roomId}/tasks`)).json()
@@ -48,7 +54,11 @@ try {
   }
   for (const theme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: theme })
-    for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 768],
+      [390, 844],
+    ]) {
       await page.setViewportSize({ width, height })
       await page.goto(`/rooms/${roomId}`)
       await page.getByRole('log', { name: '讨论消息' }).waitFor()
@@ -58,7 +68,12 @@ try {
       if (width === 1024) assert.equal(await page.locator('main header').getByRole('button', { name: '详情', exact: true }).count(), 1)
       if (width === 390) {
         assert.equal(await page.locator('main h1').isVisible(), false)
-        assert.ok(await page.getByRole('button', { name: '讨论控制菜单' }).locator('path').evaluate((el) => el.getBBox().height > 0))
+        assert.ok(
+          await page
+            .getByRole('button', { name: '讨论控制菜单' })
+            .locator('path')
+            .evaluate((el) => el.getBBox().height > 0),
+        )
       }
       await openTasks()
       await details.locator('summary').filter({ hasText: '房间设置' }).click()
@@ -82,10 +97,14 @@ try {
     await page.goto(`/rooms/${roomId}`)
     await openTasks()
     await openReview()
-    await page.route(`**/tasks/ui-task-1/${action}`, (route) => route.fulfill({ json: {
-      task: { ...reviewTask, status: action === 'merge' ? 'merged' : 'discarded', updatedAt: new Date().toISOString() },
-      note: '浏览器验收响应',
-    } }))
+    await page.route(`**/tasks/ui-task-1/${action}`, (route) =>
+      route.fulfill({
+        json: {
+          task: { ...reviewTask, status: action === 'merge' ? 'merged' : 'discarded', updatedAt: new Date().toISOString() },
+          note: '浏览器验收响应',
+        },
+      }),
+    )
     await page.getByRole('button', { name: action === 'merge' ? '合并' : '丢弃', exact: true }).click()
     if (action === 'discard') await page.getByRole('button', { name: '确认丢弃', exact: true }).click()
     await page.waitForFunction(() => document.activeElement?.id === 'task-ui-task-1')
@@ -98,10 +117,23 @@ try {
     await page.goto(`/rooms/${roomId}`)
     await page.getByRole('button', { name: '详情', exact: true }).click()
     await page.getByRole('tab', { name: '进度', exact: true }).click()
-    await page.route('**/digest', (route) => route.fulfill({ json: { canStartNextTurn: true, message: {
-      id: `seam-digest-${width}`, roomId, senderType: 'system', senderName: '系统', kind: 'digest',
-      content: '浏览器验收进度摘要', createdAt: new Date().toISOString(), seq: 999,
-    } } }))
+    await page.route('**/digest', (route) =>
+      route.fulfill({
+        json: {
+          canStartNextTurn: true,
+          message: {
+            id: `seam-digest-${width}`,
+            roomId,
+            senderType: 'system',
+            senderName: '系统',
+            kind: 'digest',
+            content: '浏览器验收进度摘要',
+            createdAt: new Date().toISOString(),
+            seq: 999,
+          },
+        },
+      }),
+    )
     await page.getByRole('button', { name: '生成摘要', exact: true }).click()
     const toast = page.getByRole('status').filter({ hasText: '进度摘要已发布到讨论室' })
     await toast.waitFor()
@@ -128,13 +160,17 @@ try {
   }
   await page.goto('/company')
   await page.getByLabel('公司介绍与共同背景').waitFor()
-  await page.route(`**${prefix}/profile`, (route) => route.request().method() === 'PUT'
-    ? route.fulfill({ json: route.request().postDataJSON() }) : route.continue())
+  await page.route(`**${prefix}/profile`, (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ json: route.request().postDataJSON() }) : route.continue(),
+  )
   await page.getByRole('button', { name: '保存公司档案', exact: true }).click()
   await page.getByRole('status').filter({ hasText: '公司档案已保存' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '关闭提示' }).count(), 1)
   await page.getByRole('button', { name: '关闭提示' }).click()
-  for (const [route, title] of [['/companies', '公司'], ['/settings', '设置']]) {
+  for (const [route, title] of [
+    ['/companies', '公司'],
+    ['/settings', '设置'],
+  ]) {
     await page.goto(route)
     await page.getByRole('heading', { level: 1 }).filter({ hasText: title }).waitFor()
   }
@@ -148,7 +184,9 @@ try {
   await login.getByLabel('访问密码', { exact: false }).waitFor()
   assert.equal(await login.locator('#password').evaluate((el) => el === document.activeElement), true)
   await login.screenshot({ path: `${output}/login-focus.png` })
-  await guest.route('**/api/auth/login', (route) => route.fulfill({ status: 429, json: { error: 'rate_limited', message: '请在 30 秒后重试' } }))
+  await guest.route('**/api/auth/login', (route) =>
+    route.fulfill({ status: 429, json: { error: 'rate_limited', message: '请在 30 秒后重试' } }),
+  )
   await login.getByLabel('访问密码', { exact: false }).fill('test-password')
   await login.getByRole('button', { name: '登录', exact: true }).click()
   await login.getByRole('alert').waitFor()

@@ -49,34 +49,48 @@ export const useWorkflowsStore = create<WorkflowsState>((set, get) => {
     const current = generation
     // 请求期间的新事件优先于可能较早生成的 HTTP 响应。
     const previous = new Map(get().runs.map((run) => [run.id, run]))
-    const result = await api<WorkflowRun>(`${companyPath()}/workflows${path}`, { method: 'POST', ...(input ? { body: JSON.stringify(input) } : {}) })
+    const result = await api<WorkflowRun>(`${companyPath()}/workflows${path}`, {
+      method: 'POST',
+      ...(input ? { body: JSON.stringify(input) } : {}),
+    })
     if (current === generation && get().runs.find((run) => run.id === result.id) === previous.get(result.id)) acceptRun(result)
     return result
   }
   return {
-    workflows: [], runs: [], loading: false, error: '',
+    workflows: [],
+    runs: [],
+    loading: false,
+    error: '',
     reset() {
-      ++generation; ++request; workflowsChanged.clear(); runsChanged.clear()
+      ++generation
+      ++request
+      workflowsChanged.clear()
+      runsChanged.clear()
       set({ workflows: [], runs: [], loading: false, error: '' })
     },
     async load() {
       if (get().loading) return
       const current = ++request
-      workflowsChanged.clear(); runsChanged.clear()
+      workflowsChanged.clear()
+      runsChanged.clear()
       set({ loading: true, error: '' })
       try {
         const path = `${companyPath()}/workflows`
-        const [workflows, runs] = await Promise.all([
-          api<{ workflows: Workflow[] }>(path), api<{ runs: WorkflowRun[] }>(`${path}/runs`),
-        ])
+        const [workflows, runs] = await Promise.all([api<{ workflows: Workflow[] }>(path), api<{ runs: WorkflowRun[] }>(`${path}/runs`)])
         if (current !== request) return
         const mergedWorkflows = new Map(workflows.workflows.map((item) => [item.id, item]))
-        for (const [id, item] of workflowsChanged) { if (item) mergedWorkflows.set(id, item); else mergedWorkflows.delete(id) }
+        for (const [id, item] of workflowsChanged) {
+          if (item) mergedWorkflows.set(id, item)
+          else mergedWorkflows.delete(id)
+        }
         const mergedRuns = new Map(runs.runs.map((item) => [item.id, item]))
         for (const [id, item] of runsChanged) mergedRuns.set(id, item)
         set({ workflows: [...mergedWorkflows.values()], runs: sortRuns([...mergedRuns.values()]) })
-      } catch (cause) { if (current === request) set({ error: describeError(cause) }) }
-      finally { if (current === request) set({ loading: false }) }
+      } catch (cause) {
+        if (current === request) set({ error: describeError(cause) })
+      } finally {
+        if (current === request) set({ loading: false })
+      }
     },
     create: (input) => save('', 'POST', input),
     createFromPreset: (source, name) => save('/from-preset', 'POST', { source, name }),

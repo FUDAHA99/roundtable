@@ -49,7 +49,8 @@ export type KnowledgeSourceView = KnowledgeSource & { indexing: boolean; deleted
 
 function requireKindField(v: { kind: string; folder?: unknown; url?: unknown; text?: unknown }, ctx: z.RefinementCtx): void {
   const need = v.kind === 'folder' ? 'folder' : v.kind === 'url' ? 'url' : v.kind === 'text' ? 'text' : undefined
-  if (need && !(v as Record<string, unknown>)[need]) ctx.addIssue({ code: 'custom', path: [need], message: `${v.kind} 类型的来源必须提供 ${need} 字段` })
+  if (need && !(v as Record<string, unknown>)[need])
+    ctx.addIssue({ code: 'custom', path: [need], message: `${v.kind} 类型的来源必须提供 ${need} 字段` })
 }
 
 export const KnowledgeSourceInputSchema = z

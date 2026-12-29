@@ -26,10 +26,23 @@ export function applyPlugin(plugin: InstalledPlugin, regs: Registries): void {
   if (!plugin.enabled) return
   for (const ex of m.provides.executors) {
     const id = qualifiedId(m.id, ex.id)
-    regs.executors.register({ id, name: ex.name, adapter: createDeclarativeAdapter(id, ex), command: ex.command, timeoutMinutes: ex.timeoutMinutes, source: pluginSource(m.id) }, { replace: true })
+    regs.executors.register(
+      {
+        id,
+        name: ex.name,
+        adapter: createDeclarativeAdapter(id, ex),
+        command: ex.command,
+        timeoutMinutes: ex.timeoutMinutes,
+        source: pluginSource(m.id),
+      },
+      { replace: true },
+    )
   }
   for (const n of m.provides.notifiers) {
-    regs.notifiers.register({ id: qualifiedId(m.id, n.id), name: n.name, type: n.type, url: n.url, template: n.template, source: pluginSource(m.id) }, { replace: true })
+    regs.notifiers.register(
+      { id: qualifiedId(m.id, n.id), name: n.name, type: n.type, url: n.url, template: n.template, source: pluginSource(m.id) },
+      { replace: true },
+    )
   }
 }
 
@@ -41,7 +54,13 @@ export function applyPlugins(plugins: InstalledPlugin[], regs: Registries): void
 
 /** 插件声明的 MCP 服务器，转成公司清单里的条目形状（env 里的 $secret 引用原样保留，运行时再解） */
 export function pluginMcpServers(manifest: PluginManifest): Array<Omit<ResolvedMcpServer, 'env'> & { env: Record<string, string> }> {
-  return manifest.provides.mcpServers.map((s) => ({ id: qualifiedId(manifest.id, s.id), name: s.name, command: s.command, args: s.args, env: s.env }))
+  return manifest.provides.mcpServers.map((s) => ({
+    id: qualifiedId(manifest.id, s.id),
+    name: s.name,
+    command: s.command,
+    args: s.args,
+    env: s.env,
+  }))
 }
 
 /** 界面用的插件概览：提供了什么，各多少 */
@@ -58,7 +77,12 @@ export function summarizePlugin(plugin: InstalledPlugin) {
     provides: {
       executors: m.provides.executors.map((e) => ({ id: qualifiedId(m.id, e.id), name: e.name, command: e.command })),
       mcpServers: m.provides.mcpServers.map((s) => ({ id: qualifiedId(m.id, s.id), name: s.name })),
-      personaPacks: m.provides.personaPacks.map((p) => ({ id: p.id, name: p.name, personas: p.personas.length, templates: p.templates.length })),
+      personaPacks: m.provides.personaPacks.map((p) => ({
+        id: p.id,
+        name: p.name,
+        personas: p.personas.length,
+        templates: p.templates.length,
+      })),
       workflowPresets: m.provides.workflowPresets.map((w) => w.name),
       knowledgePresets: m.provides.knowledgePresets.map((k) => ({ kind: k.kind, name: k.name })),
       notifiers: m.provides.notifiers.map((n) => ({ id: qualifiedId(m.id, n.id), name: n.name, type: n.type })),

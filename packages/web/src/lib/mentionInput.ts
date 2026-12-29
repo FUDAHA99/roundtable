@@ -34,9 +34,7 @@ export function findActiveMention(text: string, caret: number): MentionRange | n
 export function filterMentionPersonas(roster: Persona[], query: string): Persona[] {
   const q = query.trim().toLowerCase()
   if (!q) return roster
-  return roster.filter(
-    (p) => p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q),
-  )
+  return roster.filter((p) => p.name.toLowerCase().includes(q) || p.title.toLowerCase().includes(q))
 }
 
 export function applyMentionPick(

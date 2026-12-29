@@ -26,28 +26,33 @@ export function registerTaskRoutes(app: Hono<CompanyEnv>, settings?: SettingsSto
     return c.json({ tasks: await tasks.listTasks(id) })
   })
 
-  app.post(`${P}/rooms/:id/tasks`, zValidator('param', IdParam, onInvalid), zValidator('json', z.object({ items: z.array(TaskDraftSchema).min(1, '至少一条任务') }), onInvalid), async (c) => {
-    const { data, queue } = rt(c)
-    const id = c.req.valid('param').id
-    const room = await data.getRoom(id)
-    if (!room) throw ApiError.notFound('没有这个房间')
-    const { items } = c.req.valid('json')
-    if (!room.workspace && items.some((i) => i.executor !== 'human' && i.executor !== BUILTIN_WRITER_ID)) {
-      throw ApiError.badRequest('房间没有绑定工作区，只能派发「岗位直出文档」或加入人工待办', 'workspace_required')
-    }
-    if (settings && items.some((i) => i.policy === 'full') && !(await settings.load()).execution.allowFull) {
-      throw ApiError.forbidden('当前已禁用「全权限」执行档，请改选「沙箱权限」或在设置中开启允许全权限', 'full_policy_disabled')
-    }
-    try {
-      const created = await queue.enqueue(id, items)
-      return c.json({ tasks: created }, 201)
-    } catch (e) {
-      if (e instanceof FullPolicyDisabledError || (e as { code?: string })?.code === 'full_policy_disabled') {
-        throw ApiError.forbidden((e as Error).message, 'full_policy_disabled')
+  app.post(
+    `${P}/rooms/:id/tasks`,
+    zValidator('param', IdParam, onInvalid),
+    zValidator('json', z.object({ items: z.array(TaskDraftSchema).min(1, '至少一条任务') }), onInvalid),
+    async (c) => {
+      const { data, queue } = rt(c)
+      const id = c.req.valid('param').id
+      const room = await data.getRoom(id)
+      if (!room) throw ApiError.notFound('没有这个房间')
+      const { items } = c.req.valid('json')
+      if (!room.workspace && items.some((i) => i.executor !== 'human' && i.executor !== BUILTIN_WRITER_ID)) {
+        throw ApiError.badRequest('房间没有绑定工作区，只能派发「岗位直出文档」或加入人工待办', 'workspace_required')
       }
-      throw e
-    }
-  })
+      if (settings && items.some((i) => i.policy === 'full') && !(await settings.load()).execution.allowFull) {
+        throw ApiError.forbidden('当前已禁用「全权限」执行档，请改选「沙箱权限」或在设置中开启允许全权限', 'full_policy_disabled')
+      }
+      try {
+        const created = await queue.enqueue(id, items)
+        return c.json({ tasks: created }, 201)
+      } catch (e) {
+        if (e instanceof FullPolicyDisabledError || (e as { code?: string })?.code === 'full_policy_disabled') {
+          throw ApiError.forbidden((e as Error).message, 'full_policy_disabled')
+        }
+        throw e
+      }
+    },
+  )
 
   app.get(`${P}/tasks/:id`, zValidator('param', IdParam, onInvalid), async (c) => {
     const t = await rt(c).tasks.findTask(c.req.valid('param').id)
@@ -70,28 +75,38 @@ export function registerTaskRoutes(app: Hono<CompanyEnv>, settings?: SettingsSto
   action('retry', (r, id) => r.queue.retry(id))
   action('done', (r, id) => r.queue.markDone(id))
 
-  app.post(`${P}/tasks/:id/continue`, zValidator('param', IdParam, onInvalid), zValidator('json', z.object({ instruction: z.string().min(1, '追加指令不能为空').max(20_000) }), onInvalid), async (c) => {
-    const { tasks, queue } = rt(c)
-    const id = c.req.valid('param').id
-    if (!(await tasks.findTask(id))) throw ApiError.notFound('没有这个任务')
-    try {
-      return c.json(await queue.continueTask(id, c.req.valid('json').instruction))
-    } catch (e) {
-      throw ApiError.conflict((e as Error).message, 'continue_failed')
-    }
-  })
+  app.post(
+    `${P}/tasks/:id/continue`,
+    zValidator('param', IdParam, onInvalid),
+    zValidator('json', z.object({ instruction: z.string().min(1, '追加指令不能为空').max(20_000) }), onInvalid),
+    async (c) => {
+      const { tasks, queue } = rt(c)
+      const id = c.req.valid('param').id
+      if (!(await tasks.findTask(id))) throw ApiError.notFound('没有这个任务')
+      try {
+        return c.json(await queue.continueTask(id, c.req.valid('json').instruction))
+      } catch (e) {
+        throw ApiError.conflict((e as Error).message, 'continue_failed')
+      }
+    },
+  )
 
   /** 回答 agent 的求助（v0.2）：任务从 needs_input 回到队列，带着问题与回答续跑 */
-  app.post(`${P}/tasks/:id/answer`, zValidator('param', IdParam, onInvalid), zValidator('json', z.object({ answer: z.string().min(1, '回答不能为空').max(20_000) }), onInvalid), async (c) => {
-    const { tasks, queue } = rt(c)
-    const id = c.req.valid('param').id
-    if (!(await tasks.findTask(id))) throw ApiError.notFound('没有这个任务')
-    try {
-      return c.json(await queue.answer(id, c.req.valid('json').answer))
-    } catch (e) {
-      throw ApiError.conflict((e as Error).message, 'answer_failed')
-    }
-  })
+  app.post(
+    `${P}/tasks/:id/answer`,
+    zValidator('param', IdParam, onInvalid),
+    zValidator('json', z.object({ answer: z.string().min(1, '回答不能为空').max(20_000) }), onInvalid),
+    async (c) => {
+      const { tasks, queue } = rt(c)
+      const id = c.req.valid('param').id
+      if (!(await tasks.findTask(id))) throw ApiError.notFound('没有这个任务')
+      try {
+        return c.json(await queue.answer(id, c.req.valid('json').answer))
+      } catch (e) {
+        throw ApiError.conflict((e as Error).message, 'answer_failed')
+      }
+    },
+  )
 
   /** 将内置岗位产出的交付文档一键归档到公司知识库（已归档过则原地更新该知识源，v1.2 包 4） */
   app.post(`${P}/tasks/:id/archive-knowledge`, zValidator('param', IdParam, onInvalid), async (c) => {
@@ -132,9 +147,7 @@ export function registerTaskRoutes(app: Hono<CompanyEnv>, settings?: SettingsSto
       result: cur.result
         ? {
             ...cur.result,
-            deliverable: cur.result.deliverable
-              ? { ...cur.result.deliverable, content, archivedSourceId: sourceId }
-              : undefined,
+            deliverable: cur.result.deliverable ? { ...cur.result.deliverable, content, archivedSourceId: sourceId } : undefined,
           }
         : cur.result,
     }))

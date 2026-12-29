@@ -7,7 +7,8 @@ import { companyApp } from './helpers/company-app.js'
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'core', 'test', 'fixtures', 'plugins', 'acme-tools')
 
 test('插件接口：安装 → 执行者登记、MCP 同步进公司清单、目录含预置；停用撤回；导入岗位包；从预置加知识来源；卸载', async () => {
-  const fetchImpl = (async () => new Response('<h1>文档</h1><p>内容</p>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
+  const fetchImpl = (async () =>
+    new Response('<h1>文档</h1><p>内容</p>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
   const { req, json, base, rt, registries } = await companyApp({ fetchImpl })
 
   assert.deepEqual(await (await req('/api/plugins')).json(), { plugins: [] })
@@ -45,7 +46,11 @@ test('插件接口：安装 → 执行者登记、MCP 同步进公司清单、�
   const personas = (await (await req(`${base}/personas`)).json()).personas as Array<{ id: string; defaultExecutor?: string }>
   assert.equal(personas.find((p) => p.id === 'acme-tools.engineer')?.defaultExecutor, 'plugin:acme-tools:echo', '插件包的 id 加了前缀')
   assert.ok(personas.some((p) => p.id === 'ops') && personas.some((p) => p.id === 'acme-tools.ops'), '不与内置 ops 撞名')
-  const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string; personaIds: string[]; moderatorPersonaId?: string }>
+  const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{
+    id: string
+    personaIds: string[]
+    moderatorPersonaId?: string
+  }>
   const imp = templates.find((t) => t.id === 'acme-tools.ecommerce-review')!
   assert.deepEqual(imp.personaIds, ['acme-tools.ops', 'acme-tools.engineer'])
   assert.equal(imp.moderatorPersonaId, 'acme-tools.ops')
@@ -65,13 +70,20 @@ test('插件接口：安装 → 执行者登记、MCP 同步进公司清单、�
   const disabled = await (await json('/api/plugins/acme-tools/disable', 'POST')).json()
   assert.equal(disabled.enabled, false)
   assert.equal(registries.executors.has('plugin:acme-tools:echo'), false)
-  assert.equal((await (await req(`${base}/mcp`)).json()).servers.some((s: { id: string }) => s.id === 'plugin:acme-tools:db'), false, '停用后 MCP 条目撤掉')
+  assert.equal(
+    (await (await req(`${base}/mcp`)).json()).servers.some((s: { id: string }) => s.id === 'plugin:acme-tools:db'),
+    false,
+    '停用后 MCP 条目撤掉',
+  )
   assert.equal((await (await req('/api/plugins/catalog')).json()).personaPacks.length, 1, '停用的插件不出现在预置目录')
   await json('/api/plugins/acme-tools/enable', 'POST')
   assert.ok(registries.executors.has('plugin:acme-tools:echo'))
 
   const other = await (await json('/api/companies', 'POST', { name: '新公司' })).json()
-  assert.ok((await (await req(`/api/companies/${other.id}/mcp`)).json()).servers.some((s: { id: string }) => s.id === 'plugin:acme-tools:db'), '新建公司也同步插件 MCP')
+  assert.ok(
+    (await (await req(`/api/companies/${other.id}/mcp`)).json()).servers.some((s: { id: string }) => s.id === 'plugin:acme-tools:db'),
+    '新建公司也同步插件 MCP',
+  )
 
   assert.deepEqual(await (await json('/api/plugins/acme-tools', 'DELETE')).json(), { ok: true })
   assert.equal((await json('/api/plugins/acme-tools', 'DELETE')).status, 404)
@@ -85,7 +97,10 @@ test('官方精选行业包与更新接口：一键安装 bundled:consulting-age
 
   const bundled0 = (await (await req('/api/plugins/bundled')).json()).bundled as Array<{ id: string; installed: boolean }>
   assert.equal(bundled0.length, 3)
-  assert.equal(bundled0.every((b) => !b.installed), true)
+  assert.equal(
+    bundled0.every((b) => !b.installed),
+    true,
+  )
 
   const res = await json('/api/plugins/install', 'POST', { dir: 'bundled:consulting-agency' })
   assert.equal(res.status, 201)
@@ -100,7 +115,10 @@ test('官方精选行业包与更新接口：一键安装 bundled:consulting-age
   const imported = await (await json(`${base}/personas/import`, 'POST', { source: 'consulting-agency', packId: 'client-delivery' })).json()
   assert.deepEqual(imported.imported, { personas: 5, templates: 2 })
   const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string }>
-  assert.equal(templates.some((t) => t.id === 'consulting-agency.client_discovery'), true)
+  assert.equal(
+    templates.some((t) => t.id === 'consulting-agency.client_discovery'),
+    true,
+  )
 
   const wfRes = await json(`${base}/workflows/from-preset`, 'POST', { source: 'consulting-agency', name: '新客户线索 Webhook 评估' })
   assert.equal(wfRes.status, 201)

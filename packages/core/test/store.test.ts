@@ -4,7 +4,18 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import {
-  ISSUES_FILE, META_FILE, createSessionDir, localDateString, readIssueState, readJson, readMeta, sessionDirName, slugify, updateIssueState, writeAtomic, writeMeta,
+  ISSUES_FILE,
+  META_FILE,
+  createSessionDir,
+  localDateString,
+  readIssueState,
+  readJson,
+  readMeta,
+  sessionDirName,
+  slugify,
+  updateIssueState,
+  writeAtomic,
+  writeMeta,
 } from '../src/store.js'
 import { IssueStateSchema } from '../src/types.js'
 
@@ -45,9 +56,15 @@ test('writeAtomic 不留临时文件', async () => {
 test('updateIssueState 只改传入的项并原子落盘', async () => {
   const root = await tmp()
   const dir = await createSessionDir(root, '测试', new Date('2026-09-28T00:00:00Z'))
-  await writeAtomic(join(dir, ISSUES_FILE), JSON.stringify({
-    items: [{ id: 'a1', title: 't1', status: 'proposed' }, { id: 'a2', title: 't2', status: 'proposed' }],
-  }))
+  await writeAtomic(
+    join(dir, ISSUES_FILE),
+    JSON.stringify({
+      items: [
+        { id: 'a1', title: 't1', status: 'proposed' },
+        { id: 'a2', title: 't2', status: 'proposed' },
+      ],
+    }),
+  )
   await updateIssueState(dir, (s) => ({
     ...s,
     items: s.items.map((i) => (i.id === 'a2' ? { ...i, status: 'skipped' as const } : i)),

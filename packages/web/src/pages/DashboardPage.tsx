@@ -1,8 +1,8 @@
 import { Button, EmptyState, Icon, InlineAlert, StatusBadge, type ToastTone } from '../components/ui'
 import { BrandMark } from '../components/Brand'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router'
-import { api } from '../api/client'
+import { ApiError, api } from '../api/client'
 import { describeError } from '../api/errors'
 import {
   executorLabels,
@@ -58,7 +58,11 @@ export function DashboardPage() {
   const [error, setError] = useState('')
   const [manualReload, setManualReload] = useState(0)
   const [officeExpanded, setOfficeExpanded] = useState(() => {
-    try { return localStorage.getItem('rt.officeExpanded') !== '0' } catch { return true }
+    try {
+      return localStorage.getItem('rt.officeExpanded') !== '0'
+    } catch {
+      return true
+    }
   })
   const [quickDrafts, setQuickDrafts] = useState<Record<string, string>>({})
   const [quickBusy, setQuickBusy] = useState('')
@@ -79,6 +83,8 @@ export function DashboardPage() {
     }
   }
 
+  const hasOverviewRef = useRef(false)
+  hasOverviewRef.current = overview !== null
   useEffect(() => {
     if (!currentId) {
       setOverview(null)
@@ -86,7 +92,7 @@ export function DashboardPage() {
       return
     }
     let cancelled = false
-    setLoading((prev) => (overview === null ? true : prev))
+    setLoading((prev) => (!hasOverviewRef.current ? true : prev))
     setError('')
     void api<CompanyOverview>(`${companyPath()}/overview`)
       .then((res) => {
@@ -98,13 +104,19 @@ export function DashboardPage() {
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [currentId, overviewTick, manualReload])
 
   function toggleOffice() {
     setOfficeExpanded((prev) => {
       const next = !prev
-      try { localStorage.setItem('rt.officeExpanded', next ? '1' : '0') } catch { /* ignore */ }
+      try {
+        localStorage.setItem('rt.officeExpanded', next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
       return next
     })
   }
@@ -134,12 +146,18 @@ export function DashboardPage() {
             body: JSON.stringify({ text }),
           })
         }
+        let resumed = true
         await api(`${companyPath()}/rooms/${encodeURIComponent(item.roomId)}/engine/resume`, {
           method: 'POST',
-        }).catch(() => {
-          /* 若尚未配置模型端点，仅落库插话意见即可 */
+        }).catch((err: unknown) => {
+          resumed = false
+          if (!(err instanceof ApiError && err.code === 'llm_not_configured') || !text) {
+            throw err
+          }
         })
-        onToast?.(text ? '拍板意见已送入圆桌' : '圆桌已恢复讨论')
+        onToast?.(
+          resumed ? (text ? '拍板意见已送入圆桌并恢复讨论' : '圆桌已恢复讨论') : '拍板意见已送入圆桌（尚未配置讨论模型，暂未恢复自动发言）',
+        )
       }
       setQuickDrafts((prev) => ({ ...prev, [item.id]: '' }))
       reloadAll()
@@ -162,25 +180,25 @@ export function DashboardPage() {
   const companyName = companies.find((c) => c.id === currentId)?.name ?? '我的公司'
   const personaById = new Map(personas.map((p) => [p.id, p]))
   const isFreshEmpty =
-    !loading &&
-    !error &&
-    rooms.length === 0 &&
-    (overview?.counts.rooms ?? 0) === 0 &&
-    (overview?.counts.pendingInbox ?? 0) === 0
+    !loading && !error && rooms.length === 0 && (overview?.counts.rooms ?? 0) === 0 && (overview?.counts.pendingInbox ?? 0) === 0
 
   if (isFreshEmpty) {
     return (
       <div className={styles.welcome}>
         <h1 className={styles.srOnly}>圆桌数字总部</h1>
         <div className={styles.welcomeInner}>
-          <div className={styles.brandHero}><BrandMark size={56} /></div>
+          <div className={styles.brandHero}>
+            <BrandMark size={56} />
+          </div>
           <EmptyState
             size="page"
             title="开启你的 AI 一人公司数字总部"
             description="选择下方任一预置智囊阵容召集首场圆桌会议，决议后可直接派发研发隔离工位执行代码。"
             action={
               <div className={styles.welcomeActions}>
-                <Button variant="primary" disabled={shellLoading || seedingDemo} icon={<Icon name="plus" />} onClick={() => openNewRoom()}>召集首场圆桌</Button>
+                <Button variant="primary" disabled={shellLoading || seedingDemo} icon={<Icon name="plus" />} onClick={() => openNewRoom()}>
+                  召集首场圆桌
+                </Button>
                 <Button variant="secondary" type="button" disabled={shellLoading || seedingDemo} onClick={() => void createDemoRoom()}>
                   {seedingDemo ? '生成中…' : '✨ 生成示例圆桌体验'}
                 </Button>
@@ -199,7 +217,9 @@ export function DashboardPage() {
                   disabled={shellLoading}
                   onClick={() => openNewRoom(tpl.id)}
                 >
-                  <strong>{tpl.name} · {tpl.personaIds.length} 席</strong>
+                  <strong>
+                    {tpl.name} · {tpl.personaIds.length} 席
+                  </strong>
                   <span>{tpl.description || '点击以此团队阵容发起圆桌议事'}</span>
                 </button>
               ))}
@@ -211,9 +231,7 @@ export function DashboardPage() {
   }
 
   const featuredRoom = overview?.studio?.featuredRoom ?? null
-  const featuredSeats = (featuredRoom?.personaIds ?? [])
-    .map((id) => personaById.get(id))
-    .filter((p): p is Persona => Boolean(p))
+  const featuredSeats = (featuredRoom?.personaIds ?? []).map((id) => personaById.get(id)).filter((p): p is Persona => Boolean(p))
   const desks = overview?.studio?.desks ?? []
   const emptySlotCount = Math.max(0, 3 - desks.length)
 
@@ -229,7 +247,9 @@ export function DashboardPage() {
       ? [
           deciding.length > 0 ? `${deciding.length} 项议题待你拍板` : '',
           reviewReadyCount > 0 ? `${reviewReadyCount} 份工位代码待验收合并` : '',
-        ].filter(Boolean).join('，') + '。'
+        ]
+          .filter(Boolean)
+          .join('，') + '。'
       : overview.counts.runningRooms > 0 || overview.counts.runningTasks > 0
         ? `${overview.counts.runningRooms} 场圆桌正在交锋，${overview.counts.runningTasks} 个研发工位编码中。`
         : `总部运转井然有序，共沉淀 ${overview.counts.rooms} 个议题房间。`
@@ -264,14 +284,32 @@ export function DashboardPage() {
             </Link>
           </div>
           <div className={styles.headerActions}>
-            <Button size="sm" variant="ghost" type="button" icon={<Icon name="refresh" />} disabled={loading} onClick={reloadAll}>刷新</Button>
-            <Button size="sm" variant="primary" type="button" icon={<Icon name="plus" />} disabled={shellLoading} onClick={() => openNewRoom()}>新建讨论室</Button>
+            <Button size="sm" variant="ghost" type="button" icon={<Icon name="refresh" />} disabled={loading} onClick={reloadAll}>
+              刷新
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              type="button"
+              icon={<Icon name="plus" />}
+              disabled={shellLoading}
+              onClick={() => openNewRoom()}
+            >
+              新建讨论室
+            </Button>
           </div>
         </div>
       </header>
 
       {error && (
-        <InlineAlert tone="danger" actions={<Button size="sm" onClick={reloadAll}>重试</Button>}>
+        <InlineAlert
+          tone="danger"
+          actions={
+            <Button size="sm" onClick={reloadAll}>
+              重试
+            </Button>
+          }
+        >
           {error}
         </InlineAlert>
       )}
@@ -299,8 +337,19 @@ export function DashboardPage() {
                   {featuredRoom && (
                     <>
                       <span className={styles.zoneDivider}>·</span>
-                      <span className={styles.zoneRoomName} title={featuredRoom.title}>{featuredRoom.title}</span>
-                      <StatusBadge tone={featuredRoom.status === 'paused' ? 'warning' : ['running', 'converging', 'extracting'].includes(featuredRoom.status) ? 'info' : 'neutral'} dot={featuredRoom.status === 'running'}>
+                      <span className={styles.zoneRoomName} title={featuredRoom.title}>
+                        {featuredRoom.title}
+                      </span>
+                      <StatusBadge
+                        tone={
+                          featuredRoom.status === 'paused'
+                            ? 'warning'
+                            : ['running', 'converging', 'extracting'].includes(featuredRoom.status)
+                              ? 'info'
+                              : 'neutral'
+                        }
+                        dot={featuredRoom.status === 'running'}
+                      >
                         {statusLabels[featuredRoom.status]}
                       </StatusBadge>
                     </>
@@ -331,7 +380,9 @@ export function DashboardPage() {
                       >
                         <span className={styles.speechBubble}>{quote}</span>
                         <span className={styles.figureAvatarWrap}>
-                          {isLastSpeaker && <span className={styles.figureHalo} style={{ backgroundColor: personaColor(p.id) }} aria-hidden="true" />}
+                          {isLastSpeaker && (
+                            <span className={styles.figureHalo} style={{ backgroundColor: personaColor(p.id) }} aria-hidden="true" />
+                          )}
                           <span className={styles.figureAvatar} style={{ backgroundColor: personaColor(p.id) }} aria-hidden="true">
                             {p.name.slice(0, 1)}
                           </span>
@@ -347,7 +398,9 @@ export function DashboardPage() {
               ) : (
                 <div className={styles.zoneEmpty}>
                   <p>圆桌议事厅当前空置，随时召集岗位智囊团入席讨论。</p>
-                  <Button size="sm" variant="secondary" onClick={() => openNewRoom()}>召集新会议</Button>
+                  <Button size="sm" variant="secondary" onClick={() => openNewRoom()}>
+                    召集新会议
+                  </Button>
                 </div>
               )}
             </div>
@@ -360,7 +413,9 @@ export function DashboardPage() {
                   <strong>研发隔离工位区</strong>
                   <span className={styles.zoneSub}>Git Worktrees</span>
                 </div>
-                <Link className={styles.zoneSubLink} to="/usage">用量账本 →</Link>
+                <Link className={styles.zoneSubLink} to="/usage">
+                  用量账本 →
+                </Link>
               </div>
 
               <div className={styles.deskStack}>
@@ -372,13 +427,14 @@ export function DashboardPage() {
                   const isRunning = t.status === 'running' || t.status === 'queued'
                   const isFailed = t.status === 'failed'
                   const isSelected = activeHqReviewId === t.id
-                  const badgeToneClass = isReview || t.status === 'merged'
-                    ? styles.deskBadgeGreen
-                    : isRunning
-                      ? styles.deskBadgeBlue
-                      : isFailed
-                        ? styles.deskBadgeRed
-                        : styles.deskBadgeAmber
+                  const badgeToneClass =
+                    isReview || t.status === 'merged'
+                      ? styles.deskBadgeGreen
+                      : isRunning
+                        ? styles.deskBadgeBlue
+                        : isFailed
+                          ? styles.deskBadgeRed
+                          : styles.deskBadgeAmber
                   const statusLine = isReview
                     ? `✓ 待你验收${stat ? ` (+${stat.insertions} / -${stat.deletions})` : ''} · 点此展开 Diff`
                     : t.status === 'running'
@@ -406,7 +462,9 @@ export function DashboardPage() {
                       </span>
                       <span className={styles.deskMain}>
                         <span className={styles.deskTitleRow}>
-                          <strong>{desk.deskNumber} 号工位 · {execName}</strong>
+                          <strong>
+                            {desk.deskNumber} 号工位 · {execName}
+                          </strong>
                           <span className={styles.deskTaskName}>{t.title}</span>
                         </span>
                         <span className={`${styles.deskStatus} ${isReview ? styles.deskStatusGreen : ''}`}>
@@ -414,9 +472,7 @@ export function DashboardPage() {
                           {desk.overlapFiles && desk.overlapFiles.length > 0 ? ` · ⚠ 重叠 ${desk.overlapFiles.length} 文件` : ''}
                         </span>
                       </span>
-                      <span className={styles.deskCta}>
-                        {isReview && !t.inPlace ? (isSelected ? '收起' : 'Diff →') : '查看 →'}
-                      </span>
+                      <span className={styles.deskCta}>{isReview && !t.inPlace ? (isSelected ? '收起' : 'Diff →') : '查看 →'}</span>
                     </button>
                   )
                 })}
@@ -425,7 +481,9 @@ export function DashboardPage() {
                   const slotNum = desks.length + idx + 1
                   return (
                     <div key={`idle-${slotNum}`} className={`${styles.deskCard} ${styles.deskCardIdle}`}>
-                      <span className={styles.deskBadgeIdle} aria-hidden="true">{slotNum}号</span>
+                      <span className={styles.deskBadgeIdle} aria-hidden="true">
+                        {slotNum}号
+                      </span>
                       <span className={styles.deskMain}>
                         <strong className={styles.deskIdleTitle}>{slotNum} 号工位 · 空闲待命</strong>
                         <span className={styles.deskStatus}>圆桌拍板派发任务后，自动检出独立 Git 分支接单</span>
@@ -459,11 +517,12 @@ export function DashboardPage() {
               <span className={`${styles.laneCount} tabular`}>{discussing.length}</span>
             </header>
             <div className={styles.laneBody}>
-              {discussing.length === 0 && (
-                <div className={styles.laneEmpty}>暂无进行中的圆桌讨论</div>
-              )}
+              {discussing.length === 0 && <div className={styles.laneEmpty}>暂无进行中的圆桌讨论</div>}
               {discussing.map((r) => {
-                const seatPreview = r.personaIds.slice(0, 4).map((id) => personaById.get(id)).filter((p): p is Persona => Boolean(p))
+                const seatPreview = r.personaIds
+                  .slice(0, 4)
+                  .map((id) => personaById.get(id))
+                  .filter((p): p is Persona => Boolean(p))
                 const isLive = r.status !== 'idle'
                 return (
                   <Link key={r.id} to={`/rooms/${encodeURIComponent(r.id)}`} className={styles.laneCard}>
@@ -498,25 +557,25 @@ export function DashboardPage() {
                 <span className={styles.laneDotAmber} aria-hidden="true" />
                 02 · 待你拍板
               </span>
-              <span className={`${styles.laneCount} ${deciding.length > 0 ? styles.laneCountUrgent : ''} tabular`}>
-                {deciding.length}
-              </span>
+              <span className={`${styles.laneCount} ${deciding.length > 0 ? styles.laneCountUrgent : ''} tabular`}>{deciding.length}</span>
             </header>
             <div className={styles.laneBody}>
-              {deciding.length === 0 && (
-                <div className={styles.laneEmpty}>✓ 没有阻塞在你身上的分歧或提问</div>
-              )}
+              {deciding.length === 0 && <div className={styles.laneEmpty}>✓ 没有阻塞在你身上的分歧或提问</div>}
               {deciding.map((item) => {
                 const badge = inboxBadges[item.kind]
-                const canInlineReply = (item.kind === 'room_paused' && Boolean(item.roomId)) || (item.kind === 'task_input' && Boolean(item.taskId))
-                const target = item.kind === 'workflow_approval' ? '/workflows' : item.roomId ? `/rooms/${encodeURIComponent(item.roomId)}` : '/'
+                const canInlineReply =
+                  (item.kind === 'room_paused' && Boolean(item.roomId)) || (item.kind === 'task_input' && Boolean(item.taskId))
+                const target =
+                  item.kind === 'workflow_approval' ? '/workflows' : item.roomId ? `/rooms/${encodeURIComponent(item.roomId)}` : '/'
                 const draftVal = quickDrafts[item.id] ?? ''
                 const isSubmitting = quickBusy === item.id
                 return (
                   <div key={item.id} className={`${styles.laneCard} ${styles.laneCardUrgent}`}>
                     <div className={styles.cardTop}>
                       <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
-                      <Link className={styles.cardLink} to={target}>详看 →</Link>
+                      <Link className={styles.cardLink} to={target}>
+                        详看 →
+                      </Link>
                     </div>
                     <strong className={styles.cardTitle}>{item.title}</strong>
                     <span className={styles.cardMeta}>{item.subtitle}</span>
@@ -558,15 +617,15 @@ export function DashboardPage() {
               <span className={`${styles.laneCount} tabular`}>{coding.length}</span>
             </header>
             <div className={styles.laneBody}>
-              {coding.length === 0 && (
-                <div className={styles.laneEmpty}>当前无正在运行的编码任务</div>
-              )}
+              {coding.length === 0 && <div className={styles.laneEmpty}>当前无正在运行的编码任务</div>}
               {coding.map((desk) => {
                 const execName = (executorLabels as Record<string, string>)[desk.task.executor as ExecutorId] ?? desk.task.executor
                 return (
                   <Link key={desk.task.id} to={`/rooms/${encodeURIComponent(desk.task.roomId)}`} className={styles.laneCard}>
                     <div className={styles.cardTop}>
-                      <span className={styles.deskTagBlue}>💻 {desk.deskNumber} 号工位 · {execName}</span>
+                      <span className={styles.deskTagBlue}>
+                        💻 {desk.deskNumber} 号工位 · {execName}
+                      </span>
                       <span className={styles.cardGo}>{desk.task.status === 'running' ? '执行中' : '排队中'}</span>
                     </div>
                     <strong className={styles.cardTitle}>{desk.task.title}</strong>
@@ -598,9 +657,7 @@ export function DashboardPage() {
               </span>
             </header>
             <div className={styles.laneBody}>
-              {reviewing.length === 0 && (
-                <div className={styles.laneEmpty}>工位编码完成后将在此等候合并</div>
-              )}
+              {reviewing.length === 0 && <div className={styles.laneEmpty}>工位编码完成后将在此等候合并</div>}
               {reviewing.map((desk) => {
                 const t = desk.task
                 const stat = t.result?.diffStat
@@ -626,7 +683,9 @@ export function DashboardPage() {
                     <strong className={styles.cardTitle}>{t.title}</strong>
                     <span className={styles.cardMeta}>
                       {desk.roomTitle}
-                      {desk.overlapFiles && desk.overlapFiles.length > 0 ? ` · ⚠ 与并行工位重叠 (${desk.overlapFiles.slice(0, 2).join('、')})` : ''}
+                      {desk.overlapFiles && desk.overlapFiles.length > 0
+                        ? ` · ⚠ 与并行工位重叠 (${desk.overlapFiles.slice(0, 2).join('、')})`
+                        : ''}
                     </span>
                     {t.result?.summary && <p className={styles.cardExcerpt}>{t.result.summary}</p>}
                     <button
@@ -637,7 +696,9 @@ export function DashboardPage() {
                       {isMerged
                         ? '✓ 已合并上线（进入房间）'
                         : !t.inPlace && openHqReview
-                          ? (isSelected ? '收起右侧 Diff 抽屉' : '滑出 Diff 抽屉合并 →')
+                          ? isSelected
+                            ? '收起右侧 Diff 抽屉'
+                            : '滑出 Diff 抽屉合并 →'
                           : '进入房间审阅 →'}
                     </button>
                   </div>

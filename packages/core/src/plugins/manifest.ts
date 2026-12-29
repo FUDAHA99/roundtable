@@ -31,85 +31,99 @@ export const PluginExecutorSchema = z.object({
 export type PluginExecutor = z.infer<typeof PluginExecutorSchema>
 
 export const PluginMcpServerSchema = z.object({
-  id: Id, name: Name, command: z.string().min(1),
+  id: Id,
+  name: Name,
+  command: z.string().min(1),
   args: z.array(z.string()).default([]),
   env: z.record(z.string(), z.string()).default({}),
 })
 export type PluginMcpServer = z.infer<typeof PluginMcpServerSchema>
 
 export const PluginPersonaPackSchema = z.object({
-  id: Id, name: Name, description: z.string().default(''),
+  id: Id,
+  name: Name,
+  description: z.string().default(''),
   personas: z.array(PersonaSchema.omit({ createdAt: true, updatedAt: true })).default([]),
   templates: z.array(TeamTemplateSchema.omit({ createdAt: true, updatedAt: true, builtin: true })).default([]),
 })
 export type PluginPersonaPack = z.infer<typeof PluginPersonaPackSchema>
 
-export const PluginKnowledgePresetSchema = z.object({
-  kind: z.enum(['folder', 'url', 'text']),
-  name: Name,
-  folder: z.object({
-    path: z.string().min(1),
-    include: z.array(z.string()).optional(),
-    exclude: z.array(z.string()).optional(),
-  }).optional(),
-  url: z.object({ href: z.string().min(1) }).optional(),
-  text: z.object({ content: z.string() }).optional(),
-}).superRefine((preset, ctx) => {
-  if (!preset[preset.kind]) {
-    ctx.addIssue({ code: 'custom', path: [preset.kind], message: `类型为 ${preset.kind} 时必须提供 ${preset.kind} 字段` })
-  }
-})
+export const PluginKnowledgePresetSchema = z
+  .object({
+    kind: z.enum(['folder', 'url', 'text']),
+    name: Name,
+    folder: z
+      .object({
+        path: z.string().min(1),
+        include: z.array(z.string()).optional(),
+        exclude: z.array(z.string()).optional(),
+      })
+      .optional(),
+    url: z.object({ href: z.string().min(1) }).optional(),
+    text: z.object({ content: z.string() }).optional(),
+  })
+  .superRefine((preset, ctx) => {
+    if (!preset[preset.kind]) {
+      ctx.addIssue({ code: 'custom', path: [preset.kind], message: `类型为 ${preset.kind} 时必须提供 ${preset.kind} 字段` })
+    }
+  })
 export type PluginKnowledgePreset = z.infer<typeof PluginKnowledgePresetSchema>
 
 export const PluginNotifierSchema = z.object({
-  id: Id, name: Name,
+  id: Id,
+  name: Name,
   type: z.enum(['webhook', 'feishu', 'wecom']),
   url: z.string().min(1),
   template: z.string().optional(),
 })
 export type PluginNotifier = z.infer<typeof PluginNotifierSchema>
 
-export const PluginManifestSchema = z.object({
-  id: z.string().regex(PLUGIN_ID_RE, '插件 id 必须为 2–41 位小写字母、数字或连字符，且以字母或数字开头'),
-  name: Name,
-  version: z.string().min(1),
-  author: z.string().optional(),
-  description: z.string().default(''),
-  provides: z.object({
-    executors: z.array(PluginExecutorSchema).default([]),
-    mcpServers: z.array(PluginMcpServerSchema).default([]),
-    personaPacks: z.array(PluginPersonaPackSchema).default([]),
-    workflowPresets: z.array(WorkflowPresetSchema).default([]),
-    knowledgePresets: z.array(PluginKnowledgePresetSchema).default([]),
-    notifiers: z.array(PluginNotifierSchema).default([]),
-  }).prefault({}),
-}).superRefine((manifest, ctx) => {
-  const checkIds = (items: { id: string }[], path: (string | number)[]) => {
-    const seen = new Set<string>()
-    items.forEach((item, index) => {
-      if (seen.has(item.id)) ctx.addIssue({ code: 'custom', path: [...path, index, 'id'], message: `id 重复：${item.id}` })
-      seen.add(item.id)
-    })
-  }
-  // 工作流与知识预置按设计没有 id，其余扩展点各自在本类内唯一。
-  for (const kind of ['executors', 'mcpServers', 'personaPacks', 'notifiers'] as const) {
-    checkIds(manifest.provides[kind], ['provides', kind])
-  }
-  manifest.provides.personaPacks.forEach((pack, packIndex) => {
-    const path = ['provides', 'personaPacks', packIndex]
-    checkIds(pack.personas, [...path, 'personas'])
-    checkIds(pack.templates, [...path, 'templates'])
-    const ids = new Set(pack.personas.map((persona) => persona.id))
-    pack.templates.forEach((template, templateIndex) => {
-      const checkRef = (id: string, field: (string | number)[]) => {
-        if (!ids.has(id)) ctx.addIssue({ code: 'custom', path: [...path, 'templates', templateIndex, ...field], message: `岗位不在同一岗位包中：${id}` })
-      }
-      template.personaIds.forEach((id, index) => checkRef(id, ['personaIds', index]))
-      if (template.moderatorPersonaId) checkRef(template.moderatorPersonaId, ['moderatorPersonaId'])
-      if (template.deciderPersonaId) checkRef(template.deciderPersonaId, ['deciderPersonaId'])
+export const PluginManifestSchema = z
+  .object({
+    id: z.string().regex(PLUGIN_ID_RE, '插件 id 必须为 2–41 位小写字母、数字或连字符，且以字母或数字开头'),
+    name: Name,
+    version: z.string().min(1),
+    author: z.string().optional(),
+    description: z.string().default(''),
+    provides: z
+      .object({
+        executors: z.array(PluginExecutorSchema).default([]),
+        mcpServers: z.array(PluginMcpServerSchema).default([]),
+        personaPacks: z.array(PluginPersonaPackSchema).default([]),
+        workflowPresets: z.array(WorkflowPresetSchema).default([]),
+        knowledgePresets: z.array(PluginKnowledgePresetSchema).default([]),
+        notifiers: z.array(PluginNotifierSchema).default([]),
+      })
+      .prefault({}),
+  })
+  .superRefine((manifest, ctx) => {
+    const checkIds = (items: { id: string }[], path: (string | number)[]) => {
+      const seen = new Set<string>()
+      items.forEach((item, index) => {
+        if (seen.has(item.id)) ctx.addIssue({ code: 'custom', path: [...path, index, 'id'], message: `id 重复：${item.id}` })
+        seen.add(item.id)
+      })
+    }
+    // 工作流与知识预置按设计没有 id，其余扩展点各自在本类内唯一。
+    for (const kind of ['executors', 'mcpServers', 'personaPacks', 'notifiers'] as const) {
+      checkIds(manifest.provides[kind], ['provides', kind])
+    }
+    manifest.provides.personaPacks.forEach((pack, packIndex) => {
+      const path = ['provides', 'personaPacks', packIndex]
+      checkIds(pack.personas, [...path, 'personas'])
+      checkIds(pack.templates, [...path, 'templates'])
+      const ids = new Set(pack.personas.map((persona) => persona.id))
+      pack.templates.forEach((template, templateIndex) => {
+        const checkRef = (id: string, field: (string | number)[]) => {
+          if (!ids.has(id))
+            ctx.addIssue({ code: 'custom', path: [...path, 'templates', templateIndex, ...field], message: `岗位不在同一岗位包中：${id}` })
+        }
+        template.personaIds.forEach((id, index) => checkRef(id, ['personaIds', index]))
+        if (template.moderatorPersonaId) checkRef(template.moderatorPersonaId, ['moderatorPersonaId'])
+        if (template.deciderPersonaId) checkRef(template.deciderPersonaId, ['deciderPersonaId'])
+      })
     })
   })
-})
 export type PluginManifest = z.infer<typeof PluginManifestSchema>
 export type ParseResult = { ok: true; manifest: PluginManifest } | { ok: false; errors: string[] }
 
@@ -127,7 +141,9 @@ export function parseManifest(input: string | unknown): ParseResult {
   if (result.success) return { ok: true, manifest: result.data }
   return {
     ok: false,
-    errors: result.error.issues.map((issue) => `${issue.path.length ? '' : '$：'}${z.prettifyError(new z.ZodError([issue])).replace(/\s*\n\s*/g, ' ')}`),
+    errors: result.error.issues.map(
+      (issue) => `${issue.path.length ? '' : '$：'}${z.prettifyError(new z.ZodError([issue])).replace(/\s*\n\s*/g, ' ')}`,
+    ),
   }
 }
 

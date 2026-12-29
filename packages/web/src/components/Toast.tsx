@@ -12,7 +12,9 @@ export function Toast({ message, onClose, tone }: ToastProps) {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const close = useRef(onClose)
-  useEffect(() => { close.current = onClose }, [onClose])
+  useEffect(() => {
+    close.current = onClose
+  }, [onClose])
   useEffect(() => {
     if (!message || resolved === 'error' || hovered || focused) return
     const timer = window.setTimeout(() => close.current(), 3500)
@@ -20,9 +22,22 @@ export function Toast({ message, onClose, tone }: ToastProps) {
   }, [message, resolved, hovered, focused])
 
   if (!message) return null
-  return <div className={`${styles.toast} ${styles[resolved]}`} role={resolved === 'error' ? 'alert' : 'status'} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
-    <Icon name={resolved === 'error' ? 'alert' : resolved === 'success' ? 'check' : 'info'} />
-    <span className={styles.message}>{describeError(message)}</span>
-    <IconButton label="关闭提示" variant="ghost" size="sm" onClick={onClose}><Icon name="x" /></IconButton>
-  </div>
+  return (
+    <div
+      className={`${styles.toast} ${styles[resolved]}`}
+      role={resolved === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+      }}
+    >
+      <Icon name={resolved === 'error' ? 'alert' : resolved === 'success' ? 'check' : 'info'} />
+      <span className={styles.message}>{describeError(message)}</span>
+      <IconButton label="关闭提示" variant="ghost" size="sm" onClick={onClose}>
+        <Icon name="x" />
+      </IconButton>
+    </div>
+  )
 }

@@ -28,9 +28,10 @@ type DiscussionMessages = {
 export const useDiscussionMessages = create<DiscussionMessages>((set) => ({
   rooms: {},
   focus: null,
-  acceptMessages: (roomId, messages) => set((state) => ({ rooms: { ...state.rooms, [roomId]: mergeMessages(state.rooms[roomId] ?? [], messages) } })),
+  acceptMessages: (roomId, messages) =>
+    set((state) => ({ rooms: { ...state.rooms, [roomId]: mergeMessages(state.rooms[roomId] ?? [], messages) } })),
   focusMessage: (roomId, messageId, bottom = false) => set({ focus: { roomId, messageId, bottom } }),
-  clearFocus: (focus) => set((state) => state.focus === focus ? { focus: null } : state),
+  clearFocus: (focus) => set((state) => (state.focus === focus ? { focus: null } : state)),
 }))
 
 export function useRoomMessages(roomId: string) {
@@ -83,14 +84,17 @@ export function applyDiscussionEvents(state: Discussion, events: ServerEvent[], 
     if (event.type === 'engine:delta' && typeof event.messageId === 'string' && typeof event.text === 'string') {
       if (next.messages.some((message) => message.id === event.messageId)) continue
       const previous = next.draft?.id === event.messageId ? next.draft : null
-      next = { ...next, draft: {
-        id: event.messageId,
-        senderId: typeof event.senderId === 'string' ? event.senderId : previous?.senderId,
-        senderName: typeof event.senderName === 'string' ? event.senderName : (previous?.senderName ?? '岗位'),
-        content: (previous?.content ?? '') + event.text,
-        createdAt: previous?.createdAt ?? new Date().toISOString(),
-        ...(previous?.toolCalls ? { toolCalls: previous.toolCalls } : {}),
-      } }
+      next = {
+        ...next,
+        draft: {
+          id: event.messageId,
+          senderId: typeof event.senderId === 'string' ? event.senderId : previous?.senderId,
+          senderName: typeof event.senderName === 'string' ? event.senderName : (previous?.senderName ?? '岗位'),
+          content: (previous?.content ?? '') + event.text,
+          createdAt: previous?.createdAt ?? new Date().toISOString(),
+          ...(previous?.toolCalls ? { toolCalls: previous.toolCalls } : {}),
+        },
+      }
     } else if (event.type === 'engine:tool' && typeof event.messageId === 'string' && typeof event.toolName === 'string') {
       if (next.messages.some((message) => message.id === event.messageId)) continue
       const previous = next.draft?.id === event.messageId ? next.draft : null
@@ -161,16 +165,22 @@ export function useDiscussion(roomId: string, ws: ReturnType<typeof connectWs> |
   const noticeId = useRef(0)
 
   const companyId = useCompanyStore((state) => state.currentId)
-  const update = useCallback((change: (state: Discussion) => Discussion) => {
-    if (companyId !== useCompanyStore.getState().currentId) return
-    const shared = useDiscussionMessages.getState()
-    data.current = change({ ...data.current, messages: shared.rooms[roomId] ?? data.current.messages })
-    setDiscussion(data.current)
-    if (data.current.messages !== shared.rooms[roomId]) shared.acceptMessages(roomId, data.current.messages)
-  }, [roomId, companyId])
-  const acceptMessage = useCallback((message: Message) => {
-    if (message.roomId === roomId) update((state) => mergeHistory(state, [message], []))
-  }, [roomId, update])
+  const update = useCallback(
+    (change: (state: Discussion) => Discussion) => {
+      if (companyId !== useCompanyStore.getState().currentId) return
+      const shared = useDiscussionMessages.getState()
+      data.current = change({ ...data.current, messages: shared.rooms[roomId] ?? data.current.messages })
+      setDiscussion(data.current)
+      if (data.current.messages !== shared.rooms[roomId]) shared.acceptMessages(roomId, data.current.messages)
+    },
+    [roomId, companyId],
+  )
+  const acceptMessage = useCallback(
+    (message: Message) => {
+      if (message.roomId === roomId) update((state) => mergeHistory(state, [message], []))
+    },
+    [roomId, update],
+  )
   const refresh = useCallback(() => sync.current(), [])
 
   useEffect(() => {
@@ -187,7 +197,7 @@ export function useDiscussion(roomId: string, ws: ReturnType<typeof connectWs> |
       const revision = statusRevision
       const connection = connectionRevision
       const before = useRoundtableStore.getState().rooms.find((candidate) => candidate.id === roomId)
-      const afterSeq = historyLoaded.current ? recoveryAfter.current ?? confirmedSequence(data.current.messages) : 0
+      const afterSeq = historyLoaded.current ? (recoveryAfter.current ?? confirmedSequence(data.current.messages)) : 0
       try {
         const [room, history, historyTurns] = await Promise.all([
           api<Room>(path, { signal: controller.signal }),
@@ -214,12 +224,16 @@ export function useDiscussion(roomId: string, ws: ReturnType<typeof connectWs> |
     }
     function synchronize(): Promise<void> {
       // 顺序刷新，后来的操作不会被更早发出的 HTTP 快照覆盖。
-      syncQueue = syncQueue.then(async () => { if (active) await synchronizeOnce() })
+      syncQueue = syncQueue.then(async () => {
+        if (active) await synchronizeOnce()
+      })
       return syncQueue
     }
     sync.current = synchronize
     const offBatch = ws.onBatch((events) => {
-      const relevant = events.filter((event) => event.roomId === roomId && (event.companyId === undefined || event.companyId === useCompanyStore.getState().currentId))
+      const relevant = events.filter(
+        (event) => event.roomId === roomId && (event.companyId === undefined || event.companyId === useCompanyStore.getState().currentId),
+      )
       if (!active || relevant.length === 0) return
       for (const event of relevant) {
         if (event.type === 'engine:status') {
@@ -229,7 +243,8 @@ export function useDiscussion(roomId: string, ws: ReturnType<typeof connectWs> |
           const room = store.rooms.find((candidate) => candidate.id === roomId)
           if (room && room.status !== liveStatus) store.upsertRoom({ ...room, status: liveStatus })
         }
-        if (event.type === 'engine:error') setNotice({ text: typeof event.error === 'string' ? event.error : '本步遇到问题，请稍后继续。', id: ++noticeId.current })
+        if (event.type === 'engine:error')
+          setNotice({ text: typeof event.error === 'string' ? event.error : '本步遇到问题，请稍后继续。', id: ++noticeId.current })
       }
       update((state) => applyDiscussionEvents(state, relevant, roomId))
     })
@@ -265,5 +280,14 @@ export function useDiscussion(roomId: string, ws: ReturnType<typeof connectWs> |
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  return { ...discussion, messages, draft: discussion.draft && !messages.some((message) => message.id === discussion.draft?.id) ? discussion.draft : null, loading, loadError, notice: notice?.text ?? '', acceptMessage, refresh }
+  return {
+    ...discussion,
+    messages,
+    draft: discussion.draft && !messages.some((message) => message.id === discussion.draft?.id) ? discussion.draft : null,
+    loading,
+    loadError,
+    notice: notice?.text ?? '',
+    acceptMessage,
+    refresh,
+  }
 }

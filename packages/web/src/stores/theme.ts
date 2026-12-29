@@ -7,7 +7,9 @@ function readTheme(): Theme {
   try {
     const saved = localStorage.getItem('rt.theme')
     if (saved === 'light' || saved === 'dark') return saved
-  } catch { /* 隐私模式下使用系统主题。 */ }
+  } catch {
+    /* 隐私模式下使用系统主题。 */
+  }
   return 'system'
 }
 
@@ -38,7 +40,11 @@ export const useThemeStore = create<{ theme: Theme; setTheme: typeof setTheme }>
 
 export function setTheme(theme: Theme) {
   applyTheme(theme)
-  try { localStorage.setItem('rt.theme', theme) } catch { /* 保留本窗口选择。 */ }
+  try {
+    localStorage.setItem('rt.theme', theme)
+  } catch {
+    /* 保留本窗口选择。 */
+  }
   useThemeStore.setState({ theme })
 }
 

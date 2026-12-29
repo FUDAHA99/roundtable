@@ -28,7 +28,10 @@ test('chatJson 在 json 模式抛错时退回文本模式', async () => {
     },
   })
   assert.deepEqual(await llm.chatJson(Schema, 'sys', 'user'), { a: 2 })
-  assert.deepEqual(calls.map((c) => c.json), [true, false])
+  assert.deepEqual(
+    calls.map((c) => c.json),
+    [true, false],
+  )
 })
 
 test('chatJson 解析失败重试一次并附带错误', async () => {
@@ -50,7 +53,12 @@ test('chatJson 两次失败抛 LlmJsonError', async () => {
 })
 
 test('ping 连不上时给出启动提示', async () => {
-  const llm = createLlm(cfg, { complete: async () => '', fetchImpl: (async () => { throw new Error('ECONNREFUSED') }) as unknown as typeof fetch })
+  const llm = createLlm(cfg, {
+    complete: async () => '',
+    fetchImpl: (async () => {
+      throw new Error('ECONNREFUSED')
+    }) as unknown as typeof fetch,
+  })
   await assert.rejects(llm.ping(), /无法连接模型端点/)
 })
 
@@ -63,7 +71,12 @@ test('chatJson 遇到非 400 的 API 错误直接抛出，不重试', async () =
   const OpenAI = (await import('openai')).default
   const err = new OpenAI.APIError(401, { message: 'bad key' }, 'bad key', new Headers())
   let calls = 0
-  const llm = createLlm(cfg, { complete: async () => { calls++; throw err } })
+  const llm = createLlm(cfg, {
+    complete: async () => {
+      calls++
+      throw err
+    },
+  })
   await assert.rejects(llm.chatJson(Schema, 's', 'u'), (e: unknown) => e === err)
   assert.equal(calls, 1)
 })
@@ -77,13 +90,22 @@ test('chatJson json 模式可用但结构错时，重试仍用 json 模式', asy
     },
   })
   assert.deepEqual(await llm.chatJson(Schema, 's', 'u'), { a: 4 })
-  assert.deepEqual(calls.map((c) => c.json), [true, true])
+  assert.deepEqual(
+    calls.map((c) => c.json),
+    [true, true],
+  )
 })
 
 test('ping 对非 2xx 响应给出不同提示', async () => {
-  const llm = createLlm(cfg, { complete: async () => '', fetchImpl: (async () => new Response('nope', { status: 401 })) as unknown as typeof fetch })
+  const llm = createLlm(cfg, {
+    complete: async () => '',
+    fetchImpl: (async () => new Response('nope', { status: 401 })) as unknown as typeof fetch,
+  })
   await assert.rejects(llm.ping(), /HTTP 401/)
-  const ok = createLlm(cfg, { complete: async () => '', fetchImpl: (async () => new Response('{}', { status: 200 })) as unknown as typeof fetch })
+  const ok = createLlm(cfg, {
+    complete: async () => '',
+    fetchImpl: (async () => new Response('{}', { status: 200 })) as unknown as typeof fetch,
+  })
   await ok.ping()
 })
 
@@ -92,7 +114,10 @@ test('真实 OpenAI 调用显式带 stream:false；json 模式才带 response_fo
   const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
     bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
     const completion = {
-      id: 'x', object: 'chat.completion', created: 0, model: 'm',
+      id: 'x',
+      object: 'chat.completion',
+      created: 0,
+      model: 'm',
       choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: '{"a":1}' } }],
     }
     return new Response(JSON.stringify(completion), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -110,9 +135,28 @@ test('真实 OpenAI 调用显式带 stream:false；json 模式才带 response_fo
 test('chatStream：发 stream:true，逐增量回调，拼出全文并取到 usage 与 model', async () => {
   const bodies: Record<string, unknown>[] = []
   const sse = [
-    { id: 'c', object: 'chat.completion.chunk', created: 0, model: 'glm-5.3', choices: [{ index: 0, delta: { role: 'assistant' }, finish_reason: null }] },
-    { id: 'c', object: 'chat.completion.chunk', created: 0, model: 'glm-5.3', choices: [{ index: 0, delta: { content: '你' }, finish_reason: null }] },
-    { id: 'c', object: 'chat.completion.chunk', created: 0, model: 'glm-5.3', choices: [{ index: 0, delta: { content: '好' }, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } },
+    {
+      id: 'c',
+      object: 'chat.completion.chunk',
+      created: 0,
+      model: 'glm-5.3',
+      choices: [{ index: 0, delta: { role: 'assistant' }, finish_reason: null }],
+    },
+    {
+      id: 'c',
+      object: 'chat.completion.chunk',
+      created: 0,
+      model: 'glm-5.3',
+      choices: [{ index: 0, delta: { content: '你' }, finish_reason: null }],
+    },
+    {
+      id: 'c',
+      object: 'chat.completion.chunk',
+      created: 0,
+      model: 'glm-5.3',
+      choices: [{ index: 0, delta: { content: '好' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
+    },
   ]
   const body = sse.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n'
   const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
@@ -121,7 +165,13 @@ test('chatStream：发 stream:true，逐增量回调，拼出全文并取到 usa
   }) as unknown as typeof fetch
   const llm = createLlm(cfg, { fetchImpl })
   const deltas: string[] = []
-  const r = await llm.chatStream({ system: 's', messages: [{ role: 'user', content: 'u' }], onDelta: (t) => deltas.push(t), model: 'ocg/glm-5.3', temperature: 0.7 })
+  const r = await llm.chatStream({
+    system: 's',
+    messages: [{ role: 'user', content: 'u' }],
+    onDelta: (t) => deltas.push(t),
+    model: 'ocg/glm-5.3',
+    temperature: 0.7,
+  })
   assert.deepEqual(deltas, ['你', '好'])
   assert.equal(r.text, '你好')
   assert.equal(r.model, 'glm-5.3')
@@ -129,11 +179,19 @@ test('chatStream：发 stream:true，逐增量回调，拼出全文并取到 usa
   assert.equal(bodies[0].stream, true)
   assert.equal(bodies[0].model, 'ocg/glm-5.3')
   assert.equal(bodies[0].temperature, 0.7)
-  assert.deepEqual(bodies[0].messages, [{ role: 'system', content: 's' }, { role: 'user', content: 'u' }])
+  assert.deepEqual(bodies[0].messages, [
+    { role: 'system', content: 's' },
+    { role: 'user', content: 'u' },
+  ])
 })
 
 test('chatStream：注入的 stream 实现被直接使用', async () => {
-  const llm = createLlm(cfg, { stream: async (req) => { req.onDelta('x'); return { text: 'x', model: 'fake' } } })
+  const llm = createLlm(cfg, {
+    stream: async (req) => {
+      req.onDelta('x')
+      return { text: 'x', model: 'fake' }
+    },
+  })
   const r = await llm.chatStream({ system: 's', messages: [], onDelta: () => {} })
   assert.deepEqual(r, { text: 'x', model: 'fake' })
 })

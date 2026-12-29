@@ -38,14 +38,27 @@ export function createDeclarativeAdapter(id: string, def: PluginExecutor): Execu
       if (!j || typeof j !== 'object') return [{ type: 'raw', text: line }]
       const o = j as Record<string, unknown>
       const type = typeof o.type === 'string' ? o.type : ''
-      const text = typeof o.text === 'string' ? o.text : typeof o.content === 'string' ? o.content : typeof o.message === 'string' ? o.message : undefined
+      const text =
+        typeof o.text === 'string'
+          ? o.text
+          : typeof o.content === 'string'
+            ? o.content
+            : typeof o.message === 'string'
+              ? o.message
+              : undefined
       switch (type) {
         case 'text':
         case 'result':
         case 'error':
           return [{ type, text: text ?? '' }]
         case 'tool_use':
-          return [{ type: 'tool_use', tool: typeof o.tool === 'string' ? o.tool : typeof o.name === 'string' ? o.name : undefined, input: oneLine(o.input) }]
+          return [
+            {
+              type: 'tool_use',
+              tool: typeof o.tool === 'string' ? o.tool : typeof o.name === 'string' ? o.name : undefined,
+              input: oneLine(o.input),
+            },
+          ]
         case 'tool_result':
           return [{ type: 'tool_result', tool: typeof o.tool === 'string' ? o.tool : undefined, output: oneLine(o.output ?? text) }]
         default:
@@ -65,8 +78,14 @@ export function createDeclarativeAdapter(id: string, def: PluginExecutor): Execu
         const last = [...events].reverse().find((e) => e.type === 'result') ?? [...events].reverse().find((e) => e.type === 'text')
         return { summary: last?.text ?? '' }
       }
-      const all = events.filter((e) => e.type === 'text').map((e) => e.text ?? '').join('\n')
-      const paragraphs = all.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p.length > 0)
+      const all = events
+        .filter((e) => e.type === 'text')
+        .map((e) => e.text ?? '')
+        .join('\n')
+      const paragraphs = all
+        .split(/\n\s*\n/)
+        .map((p) => p.trim())
+        .filter((p) => p.length > 0)
       return { summary: paragraphs.at(-1) ?? '' }
     },
   }

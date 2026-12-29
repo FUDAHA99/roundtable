@@ -180,7 +180,11 @@ test('LLM 流式多轮 Function Calling：拼装分片 tool_calls、执行工具
 test('圆桌只读工具箱与 RoomEngine：支持目录树/搜索/读取/知识库检索，拦截越界与敏感文件，并广播 engine:tool 事件与持久化轨迹', async () => {
   const ws = await mkdtemp(join(tmpdir(), 'rt-disc-ws-'))
   await mkdir(join(ws, 'src'), { recursive: true })
-  await writeFile(join(ws, 'src', 'billing.ts'), 'export function calcFee(amount: number) {\n  return Math.round(amount * 0.03)\n}\n', 'utf8')
+  await writeFile(
+    join(ws, 'src', 'billing.ts'),
+    'export function calcFee(amount: number) {\n  return Math.round(amount * 0.03)\n}\n',
+    'utf8',
+  )
   await writeFile(join(ws, '.env'), 'STRIPE_SECRET=sk_live_never_leak\n', 'utf8')
   await writeFile(join(ws, 'id_rsa'), '-----BEGIN RSA PRIVATE KEY-----\n', 'utf8')
 
@@ -453,10 +457,33 @@ test('代码库感知拆单与 DAG 消环：extractTurn 自动注入工作区目
     updatedAt: at,
   }
   await data.saveRoom(room)
-  const turn: Turn = { id: 't1', roomId: 'r-ext', startedAt: at, endedAt: at, endReason: 'converged', steps: 2, moderatorCalls: 0, tokens: 80 }
+  const turn: Turn = {
+    id: 't1',
+    roomId: 'r-ext',
+    startedAt: at,
+    endedAt: at,
+    endReason: 'converged',
+    steps: 2,
+    moderatorCalls: 0,
+    tokens: 80,
+  }
   await data.saveTurn(turn)
-  await data.appendMessage('r-ext', { roomId: 'r-ext', turnId: 't1', senderType: 'persona', senderId: 'be', senderName: '老赵', content: '我先改 packages/api/routes.ts 增加导出路由' })
-  await data.appendMessage('r-ext', { roomId: 'r-ext', turnId: 't1', senderType: 'persona', senderId: 'fe', senderName: '小唐', content: '等你接口好我再接前端' })
+  await data.appendMessage('r-ext', {
+    roomId: 'r-ext',
+    turnId: 't1',
+    senderType: 'persona',
+    senderId: 'be',
+    senderName: '老赵',
+    content: '我先改 packages/api/routes.ts 增加导出路由',
+  })
+  await data.appendMessage('r-ext', {
+    roomId: 'r-ext',
+    turnId: 't1',
+    senderType: 'persona',
+    senderId: 'fe',
+    senderName: '小唐',
+    content: '等你接口好我再接前端',
+  })
 
   let capturedUser = ''
   const res = await extractTurn({
@@ -547,7 +574,7 @@ test('TaskQueue DAG 依赖调度与 Git 快照分支接力：前置未合并即�
     id: 'codex',
     buildCommand: (input, entry) => {
       const title = input.task.title
-      let script = ''
+      let script: string
       if (title === 'step1-backend') {
         script = `
           const fs = require('fs');

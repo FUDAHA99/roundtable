@@ -9,11 +9,13 @@ test('search-export 路由：导出房间纪要（完整与不含发言记录）
   assert.equal(missing.status, 404)
 
   const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string }>
-  const room = await (await json(`${base}/rooms`, 'POST', {
-    title: '冷启动增长策略会',
-    topic: '首月种子用户获取渠道',
-    templateId: templates[0]!.id,
-  })).json()
+  const room = await (
+    await json(`${base}/rooms`, 'POST', {
+      title: '冷启动增长策略会',
+      topic: '首月种子用户获取渠道',
+      templateId: templates[0]!.id,
+    })
+  ).json()
 
   await json(`${base}/rooms/${room.id}/engine/interject`, 'POST', {
     text: '优先在独立开发者社区发布深度复盘长文',

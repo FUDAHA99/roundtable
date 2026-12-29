@@ -19,8 +19,30 @@ test('求助标记：识别中英文括号与冒号变体，取出问题；普�
   assert.equal(detectHelpRequest(undefined), undefined)
   const inst = composeAnswerInstruction('1. 用哪个库？', '用 Postgres')
   assert.match(inst, /上次停下来提出了以下问题：\n1\. 用哪个库？\n\n我的回答：\n用 Postgres/)
-  const task: Task = { id: 't', roomId: 'r', title: 'x', description: '', executor: 'codex', policy: 'sandbox', status: 'queued', inPlace: false, runs: [], createdAt: 'a', updatedAt: 'a' }
-  const room: Room = { id: 'r', title: '会', topic: '', personaIds: [], mode: 'round_robin', budget: { maxSteps: 1, maxStepsPerPersona: 1, rounds: 1, contextChars: 1000 }, status: 'idle', createdAt: 'a', updatedAt: 'a' }
+  const task: Task = {
+    id: 't',
+    roomId: 'r',
+    title: 'x',
+    description: '',
+    executor: 'codex',
+    policy: 'sandbox',
+    status: 'queued',
+    inPlace: false,
+    runs: [],
+    createdAt: 'a',
+    updatedAt: 'a',
+  }
+  const room: Room = {
+    id: 'r',
+    title: '会',
+    topic: '',
+    personaIds: [],
+    mode: 'round_robin',
+    budget: { maxSteps: 1, maxStepsPerPersona: 1, rounds: 1, contextChars: 1000 },
+    status: 'idle',
+    createdAt: 'a',
+    updatedAt: 'a',
+  }
   assert.match(buildTaskPrompt({ task, room }), /以 【需要你回答】 开头，逐条列出问题/)
 })
 
@@ -40,12 +62,21 @@ test('MCP：$secret 解引用与缺失报错；Claude 与 Codex 的参数形状�
   const servers = [{ id: 's1', name: '公司数据库', command: 'npx', args: ['-y', '@acme/db-mcp'], env: { DB_URL: 'postgres://x' } }]
   const claude = claudeMcpArgs(servers)
   assert.equal(claude[0], '--mcp-config')
-  assert.deepEqual(JSON.parse(claude[1]!), { mcpServers: { mcp_s1: { command: 'npx', args: ['-y', '@acme/db-mcp'], env: { DB_URL: 'postgres://x' } } } })
+  assert.deepEqual(JSON.parse(claude[1]!), {
+    mcpServers: { mcp_s1: { command: 'npx', args: ['-y', '@acme/db-mcp'], env: { DB_URL: 'postgres://x' } } },
+  })
   assert.equal(claude[2], '--strict-mcp-config')
   assert.deepEqual(claudeMcpArgs([]), [])
 
   const codex = codexMcpArgs([{ ...servers[0]!, name: 'db-tools' }])
-  assert.deepEqual(codex, ['-c', 'mcp_servers.db-tools.command="npx"', '-c', 'mcp_servers.db-tools.args=["-y","@acme/db-mcp"]', '-c', 'mcp_servers.db-tools.env={DB_URL="postgres://x"}'])
+  assert.deepEqual(codex, [
+    '-c',
+    'mcp_servers.db-tools.command="npx"',
+    '-c',
+    'mcp_servers.db-tools.args=["-y","@acme/db-mcp"]',
+    '-c',
+    'mcp_servers.db-tools.env={DB_URL="postgres://x"}',
+  ])
   assert.equal(mcpKey({ id: 'x1', name: 'My Server!' }), 'My_Server')
   assert.equal(mcpKey({ id: 'x1', name: '数据库' }), 'mcp_x1')
 })
@@ -65,7 +96,9 @@ test('McpStore：增改删、插件提供的不可删、解出启用项', async 
   const upd = await store.update(a.id, { enabled: false, args: ['-y', 'db2'] })
   assert.equal(upd.enabled, false)
   assert.deepEqual(upd.args, ['-y', 'db2'])
-  assert.deepEqual(await store.resolved({ DB_URL: 'postgres://x' }), [{ id: 'm2', name: '插件的', transport: 'stdio', command: 'node', args: [], env: {} }])
+  assert.deepEqual(await store.resolved({ DB_URL: 'postgres://x' }), [
+    { id: 'm2', name: '插件的', transport: 'stdio', command: 'node', args: [], env: {} },
+  ])
   await store.update(a.id, { enabled: true })
   await assert.rejects(store.resolved({}), /缺少密钥：DB_URL/)
   assert.equal((await store.resolved({ DB_URL: 'p' })).length, 2)

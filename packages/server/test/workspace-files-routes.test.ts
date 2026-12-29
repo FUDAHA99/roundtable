@@ -14,11 +14,13 @@ test('workspace-files 路由：未绑工作区返 400；绑定后列出文件并
     await writeFile(join(wsDir, '.env'), 'API_KEY=secret\n', 'utf8')
 
     const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string }>
-    const room = await (await json(`${base}/rooms`, 'POST', {
-      title: '计费模块代码走查',
-      topic: '审查计费公式边界',
-      templateId: templates[0]!.id,
-    })).json()
+    const room = await (
+      await json(`${base}/rooms`, 'POST', {
+        title: '计费模块代码走查',
+        topic: '审查计费公式边界',
+        templateId: templates[0]!.id,
+      })
+    ).json()
 
     const noWs = await req(`${base}/rooms/${room.id}/workspace/files`)
     assert.equal(noWs.status, 400)
@@ -30,7 +32,10 @@ test('workspace-files 路由：未绑工作区返 400；绑定后列出文件并
     const listRes = await req(`${base}/rooms/${room.id}/workspace/files`)
     assert.equal(listRes.status, 200)
     const listBody = await listRes.json()
-    assert.deepEqual(listBody.files.map((f: { path: string }) => f.path), ['src/billing.ts'])
+    assert.deepEqual(
+      listBody.files.map((f: { path: string }) => f.path),
+      ['src/billing.ts'],
+    )
 
     const traversal = await json(`${base}/rooms/${room.id}/workspace/attach`, 'POST', {
       paths: ['../hack.txt'],

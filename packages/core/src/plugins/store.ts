@@ -2,15 +2,11 @@
 import { cp, lstat, mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
+import { PluginInstallSourceSchema, type PluginInstallSource } from '../contracts.js'
 import { writeAtomic } from '../store.js'
 import { isValidPluginId, parseManifest, type PluginManifest } from './manifest.js'
 
-export const PluginInstallSourceSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('local') }),
-  z.object({ kind: z.literal('bundled'), id: z.string().min(1) }),
-  z.object({ kind: z.literal('git'), source: z.string().min(1), url: z.string().min(1), subdir: z.string().optional() }),
-])
-export type PluginInstallSource = z.infer<typeof PluginInstallSourceSchema>
+export { PluginInstallSourceSchema, type PluginInstallSource }
 
 export type InstalledPlugin = {
   manifest: PluginManifest
@@ -149,7 +145,10 @@ export class PluginStore {
     return { manifest: result.manifest, dir: target, enabled: !state.disabled.includes(result.manifest.id), installedAt, installSource }
   }
 
-  async installManifest(manifest: PluginManifest, opts: { replace?: boolean; source?: PluginInstallSource } = {}): Promise<InstalledPlugin> {
+  async installManifest(
+    manifest: PluginManifest,
+    opts: { replace?: boolean; source?: PluginInstallSource } = {},
+  ): Promise<InstalledPlugin> {
     const checked = parseManifest(manifest)
     if (!checked.ok) throw new Error(`plugin.json 不合法：${checked.errors.join('；')}`)
     const target = this.dirOf(checked.manifest.id)

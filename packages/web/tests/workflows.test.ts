@@ -7,27 +7,61 @@ import { useWorkflowsStore } from '../src/stores/workflows'
 const originalFetch = globalThis.fetch
 const store = () => useWorkflowsStore.getState()
 const workflow = (id = 'workflow'): Workflow => ({
-  id, companyId: 'company-a', name: '研发周会', description: '', enabled: true,
-  trigger: { kind: 'manual' }, steps: { meeting: { templateId: 'team', topicTemplate: '{{input}}' }, extract: { enabled: true }, enqueue: { mode: 'confirm' }, review: { mode: 'manual' }, digest: { enabled: true } },
-  createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
+  id,
+  companyId: 'company-a',
+  name: '研发周会',
+  description: '',
+  enabled: true,
+  trigger: { kind: 'manual' },
+  steps: {
+    meeting: { templateId: 'team', topicTemplate: '{{input}}' },
+    extract: { enabled: true },
+    enqueue: { mode: 'confirm' },
+    review: { mode: 'manual' },
+    digest: { enabled: true },
+  },
+  createdAt: '2026-10-01T00:00:00Z',
+  updatedAt: '2026-10-01T00:00:00Z',
 })
 const run = (id = 'run', patch: Partial<WorkflowRun> = {}): WorkflowRun => ({
-  id, workflowId: 'workflow', workflowName: '研发周会', startedAt: '2026-10-01T00:00:00Z', status: 'running', phase: 'meeting', roomId: 'room', taskIds: [], log: [], ...patch,
+  id,
+  workflowId: 'workflow',
+  workflowName: '研发周会',
+  startedAt: '2026-10-01T00:00:00Z',
+  status: 'running',
+  phase: 'meeting',
+  roomId: 'room',
+  taskIds: [],
+  log: [],
+  ...patch,
 })
 const event = (value: WorkflowRun) => ({ type: 'workflow:run', companyId: 'company-a', run: value })
-beforeEach(() => { useCompanyStore.setState({ currentId: 'company-a' }); store().reset() })
-afterEach(() => { globalThis.fetch = originalFetch; store().reset() })
+beforeEach(() => {
+  useCompanyStore.setState({ currentId: 'company-a' })
+  store().reset()
+})
+afterEach(() => {
+  globalThis.fetch = originalFetch
+  store().reset()
+})
 
 test('load 请求公司工作流与运行记录，按开始时间倒序', async () => {
   const paths: string[] = []
   globalThis.fetch = async (path) => {
     paths.push(String(path))
-    return Response.json(String(path).endsWith('/runs') ? { runs: [run('old'), run('new', { startedAt: '2026-10-02T00:00:00Z' })] } : { workflows: [workflow()] })
+    return Response.json(
+      String(path).endsWith('/runs')
+        ? { runs: [run('old'), run('new', { startedAt: '2026-10-02T00:00:00Z' })] }
+        : { workflows: [workflow()] },
+    )
   }
   await store().load()
   assert.deepEqual(paths, ['/api/companies/company-a/workflows', '/api/companies/company-a/workflows/runs'])
   assert.deepEqual(store().workflows, [workflow()])
-  assert.deepEqual(store().runs.map((item) => item.id), ['new', 'old'])
+  assert.deepEqual(
+    store().runs.map((item) => item.id),
+    ['new', 'old'],
+  )
   assert.equal(store().loading, false)
   assert.equal(store().error, '')
 })
@@ -35,13 +69,21 @@ test('load 请求公司工作流与运行记录，按开始时间倒序', async 
 test('applyEvents 插入、替换和排序，不重复运行记录', () => {
   store().applyEvents([event(run('old')), event(run('new', { startedAt: '2026-10-02T00:00:00Z' }))])
   store().applyEvents([event(run('old', { status: 'waiting_approval', phase: 'enqueue', log: ['等待派发'] }))])
-  assert.deepEqual(store().runs.map((item) => item.id), ['new', 'old'])
+  assert.deepEqual(
+    store().runs.map((item) => item.id),
+    ['new', 'old'],
+  )
   assert.equal(store().runs[1].status, 'waiting_approval')
   assert.deepEqual(store().runs[1].log, ['等待派发'])
 })
 
 test('applyEvents 忽略无关、无公司与其他公司的事件', () => {
-  store().applyEvents([{ ...event(run()), companyId: 'company-b' }, { type: 'workflow:run', run: run() }, { ...event(run()), type: 'task:updated' }, { type: 'workflow:run', companyId: 'company-a' }])
+  store().applyEvents([
+    { ...event(run()), companyId: 'company-b' },
+    { type: 'workflow:run', run: run() },
+    { ...event(run()), type: 'task:updated' },
+    { type: 'workflow:run', companyId: 'company-a' },
+  ])
   assert.deepEqual(store().runs, [])
 })
 
@@ -122,7 +164,8 @@ test('remove 失败保留工作流', async () => {
 
 test('轮询期间的事件和删除不被旧响应覆盖', async () => {
   const responses: ((response: Response) => void)[] = []
-  globalThis.fetch = async (_path, init) => init?.method === 'DELETE' ? Response.json({ ok: true }) : new Promise((resolve) => responses.push(resolve))
+  globalThis.fetch = async (_path, init) =>
+    init?.method === 'DELETE' ? Response.json({ ok: true }) : new Promise((resolve) => responses.push(resolve))
   const pending = store().load()
   store().applyEvents([event(run('run', { phase: 'review', status: 'waiting_approval' }))])
   await store().remove('workflow')
@@ -135,7 +178,10 @@ test('轮询期间的事件和删除不被旧响应覆盖', async () => {
 
 test('运行 HTTP 响应不会覆盖请求期间更新的 WS 记录', async () => {
   let respond!: (response: Response) => void
-  globalThis.fetch = () => new Promise((resolve) => { respond = resolve })
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      respond = resolve
+    })
   const pending = store().run('workflow')
   const newer = run('run', { phase: 'enqueue', status: 'waiting_approval' })
   store().applyEvents([event(newer)])

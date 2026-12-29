@@ -5,13 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import {
-  BUNDLED_PLUGINS,
-  clonePluginRepo,
-  getBundledPlugin,
-  parsePluginGitSpec,
-  PluginStore,
-} from '../src/plugins/index.js'
+import { BUNDLED_PLUGINS, clonePluginRepo, getBundledPlugin, parsePluginGitSpec, PluginStore } from '../src/plugins/index.js'
 
 test('parsePluginGitSpec：支持 github 简写、HTTPS/SSH 与 #subdir，拦截非法协议与路径穿越，放行本机路径', () => {
   assert.equal(parsePluginGitSpec('F:\\roundtable\\my-plugin'), undefined)
@@ -70,7 +64,10 @@ test('clonePluginRepo：传递安全克隆参数、支持子目录并剥离 .git
     const args = capturedArgs[0]!
     assert.equal(args.includes('protocol.file.allow=never'), true)
     assert.equal(args.includes('core.symlinks=false'), true)
-    assert.equal(args.some((a) => a.startsWith('core.hooksPath=')), true)
+    assert.equal(
+      args.some((a) => a.startsWith('core.hooksPath=')),
+      true,
+    )
     assert.equal(args.includes('--'), true)
 
     const storeRoot = await mkdtemp(join(tmpdir(), 'rt-git-store-'))

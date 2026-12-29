@@ -10,11 +10,13 @@ test('overview：初始空公司返回零值；汇总待回答/待审阅任务�
   assert.deepEqual(empty.inbox, [])
 
   const templates = (await (await req(`${base}/templates`)).json()).templates as Array<{ id: string }>
-  const room = await (await json(`${base}/rooms`, 'POST', {
-    title: 'Q4 定价讨论',
-    topic: '年付折扣方案',
-    templateId: templates[0]!.id,
-  })).json()
+  const room = await (
+    await json(`${base}/rooms`, 'POST', {
+      title: 'Q4 定价讨论',
+      topic: '年付折扣方案',
+      templateId: templates[0]!.id,
+    })
+  ).json()
 
   const pausedRoom = await rt.data.updateRoom(room.id, (r) => ({ ...r, status: 'paused' }))
   const t0 = Date.parse(pausedRoom.updatedAt)

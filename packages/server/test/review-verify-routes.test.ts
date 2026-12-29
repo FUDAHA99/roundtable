@@ -13,11 +13,13 @@ test('review verify 路由：在任务隔离分支运行命令并返回通过/�
     await writeFile(join(wt, 'bad.mjs'), 'console.error("TS2322 type mismatch"); process.exit(1)\n', 'utf8')
 
     const templates = (await (await json(`${base}/templates`, 'GET')).json()).templates as Array<{ id: string }>
-    const room = await (await json(`${base}/rooms`, 'POST', {
-      title: '审阅验证测试房',
-      topic: '验证命令路由',
-      templateId: templates[0]!.id,
-    })).json()
+    const room = await (
+      await json(`${base}/rooms`, 'POST', {
+        title: '审阅验证测试房',
+        topic: '验证命令路由',
+        templateId: templates[0]!.id,
+      })
+    ).json()
 
     await rt.tasks.saveTask({
       id: 't-iso',

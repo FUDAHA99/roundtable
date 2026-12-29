@@ -78,7 +78,9 @@
   color: var(--text);
   font-size: var(--type-caption);
   font-weight: var(--weight-medium);
-  transition: background-color var(--motion-feedback) var(--ease), color var(--motion-feedback) var(--ease);
+  transition:
+    background-color var(--motion-feedback) var(--ease),
+    color var(--motion-feedback) var(--ease);
 }
 
 .templatePill:hover:not(:disabled) {
@@ -97,7 +99,10 @@
   font-size: var(--type-caption);
   font-weight: var(--weight-medium);
   text-decoration: none;
-  transition: border-color var(--motion-feedback) var(--ease), color var(--motion-feedback) var(--ease), background-color var(--motion-feedback) var(--ease);
+  transition:
+    border-color var(--motion-feedback) var(--ease),
+    color var(--motion-feedback) var(--ease),
+    background-color var(--motion-feedback) var(--ease);
 }
 
 .manageTplLink:hover {
@@ -213,8 +218,12 @@
   flex: none;
 }
 
-.zoneDotAmber { background: var(--accent); }
-.zoneDotGreen { background: var(--success); }
+.zoneDotAmber {
+  background: var(--accent);
+}
+.zoneDotGreen {
+  background: var(--success);
+}
 
 .zoneDivider,
 .zoneSub {
@@ -270,7 +279,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  transition: transform var(--motion-feedback) var(--ease), box-shadow var(--motion-feedback) var(--ease);
+  transition:
+    transform var(--motion-feedback) var(--ease),
+    box-shadow var(--motion-feedback) var(--ease);
 }
 
 .seatFigure:hover {
@@ -318,7 +329,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #FFFFFF;
+  color: #ffffff;
   font-size: 13px;
   font-weight: var(--weight-strong);
 }
@@ -357,7 +368,9 @@
   gap: 10px;
 }
 
-.zoneEmpty p { margin: 0; }
+.zoneEmpty p {
+  margin: 0;
+}
 
 /* 研发工位卡片栈 */
 .deskStack {
@@ -376,7 +389,9 @@
   align-items: center;
   gap: 10px;
   text-align: left;
-  transition: background-color var(--motion-feedback) var(--ease), outline-color var(--motion-feedback) var(--ease);
+  transition:
+    background-color var(--motion-feedback) var(--ease),
+    outline-color var(--motion-feedback) var(--ease);
 }
 
 .deskCard:hover:not(.deskCardIdle) {
@@ -413,12 +428,25 @@
   font-weight: var(--weight-strong);
 }
 
-.deskBadge { color: #FFFFFF; }
-.deskBadgeGreen { background: var(--success); }
-.deskBadgeBlue { background: var(--info); }
-.deskBadgeAmber { background: var(--accent); }
-.deskBadgeRed { background: var(--danger); }
-.deskBadgeIdle { background: var(--surface); color: var(--muted); }
+.deskBadge {
+  color: #ffffff;
+}
+.deskBadgeGreen {
+  background: var(--success);
+}
+.deskBadgeBlue {
+  background: var(--info);
+}
+.deskBadgeAmber {
+  background: var(--accent);
+}
+.deskBadgeRed {
+  background: var(--danger);
+}
+.deskBadgeIdle {
+  background: var(--surface);
+  color: var(--muted);
+}
 
 .deskMain {
   flex: 1;
@@ -524,9 +552,15 @@
   border-radius: 50%;
 }
 
-.laneDotBlue { background: var(--info); }
-.laneDotAmber { background: var(--accent); }
-.laneDotGreen { background: var(--success); }
+.laneDotBlue {
+  background: var(--info);
+}
+.laneDotAmber {
+  background: var(--accent);
+}
+.laneDotGreen {
+  background: var(--success);
+}
 
 .laneCount {
   padding: 0 7px;
@@ -574,7 +608,9 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  transition: transform var(--motion-feedback) var(--ease), box-shadow var(--motion-feedback) var(--ease);
+  transition:
+    transform var(--motion-feedback) var(--ease),
+    box-shadow var(--motion-feedback) var(--ease);
 }
 
 a.laneCard:hover {
@@ -653,7 +689,7 @@ a.laneCard:hover {
   border: 2px solid var(--surface);
   display: grid;
   place-items: center;
-  color: #FFFFFF;
+  color: #ffffff;
   font-size: 10px;
   font-weight: var(--weight-strong);
 }
@@ -709,9 +745,15 @@ a.laneCard:hover {
   font-weight: var(--weight-strong);
 }
 
-.deskTagBlue { color: var(--info); }
-.deskTagGreen { color: var(--success); }
-.deskTagRed { color: var(--danger); }
+.deskTagBlue {
+  color: var(--info);
+}
+.deskTagGreen {
+  color: var(--success);
+}
+.deskTagRed {
+  color: var(--danger);
+}
 
 .diffStatBadge {
   font-family: var(--font-mono);
@@ -757,7 +799,7 @@ a.laneCard:hover {
 
 .reviewBtnGreen {
   background: var(--success);
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .reviewBtnGreen:hover {
@@ -795,8 +837,14 @@ a.laneCard:hover {
   gap: 12px;
 }
 
-.archiveRow:last-child { border-bottom: 0; }
-.archiveRow:hover { background: var(--hover); border-radius: var(--radius-md); color: var(--text); }
+.archiveRow:last-child {
+  border-bottom: 0;
+}
+.archiveRow:hover {
+  background: var(--hover);
+  border-radius: var(--radius-md);
+  color: var(--text);
+}
 
 .archiveMain {
   min-width: 0;
@@ -912,31 +960,75 @@ a.laneCard:hover {
 }
 
 @keyframes haloPulse {
-  0%, 100% { transform: scale(1); opacity: 0.28; }
-  50% { transform: scale(1.18); opacity: 0.1; }
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.1;
+  }
 }
 
 @keyframes progressSlide {
-  0%, 100% { opacity: 0.72; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 @container (max-width: 880px) {
-  .studioGrid { grid-template-columns: minmax(0, 1fr); }
-  .lanesGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studioGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lanesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @container (max-width: 540px) {
-  .lanesGrid { grid-template-columns: minmax(0, 1fr); }
-  .headline { font-size: 17px; line-height: 24px; }
+  .lanesGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .headline {
+    font-size: 17px;
+    line-height: 24px;
+  }
 }
 
 @media (max-width: 640px) {
-  .page { padding: 14px 12px 24px; gap: 16px; }
-  .topActions { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: none; }
-  .topActions::-webkit-scrollbar { display: none; }
-  .topActions > * { flex: none; }
-  .seatsCanvas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .seatFigure { max-width: none; min-height: 78px; padding: 7px; }
-  .lanesGrid { grid-template-columns: minmax(0, 1fr); }
+  .page {
+    padding: 14px 12px 24px;
+    gap: 16px;
+  }
+  .topActions {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .topActions::-webkit-scrollbar {
+    display: none;
+  }
+  .topActions > * {
+    flex: none;
+  }
+  .seatsCanvas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .seatFigure {
+    max-width: none;
+    min-height: 78px;
+    padding: 7px;
+  }
+  .lanesGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

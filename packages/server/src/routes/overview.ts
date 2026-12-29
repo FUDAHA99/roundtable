@@ -1,21 +1,12 @@
 // 公司总控台聚合接口：单次请求返回待你拍板（Inbox）、进行中态势、近期决议，以及驱动虚拟办公室（studio）与四阶决策泳道（pipeline）的实时数据。
 import type { Hono } from 'hono'
+import type { CompanyOverview, OverviewInboxItem } from '@roundtable/core/contracts'
 import { summarizeRunEvents, type TaskLiveProgress } from '@roundtable/core/executor/progress'
 import type { Task } from '@roundtable/core/executor/types'
 import { listRoomExtracts } from '@roundtable/core/engine/session'
 import { COMPANY_PREFIX as P, rt, type CompanyEnv } from '../company-context.js'
 
-export type InboxItem = {
-  id: string
-  kind: 'task_input' | 'task_review' | 'bridge_approval' | 'workflow_approval' | 'room_paused'
-  title: string
-  subtitle: string
-  detail?: string
-  roomId?: string
-  roomTitle?: string
-  taskId?: string
-  updatedAt: string
-}
+export type InboxItem = OverviewInboxItem
 
 function preview(text: string | undefined, max = 120): string | undefined {
   if (!text) return undefined
@@ -193,9 +184,10 @@ export function registerOverviewRoutes(app: Hono<CompanyEnv>): void {
           id: `wf-run:${run.id}`,
           kind: 'workflow_approval',
           title: run.workflowName || '工作流运行',
-          subtitle: run.status === 'waiting_approval'
-            ? `工作流停在「${run.phase === 'review' ? '审阅门' : '派发门'}」等你确认`
-            : '工作流中的任务正在等待你回答问题',
+          subtitle:
+            run.status === 'waiting_approval'
+              ? `工作流停在「${run.phase === 'review' ? '审阅门' : '派发门'}」等你确认`
+              : '工作流中的任务正在等待你回答问题',
           roomId: run.roomId,
           roomTitle: rTitle,
           updatedAt: run.startedAt,
@@ -260,9 +252,7 @@ export function registerOverviewRoutes(app: Hono<CompanyEnv>): void {
       const shared = new Set<string>()
       for (const other of activeReviewEntries) {
         if (other.task.id === entry.task.id) continue
-        const sameWs = entry.workspacePath
-          ? other.workspacePath === entry.workspacePath
-          : other.task.roomId === entry.task.roomId
+        const sameWs = entry.workspacePath ? other.workspacePath === entry.workspacePath : other.task.roomId === entry.task.roomId
         if (!sameWs) continue
         for (const f of other.task.result?.changedFiles ?? []) {
           if (mySet.has(f)) shared.add(f)
@@ -278,7 +268,10 @@ export function registerOverviewRoutes(app: Hono<CompanyEnv>): void {
 
     const liveProgressMap = new Map<string, TaskLiveProgress>()
     const progressCandidates = allAgentTasks
-      .filter((e) => (e.task.status === 'running' || e.task.status === 'needs_input' || e.task.status === 'needs_review') && e.task.runs.length > 0)
+      .filter(
+        (e) =>
+          (e.task.status === 'running' || e.task.status === 'needs_input' || e.task.status === 'needs_review') && e.task.runs.length > 0,
+      )
       .slice(0, 8)
     await Promise.all(
       progressCandidates.map(async ({ task }) => {
@@ -295,7 +288,10 @@ export function registerOverviewRoutes(app: Hono<CompanyEnv>): void {
         entry.task.status === 'queued' && entry.task.dependsOn?.length
           ? entry.task.dependsOn
               .map((depId) => allTasksById.get(depId))
-              .filter((dep): dep is Task => dep !== undefined && dep.status !== 'needs_review' && dep.status !== 'merged' && dep.status !== 'done')
+              .filter(
+                (dep): dep is Task =>
+                  dep !== undefined && dep.status !== 'needs_review' && dep.status !== 'merged' && dep.status !== 'done',
+              )
               .map((dep) => dep.title)
           : []
       return {
@@ -333,7 +329,7 @@ export function registerOverviewRoutes(app: Hono<CompanyEnv>): void {
       .filter((d) => d.task.status === 'needs_review' || d.task.status === 'failed' || d.task.status === 'merged')
       .slice(0, 6)
 
-    return c.json({
+    const payload: CompanyOverview = {
       counts: {
         rooms: rooms.length,
         runningRooms: activeRooms.length,
@@ -357,6 +353,7 @@ export function registerOverviewRoutes(app: Hono<CompanyEnv>): void {
         coding: codingDesks,
         reviewing: reviewingDesks,
       },
-    })
+    }
+    return c.json(payload)
   })
 }

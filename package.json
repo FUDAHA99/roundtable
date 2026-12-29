@@ -8,19 +8,34 @@
   },
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["packages/*", "apps/*"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
+    "prepare": "node -e \"import('node:fs').then((f)=>f.existsSync('.git')&&import('./scripts/setup-git-hooks.mjs'))\"",
     "bridge": "tsx packages/core/src/cli.ts",
+    "lint": "eslint --max-warnings=0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --ws --if-present",
     "test": "npm test --ws --if-present",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
     "probe:llm": "node probes/9router-json.mjs",
     "probe:multica": "node probes/multica-spawn.mjs",
     "probe:qunica": "node probes/qunica-api.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.3",
     "tsx": "^4.20.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.79.0"
   }
 }

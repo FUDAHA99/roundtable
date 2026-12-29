@@ -1,20 +1,20 @@
 name: 功能建议 / Feature Request
 description: 提出关于 AI 圆桌协作、编码工位调度、MCP 或远程控场的新想法
-title: "[Feature] "
-labels: ["enhancement"]
+title: '[Feature] '
+labels: ['enhancement']
 body:
   - type: textarea
     id: problem
     attributes:
       label: 使用场景与痛点 / Problem or Use Case
-      placeholder: "你在一人公司或独立开发工作流中遇到了什么不便？"
+      placeholder: '你在一人公司或独立开发工作流中遇到了什么不便？'
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: 期望方案 / Proposed Solution
-      placeholder: "你希望 Roundtable 如何解决这个问题？"
+      placeholder: '你希望 Roundtable 如何解决这个问题？'
     validations:
       required: true
   - type: textarea

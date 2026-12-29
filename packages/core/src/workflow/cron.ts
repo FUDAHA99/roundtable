@@ -1,6 +1,14 @@
 // 极简 cron（5 段：分 时 日 月 周），支持 *、a-b、*/n、a-b/n、逗号列表，周 0–7（0 和 7 都是周日）。
 // 时区用 Intl 换算：给定时区里"下一个匹配的分钟"。错过的不补：调度器只在应用运行时比对 nextRunAt。
-export type CronSpec = { minute: Set<number>; hour: Set<number>; dom: Set<number>; month: Set<number>; dow: Set<number>; domStar: boolean; dowStar: boolean }
+export type CronSpec = {
+  minute: Set<number>
+  hour: Set<number>
+  dom: Set<number>
+  month: Set<number>
+  dow: Set<number>
+  domStar: boolean
+  dowStar: boolean
+}
 
 function parseField(field: string, min: number, max: number, name: string): { set: Set<number>; star: boolean } {
   const set = new Set<number>()
@@ -52,7 +60,16 @@ const formatters = new Map<string, Intl.DateTimeFormat>()
 function formatter(timeZone: string): Intl.DateTimeFormat {
   let f = formatters.get(timeZone)
   if (!f) {
-    f = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', weekday: 'short' })
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      weekday: 'short',
+    })
     formatters.set(timeZone, f)
   }
   return f
@@ -63,7 +80,13 @@ const DOW: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fr
 export function localParts(at: Date, timeZone: string): LocalParts {
   const parts = formatter(timeZone).formatToParts(at)
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
-  return { minute: Number(get('minute')), hour: Number(get('hour')), dom: Number(get('day')), month: Number(get('month')), dow: DOW[get('weekday')] ?? 0 }
+  return {
+    minute: Number(get('minute')),
+    hour: Number(get('hour')),
+    dom: Number(get('day')),
+    month: Number(get('month')),
+    dow: DOW[get('weekday')] ?? 0,
+  }
 }
 
 function matches(spec: CronSpec, p: LocalParts): boolean {

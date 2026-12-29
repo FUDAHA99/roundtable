@@ -2,11 +2,7 @@
 import { zValidator } from '@hono/zod-validator'
 import type { Hono } from 'hono'
 import { z } from 'zod'
-import {
-  formatWorkspaceAttachments,
-  listWorkspaceFiles,
-  WorkspaceFileError,
-} from '@roundtable/core/store/workspace-files'
+import { formatWorkspaceAttachments, listWorkspaceFiles, WorkspaceFileError } from '@roundtable/core/store/workspace-files'
 import { COMPANY_PREFIX as P, rt, type CompanyEnv } from '../company-context.js'
 import { ApiError } from '../errors.js'
 
@@ -26,10 +22,7 @@ const AttachFilesBody = z.object({
   note: z.string().max(4000).optional(),
 })
 
-export function registerWorkspaceFileRoutes(
-  app: Hono<CompanyEnv>,
-  deps: { llmReady?: () => Promise<boolean> } = {},
-): void {
+export function registerWorkspaceFileRoutes(app: Hono<CompanyEnv>, deps: { llmReady?: () => Promise<boolean> } = {}): void {
   const llmReady = async () => (deps.llmReady ? deps.llmReady() : true)
 
   app.get(

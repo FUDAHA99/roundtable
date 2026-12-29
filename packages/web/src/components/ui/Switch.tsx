@@ -6,8 +6,20 @@ export type SwitchProps = Omit<ComponentPropsWithRef<'input'>, 'type' | 'role' |
 export function Switch({ label, checked, defaultChecked = false, onChange, className = '', ...props }: SwitchProps) {
   const [internal, setInternal] = useState(defaultChecked)
   const selected = checked ?? internal
-  return <label className={`${styles.label} ${className}`}>
-    <input {...props} type="checkbox" role="switch" checked={selected} aria-checked={selected} onChange={(event) => { setInternal(event.currentTarget.checked); onChange?.(event) }} />
-    <span>{label}</span>
-  </label>
+  return (
+    <label className={`${styles.label} ${className}`}>
+      <input
+        {...props}
+        type="checkbox"
+        role="switch"
+        checked={selected}
+        aria-checked={selected}
+        onChange={(event) => {
+          setInternal(event.currentTarget.checked)
+          onChange?.(event)
+        }}
+      />
+      <span>{label}</span>
+    </label>
+  )
 }

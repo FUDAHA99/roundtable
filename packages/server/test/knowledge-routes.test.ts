@@ -8,7 +8,8 @@ import { companyApp } from './helpers/company-app.js'
 const DOC = '# 登录\n\n## 超时\n登录接口在弱网下超时是因为网关等待上游 30 秒。\n\n# 支付\n\n## 回调\n支付回调要做幂等。'
 
 test('知识库接口：来源 CRUD、后台索引、检索、状态、取块、事件带 companyId；内置来源不可删；旧公司看不到', async () => {
-  const fetchImpl = (async () => new Response('<h1>发布流程</h1><p>发布前跑全部测试。</p>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
+  const fetchImpl = (async () =>
+    new Response('<h1>发布流程</h1><p>发布前跑全部测试。</p>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
   const { req, json, base, rt, emitted, cid } = await companyApp({ fetchImpl })
 
   const initial = await (await req(`${base}/knowledge/sources`)).json()
@@ -45,7 +46,9 @@ test('知识库接口：来源 CRUD、后台索引、检索、状态、取块、
   const folder = await mkdtemp(join(tmpdir(), 'rt-kb-route-'))
   await writeFile(join(folder, 'guide.md'), '# 指南\n\n先装 Node。')
   const f = await (await json(`${base}/knowledge/sources`, 'POST', { kind: 'folder', name: '文档', folder: { path: folder } })).json()
-  const u = await (await json(`${base}/knowledge/sources`, 'POST', { kind: 'url', name: '发布页', url: { href: 'https://example.test/release' } })).json()
+  const u = await (
+    await json(`${base}/knowledge/sources`, 'POST', { kind: 'url', name: '发布页', url: { href: 'https://example.test/release' } })
+  ).json()
   await rt.knowledge.idle()
   assert.equal((await (await req(`${base}/knowledge/sources/${f.id}`)).json()).chunkCount, 1)
   assert.ok((await (await req(`${base}/knowledge/sources/${u.id}`)).json()).url.fetchedAt)
@@ -73,7 +76,11 @@ test('知识库接口：来源 CRUD、后台索引、检索、状态、取块、
   const events = emitted.filter((e) => e.type === 'knowledge:source')
   assert.ok(events.length >= 4)
   assert.ok(events.every((e) => e.companyId === cid && e.roomId === undefined))
-  assert.ok(events.some((e) => (e.source as { id: string; deleted?: boolean }).id === src.id && (e.source as { deleted?: boolean }).deleted === true))
+  assert.ok(
+    events.some(
+      (e) => (e.source as { id: string; deleted?: boolean }).id === src.id && (e.source as { deleted?: boolean }).deleted === true,
+    ),
+  )
 
   const other = await (await json('/api/companies', 'POST', { name: '别家' })).json()
   const otherSources = await (await req(`/api/companies/${other.id}/knowledge/sources`)).json()

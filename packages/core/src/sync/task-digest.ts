@@ -57,13 +57,17 @@ export function renderTaskDigest(tasks: Task[], opts: TaskDigestOpts): string {
     lines.push(`### ${t.title}`)
     lines.push(`- 状态：${STATUS_LABEL[t.status]}${t.executor === 'human' ? '' : `（${owner(t)}）`}`)
     if (t.result?.summary) lines.push(`- 结果：${oneLine(t.result.summary, SUMMARY_MAX)}`)
-    if (t.result && t.result.diffStat.files > 0) lines.push(`- 改动：${t.result.diffStat.files} 个文件，+${t.result.diffStat.insertions}/-${t.result.diffStat.deletions}`)
+    if (t.result && t.result.diffStat.files > 0)
+      lines.push(`- 改动：${t.result.diffStat.files} 个文件，+${t.result.diffStat.insertions}/-${t.result.diffStat.deletions}`)
     if (t.result?.error) lines.push(`- 原因：${oneLine(t.result.error, SUMMARY_MAX)}`)
     if (t.mergeSha) lines.push(`- 已合并到主分支（${t.mergeSha.slice(0, 8)}）`)
     lines.push('')
   }
   if (unchanged.length > 0 && changed.length > 0) {
-    lines.push(`其余 ${unchanged.length} 个任务无变化：${unchanged.map((t) => `${oneLine(t.title, 30)}（${STATUS_LABEL[t.status]}）`).join('、')}`, '')
+    lines.push(
+      `其余 ${unchanged.length} 个任务无变化：${unchanged.map((t) => `${oneLine(t.title, 30)}（${STATUS_LABEL[t.status]}）`).join('、')}`,
+      '',
+    )
   }
   lines.push('—— Roundtable 自动汇总，只播报上次摘要之后的变化')
   return lines.join('\n')

@@ -28,12 +28,17 @@ export function parseControlBindCommand(text: string, opts: { gluedMention?: boo
   const withoutMention = opts.gluedMention
     ? normalized.replace(/^[@＠][^\s@＠]+?(?=(?:绑定控场|控场绑定|\/control|\/bind_control)|\s)/iu, '').trim()
     : normalized.replace(/^(?:[@＠][^\s@＠，、：:,;；]+\s*)+/u, '').trim()
-  const m = withoutMention.match(/^\/?(?:绑定控场|控场绑定|control(?:@[A-Za-z0-9_]{3,64})?|bind_control(?:@[A-Za-z0-9_]{3,64})?)[\s:：,，、]*(\d{6})[\s。！!.]*$/iu)
+  const m = withoutMention.match(
+    /^\/?(?:绑定控场|控场绑定|control(?:@[A-Za-z0-9_]{3,64})?|bind_control(?:@[A-Za-z0-9_]{3,64})?)[\s:：,，、]*(\d{6})[\s。！!.]*$/iu,
+  )
   return m?.[1]
 }
 
 function normalizeRef(raw: string): string {
-  return raw.replace(/^[#＃]/, '').trim().toUpperCase()
+  return raw
+    .replace(/^[#＃]/, '')
+    .trim()
+    .toUpperCase()
 }
 
 /**
@@ -72,7 +77,14 @@ export function parseControlCommand(raw: string): ControlCommand | undefined {
     const arg = dispatchMatch[1]!.trim()
     if (/^(?:全部|所有|all)$/iu.test(arg)) return { kind: 'dispatch', selection: 'all' }
     if (/^\d+(?:\s*[,、\s]\s*\d+)*$/.test(arg)) {
-      const nums = [...new Set(arg.split(/[,、\s]+/).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1))]
+      const nums = [
+        ...new Set(
+          arg
+            .split(/[,、\s]+/)
+            .map((n) => Number(n))
+            .filter((n) => Number.isInteger(n) && n >= 1),
+        ),
+      ]
       if (nums.length > 0) return { kind: 'dispatch', selection: nums }
     }
     return undefined
@@ -209,9 +221,7 @@ export class RemoteController {
     return [
       `【工位待你审阅 · #${code}】${task.title}${statText}${roomLabel}`,
       ...(task.result?.summary ? [task.result.summary.trim().slice(0, 200)] : []),
-      task.policy === 'full'
-        ? '该任务为全权限档，请回到桌面或网页端审阅代码后合并。'
-        : `回复指令：合并 #${code}  或  丢弃 #${code}`,
+      task.policy === 'full' ? '该任务为全权限档，请回到桌面或网页端审阅代码后合并。' : `回复指令：合并 #${code}  或  丢弃 #${code}`,
     ].join('\n')
   }
 
@@ -327,9 +337,10 @@ export class RemoteController {
       existingTasks.filter((t) => t.sessionId === latest.sessionId && t.sourceItemId).map((t) => t.sourceItemId!),
     )
 
-    const items = selection === 'all'
-      ? latest.action_items
-      : selection.map((idx) => latest.action_items[idx - 1]).filter((x): x is NonNullable<typeof x> => Boolean(x))
+    const items =
+      selection === 'all'
+        ? latest.action_items
+        : selection.map((idx) => latest.action_items[idx - 1]).filter((x): x is NonNullable<typeof x> => Boolean(x))
 
     if (items.length === 0) {
       return `序号超出范围：最新一轮共有 ${latest.action_items.length} 条行动项（1–${latest.action_items.length}）。`
@@ -339,7 +350,7 @@ export class RemoteController {
     if (freshItems.length === 0) return '所选行动项此前已经全部派发过了。'
 
     const personas = new Map((await this.deps.data.listPersonas()).map((p) => [p.id, p]))
-    const fallbackExec = room.workspace ? ((await this.deps.defaultExecutor?.()) || 'claude') : 'human'
+    const fallbackExec = room.workspace ? (await this.deps.defaultExecutor?.()) || 'claude' : 'human'
     const drafts: TaskDraft[] = freshItems.map((item) => {
       const personaExec = item.ownerPersonaId ? personas.get(item.ownerPersonaId)?.defaultExecutor : undefined
       const executor = !room.workspace ? 'human' : (personaExec ?? fallbackExec)
@@ -401,7 +412,10 @@ export class RemoteController {
     if (!room) return '任务所属房间已不存在。'
     const discarded = await discardTask(task, room, { tasks: this.deps.tasks, now: this.deps.now })
     this.deps.onTaskChanged?.(room.id, discarded)
-    await this.appendAudit(room.id, `（通过${via}丢弃了任务 #${code}「${task.title}」${discarded.discardTag ? `，保留标签 ${discarded.discardTag}` : ''}）`)
+    await this.appendAudit(
+      room.id,
+      `（通过${via}丢弃了任务 #${code}「${task.title}」${discarded.discardTag ? `，保留标签 ${discarded.discardTag}` : ''}）`,
+    )
     return `✓ 已丢弃 #${code}「${task.title}」${discarded.discardTag ? `（保留标签：${discarded.discardTag}）` : ''}。`
   }
 

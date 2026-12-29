@@ -41,7 +41,10 @@ test('listWorkspaceFiles & formatWorkspaceAttachments：安全扫描、动态围
     assert.deepEqual(paths, ['.env.example', 'README.md', 'raw.dat', 'src/index.ts'].sort())
 
     const filtered = await listWorkspaceFiles(root, { query: 'index' })
-    assert.deepEqual(filtered.map((f) => f.path), ['src/index.ts'])
+    assert.deepEqual(
+      filtered.map((f) => f.path),
+      ['src/index.ts'],
+    )
 
     const ok = await formatWorkspaceAttachments(root, ['src/index.ts', 'README.md'], {
       note: '请评审入口与文档',

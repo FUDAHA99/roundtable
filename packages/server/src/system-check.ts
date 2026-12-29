@@ -35,7 +35,13 @@ function defaultGitVersion(): Promise<string> {
 
 /** `git version 2.44.0.windows.1` → `2.44.0` */
 export function parseGitVersion(output: string): string | undefined {
-  return output.match(/(\d+)\.(\d+)(?:\.(\d+))?/)?.slice(1).filter((p) => p !== undefined).join('.') || undefined
+  return (
+    output
+      .match(/(\d+)\.(\d+)(?:\.(\d+))?/)
+      ?.slice(1)
+      .filter((p) => p !== undefined)
+      .join('.') || undefined
+  )
 }
 
 export function supportsMergeTree(version: string | undefined): boolean {
@@ -65,7 +71,11 @@ export async function runSystemCheck(dataDir: string, deps: SystemCheckDeps = {}
   } catch (e) {
     dir.error = (e as Error).message
   } finally {
-    await rm(probe, { force: true }).catch(() => undefined)
+    try {
+      await rm(probe, { force: true })
+    } catch {
+      // 探测文件若根本未能创建则无需清理
+    }
   }
 
   return { platform: process.platform, arch: process.arch, node: process.version, git, dataDir: dir }

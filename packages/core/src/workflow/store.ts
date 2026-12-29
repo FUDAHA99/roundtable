@@ -5,7 +5,16 @@ import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { writeAtomic } from '../store.js'
-import { WorkflowPresetSchema, WorkflowRunSchema, WorkflowSchema, WorkflowStepsSchema, WorkflowTriggerSchema, type Workflow, type WorkflowRun, type WorkflowTrigger } from './types.js'
+import {
+  WorkflowPresetSchema,
+  WorkflowRunSchema,
+  WorkflowSchema,
+  WorkflowStepsSchema,
+  WorkflowTriggerSchema,
+  type Workflow,
+  type WorkflowRun,
+  type WorkflowTrigger,
+} from './types.js'
 import { generateWebhookToken } from './webhook.js'
 
 export const WorkflowPatchSchema = z.object({
@@ -121,7 +130,15 @@ export class WorkflowStore {
     if (!r.success) throw new WorkflowError('invalid_input', z.prettifyError(r.error))
     const defined = Object.fromEntries(Object.entries(r.data).filter(([, v]) => v !== undefined))
     const trigger = r.data.trigger ? this.ensureWebhookToken(r.data.trigger, cur.trigger) : cur.trigger
-    return this.save({ ...cur, ...defined, trigger, id: cur.id, companyId: cur.companyId, createdAt: cur.createdAt, updatedAt: this.now().toISOString() })
+    return this.save({
+      ...cur,
+      ...defined,
+      trigger,
+      id: cur.id,
+      companyId: cur.companyId,
+      createdAt: cur.createdAt,
+      updatedAt: this.now().toISOString(),
+    })
   }
 
   /** 轮换 Webhook 令牌；仅对 trigger.kind === 'webhook' 的工作流生效 */
@@ -179,7 +196,13 @@ export class WorkflowStore {
       await writeAtomic(join(this.runsDir(), `${parsed.id}.json`), JSON.stringify(parsed, null, 2) + '\n')
       return parsed
     })
-    this.chains.set(key, next.catch(() => undefined))
+    this.chains.set(
+      key,
+      next.then(
+        () => undefined,
+        () => undefined,
+      ),
+    )
     return next
   }
 

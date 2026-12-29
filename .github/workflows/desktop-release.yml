@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: '可选：将构建出的安装包上传到指定的已存在 Release 标签（如 v0.9.0）'
+        description: '可选：将构建出的安装包上传到指定的已存在 Release 标签（如 v1.3.0）'
         required: false
         default: ''
 
@@ -15,7 +15,13 @@ permissions:
   contents: write
 
 jobs:
+  verify:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:

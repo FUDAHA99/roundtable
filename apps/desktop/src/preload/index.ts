@@ -5,18 +5,15 @@ contextBridge.exposeInMainWorld('roundtableDesktop', {
   shell: 'electron',
   platform: process.platform,
   version: process.env.npm_package_version ?? '',
-  pickDirectory: (defaultPath?: string): Promise<string | null> =>
-    ipcRenderer.invoke('roundtable:pick-directory', defaultPath),
+  pickDirectory: (defaultPath?: string): Promise<string | null> => ipcRenderer.invoke('roundtable:pick-directory', defaultPath),
   syncTitleBarTheme: (dark: boolean): void => {
     ipcRenderer.send('roundtable:titlebar-theme', Boolean(dark))
   },
   minimizeWindow: (): void => {
     ipcRenderer.send('roundtable:window-minimize')
   },
-  toggleMaximizeWindow: (): Promise<boolean> =>
-    ipcRenderer.invoke('roundtable:window-toggle-maximize'),
-  isWindowMaximized: (): Promise<boolean> =>
-    ipcRenderer.invoke('roundtable:window-is-maximized'),
+  toggleMaximizeWindow: (): Promise<boolean> => ipcRenderer.invoke('roundtable:window-toggle-maximize'),
+  isWindowMaximized: (): Promise<boolean> => ipcRenderer.invoke('roundtable:window-is-maximized'),
   closeWindow: (): void => {
     ipcRenderer.send('roundtable:window-close')
   },

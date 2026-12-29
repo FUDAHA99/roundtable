@@ -16,7 +16,13 @@ export type RoomTasks = {
   extractError: string
 }
 export const emptyRoomTasks: RoomTasks = {
-  sessions: [], tasks: [], eventsByRun: {}, extracting: false, loading: false, error: '', extractError: '',
+  sessions: [],
+  tasks: [],
+  eventsByRun: {},
+  extracting: false,
+  loading: false,
+  error: '',
+  extractError: '',
 }
 type TaskAction = 'cancel' | 'retry' | 'done' | 'continue'
 type TasksState = {
@@ -62,10 +68,13 @@ export const useTasksStore = create<TasksState>((set, get) => {
   }
   const extractRevisions = new Map<string, number>()
   const revision = (roomId: string) => extractRevisions.get(roomId) ?? 0
-  const advanceExtract = (roomId: string) => { extractRevisions.set(roomId, revision(roomId) + 1) }
-  const updateRoom = (roomId: string, change: (room: RoomTasks) => RoomTasks) => set((state) => ({
-    rooms: { ...state.rooms, [roomId]: change(state.rooms[roomId] ?? emptyRoomTasks) },
-  }))
+  const advanceExtract = (roomId: string) => {
+    extractRevisions.set(roomId, revision(roomId) + 1)
+  }
+  const updateRoom = (roomId: string, change: (room: RoomTasks) => RoomTasks) =>
+    set((state) => ({
+      rooms: { ...state.rooms, [roomId]: change(state.rooms[roomId] ?? emptyRoomTasks) },
+    }))
   // HTTP 操作期间若已收到更新的 WS 状态，保留它，避免同毫秒时间戳造成回退。
   const acceptResponse = (task: Task, before: Task | undefined) => {
     const current = get().rooms[task.roomId]?.tasks.find((item) => item.id === task.id)
@@ -76,7 +85,9 @@ export const useTasksStore = create<TasksState>((set, get) => {
   return {
     reset() {
       ++generation
-      requests.clear(); diffRequests.clear(); extractRevisions.clear()
+      requests.clear()
+      diffRequests.clear()
+      extractRevisions.clear()
       set({ rooms: {}, reviewDiff: {} })
     },
     rooms: {},
@@ -94,7 +105,10 @@ export const useTasksStore = create<TasksState>((set, get) => {
     async reviewAction(task, action) {
       const started = generation
       const before = get().rooms[task.roomId]?.tasks.find((item) => item.id === task.id)
-      const result = await api<{ task: Task; sha?: string; note?: string }>(`${companyPath()}/tasks/${encodeURIComponent(task.id)}/${action}`, { method: 'POST' })
+      const result = await api<{ task: Task; sha?: string; note?: string }>(
+        `${companyPath()}/tasks/${encodeURIComponent(task.id)}/${action}`,
+        { method: 'POST' },
+      )
       if (started === generation) acceptResponse(result.task, before)
       return result
     },
@@ -125,7 +139,10 @@ export const useTasksStore = create<TasksState>((set, get) => {
           return {
             ...room,
             sessions: [...sessionsById.values()].sort((a, b) => b.extracted_at.localeCompare(a.extracted_at)),
-            tasks: mergeTasks(room.tasks, tasks.tasks.filter((task) => !changed.has(task.id))),
+            tasks: mergeTasks(
+              room.tasks,
+              tasks.tasks.filter((task) => !changed.has(task.id)),
+            ),
             extracting: revision(roomId) === extractRevision ? sessions.extracting : room.extracting,
             loading: false,
             error: '',
@@ -137,11 +154,14 @@ export const useTasksStore = create<TasksState>((set, get) => {
           const previous = before.tasks.find((item) => item.id === task.id)
           if (!previous || task.updatedAt !== previous.updatedAt || task.status !== previous.status) invalidateDiff(task.id)
         }
-        await Promise.all(room.tasks.flatMap((task) => task.runs
-          .filter((runId) => room.eventsByRun[runId] !== undefined)
-          .map((runId) => get().loadEvents(roomId, task.id, runId))))
+        await Promise.all(
+          room.tasks.flatMap((task) =>
+            task.runs.filter((runId) => room.eventsByRun[runId] !== undefined).map((runId) => get().loadEvents(roomId, task.id, runId)),
+          ),
+        )
       } catch (error) {
-        if (started === generation && requests.get(roomId) === request) updateRoom(roomId, (room) => ({ ...room, loading: false, error: describeError(error) }))
+        if (started === generation && requests.get(roomId) === request)
+          updateRoom(roomId, (room) => ({ ...room, loading: false, error: describeError(error) }))
       }
     },
     applyEvents(events) {
@@ -158,13 +178,22 @@ export const useTasksStore = create<TasksState>((set, get) => {
             const extract = event.extract as RoomExtract
             if (extract.roomId !== roomId) continue
             advanceExtract(roomId)
-            next = { ...room, sessions: [extract, ...room.sessions.filter((item) => item.sessionId !== extract.sessionId)], extracting: false, extractError: '' }
+            next = {
+              ...room,
+              sessions: [extract, ...room.sessions.filter((item) => item.sessionId !== extract.sessionId)],
+              extracting: false,
+              extractError: '',
+            }
           } else if (event.type === 'session:extract_failed') {
             advanceExtract(roomId)
             next = { ...room, extracting: false, extractError: typeof event.error === 'string' ? event.error : '行动项提取失败，请重试。' }
           } else if (event.type === 'engine:status' && typeof event.status === 'string') {
             advanceExtract(roomId)
-            next = { ...room, extracting: event.status === 'extracting', extractError: event.status === 'extracting' ? '' : room.extractError }
+            next = {
+              ...room,
+              extracting: event.status === 'extracting',
+              extractError: event.status === 'extracting' ? '' : room.extractError,
+            }
           } else if (event.type === 'task:status' && event.task) {
             const task = event.task as Task
             if (task.roomId !== roomId) continue
@@ -176,7 +205,13 @@ export const useTasksStore = create<TasksState>((set, get) => {
             next = { ...room, tasks: mergeTasks(room.tasks, [task]) }
             if (!task.inPlace && task.worktreePath) workspaceFixes.set(roomId, task.worktreePath)
           } else if (event.type === 'task:event' && typeof event.runId === 'string' && event.event) {
-            next = { ...room, eventsByRun: { ...room.eventsByRun, [event.runId]: mergeEvents(room.eventsByRun[event.runId] ?? [], [event.event as RunEvent]) } }
+            next = {
+              ...room,
+              eventsByRun: {
+                ...room.eventsByRun,
+                [event.runId]: mergeEvents(room.eventsByRun[event.runId] ?? [], [event.event as RunEvent]),
+              },
+            }
           }
           if (next !== room) rooms = { ...rooms, [roomId]: next }
         }
@@ -199,9 +234,14 @@ export const useTasksStore = create<TasksState>((set, get) => {
     },
     async loadEvents(roomId, taskId, runId) {
       const started = generation
-      const { events } = await api<{ run: Run; events: RunEvent[] }>(`${companyPath()}/tasks/${encodeURIComponent(taskId)}/runs/${encodeURIComponent(runId)}/events?afterSeq=0`)
+      const { events } = await api<{ run: Run; events: RunEvent[] }>(
+        `${companyPath()}/tasks/${encodeURIComponent(taskId)}/runs/${encodeURIComponent(runId)}/events?afterSeq=0`,
+      )
       if (started !== generation) return
-      updateRoom(roomId, (room) => ({ ...room, eventsByRun: { ...room.eventsByRun, [runId]: mergeEvents(room.eventsByRun[runId] ?? [], events) } }))
+      updateRoom(roomId, (room) => ({
+        ...room,
+        eventsByRun: { ...room.eventsByRun, [runId]: mergeEvents(room.eventsByRun[runId] ?? [], events) },
+      }))
     },
     async requestExtract(roomId, turnId) {
       const started = generation
@@ -211,7 +251,8 @@ export const useTasksStore = create<TasksState>((set, get) => {
       try {
         await api(`${roomPath(roomId)}/extract`, { method: 'POST', body: JSON.stringify({ turnId }) })
       } catch (error) {
-        if (started === generation && revision(roomId) === extractRevision) updateRoom(roomId, (room) => ({ ...room, extracting: false, extractError: describeError(error) }))
+        if (started === generation && revision(roomId) === extractRevision)
+          updateRoom(roomId, (room) => ({ ...room, extracting: false, extractError: describeError(error) }))
         throw error
       }
     },
@@ -226,7 +267,8 @@ export const useTasksStore = create<TasksState>((set, get) => {
       const started = generation
       const before = get().rooms[task.roomId]?.tasks.find((item) => item.id === task.id)
       const updated = await api<Task>(`${companyPath()}/tasks/${encodeURIComponent(task.id)}/answer`, {
-        method: 'POST', body: JSON.stringify({ answer }),
+        method: 'POST',
+        body: JSON.stringify({ answer }),
       })
       if (started === generation) acceptResponse(updated, before)
       return updated
@@ -235,7 +277,8 @@ export const useTasksStore = create<TasksState>((set, get) => {
       const started = generation
       const before = get().rooms[task.roomId]?.tasks.find((item) => item.id === task.id)
       const updated = await api<Task>(`${companyPath()}/tasks/${encodeURIComponent(task.id)}/${action}`, {
-        method: 'POST', ...(action === 'continue' ? { body: JSON.stringify({ instruction }) } : {}),
+        method: 'POST',
+        ...(action === 'continue' ? { body: JSON.stringify({ instruction }) } : {}),
       })
       if (started === generation) acceptResponse(updated, before)
       return updated

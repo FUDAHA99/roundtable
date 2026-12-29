@@ -106,15 +106,22 @@ export function NewRoomDialog({
     try {
       if (!room) {
         if (!title.trim()) throw new Error('请填写房间标题')
-        if (!roster.personaIds.length) { setRosterOpen(true); throw new Error('请至少选择一个岗位') }
-        room = await api<Room>(`${companyPath()}/rooms`, { method: 'POST', body: JSON.stringify({ title: title.trim(), topic, ...roster }) })
+        if (!roster.personaIds.length) {
+          setRosterOpen(true)
+          throw new Error('请至少选择一个岗位')
+        }
+        room = await api<Room>(`${companyPath()}/rooms`, {
+          method: 'POST',
+          body: JSON.stringify({ title: title.trim(), topic, ...roster }),
+        })
         if (companyId !== useCompanyStore.getState().currentId) return
         setCreated(room)
         useRoundtableStore.getState().upsertRoom(room)
       }
       if (path.trim()) {
         const result = await api<{ workspace: Room['workspace'] }>(`${companyPath()}/rooms/${room.id}/workspace`, {
-          method: 'POST', body: JSON.stringify({ path: path.trim() }),
+          method: 'POST',
+          body: JSON.stringify({ path: path.trim() }),
         })
         if (companyId !== useCompanyStore.getState().currentId) return
         room = { ...room, workspace: result.workspace, updatedAt: new Date().toISOString() }
@@ -123,19 +130,41 @@ export function NewRoomDialog({
       onCreated(room)
     } catch (cause) {
       setError(`${room ? '房间已创建，工作区绑定失败；请修改路径重试或留空进入。' : ''}${describeError(cause)}`)
-    } finally { setBusy(false) }
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <Dialog open title="新建房间" initialFocusRef={titleRef} onClose={() => { if (!busy) onClose() }}>
+    <Dialog
+      open
+      title="新建房间"
+      initialFocusRef={titleRef}
+      onClose={() => {
+        if (!busy) onClose()
+      }}
+    >
       <form className={styles.dialogForm} onSubmit={(event) => void submit(event)}>
         <div className={styles.formBody}>
           <fieldset className={styles.fields} disabled={busy || !!created}>
             <Field label="标题" required>
-              <Input ref={titleRef} name="title" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="这次会议叫什么？" />
+              <Input
+                ref={titleRef}
+                name="title"
+                required
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="这次会议叫什么？"
+              />
             </Field>
             <Field label="议题">
-              <Textarea name="topic" rows={3} value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="希望大家讨论、决定什么？" />
+              <Textarea
+                name="topic"
+                rows={3}
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+                placeholder="希望大家讨论、决定什么？"
+              />
             </Field>
             <Field
               label={
@@ -151,7 +180,8 @@ export function NewRoomDialog({
                 <option value="">自行选择阵容</option>
                 {templates.map((template) => (
                   <option key={template.id} value={template.id}>
-                    {template.name}{template.builtin ? '' : '（自定义）'}
+                    {template.name}
+                    {template.builtin ? '' : '（自定义）'}
                   </option>
                 ))}
               </Select>
@@ -173,7 +203,9 @@ export function NewRoomDialog({
                     checked={roster.personaIds.includes(persona.id)}
                     onChange={(event) => {
                       setTplNotice('')
-                      const personaIds = event.target.checked ? [...roster.personaIds, persona.id] : roster.personaIds.filter((id) => id !== persona.id)
+                      const personaIds = event.target.checked
+                        ? [...roster.personaIds, persona.id]
+                        : roster.personaIds.filter((id) => id !== persona.id)
                       setRoster({
                         ...roster,
                         personaIds,
@@ -214,11 +246,18 @@ export function NewRoomDialog({
               <div className={styles.grid}>
                 {(['moderatorPersonaId', 'deciderPersonaId'] as const).map((key) => (
                   <Field key={key} label={key === 'moderatorPersonaId' ? '主持人' : '拍板人'}>
-                    <Select value={roster[key] ?? ''} onChange={(event) => setRoster({ ...roster, [key]: event.target.value || undefined })}>
+                    <Select
+                      value={roster[key] ?? ''}
+                      onChange={(event) => setRoster({ ...roster, [key]: event.target.value || undefined })}
+                    >
                       <option value="">未指定</option>
-                      {personas.filter((persona) => roster.personaIds.includes(persona.id)).map((persona) => (
-                        <option key={persona.id} value={persona.id}>{persona.name} · {persona.title}</option>
-                      ))}
+                      {personas
+                        .filter((persona) => roster.personaIds.includes(persona.id))
+                        .map((persona) => (
+                          <option key={persona.id} value={persona.id}>
+                            {persona.name} · {persona.title}
+                          </option>
+                        ))}
                     </Select>
                   </Field>
                 ))}
@@ -228,7 +267,10 @@ export function NewRoomDialog({
                 <div className={styles.saveTplBar}>
                   <Input
                     value={newTplName}
-                    onChange={(e) => { setNewTplName(e.target.value); setTplNotice('') }}
+                    onChange={(e) => {
+                      setNewTplName(e.target.value)
+                      setTplNotice('')
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
@@ -249,7 +291,11 @@ export function NewRoomDialog({
                   </Button>
                 </div>
               )}
-              {tplNotice && <p className={styles.tplNotice} role="status">{tplNotice}</p>}
+              {tplNotice && (
+                <p className={styles.tplNotice} role="status">
+                  {tplNotice}
+                </p>
+              )}
             </details>
 
             <Field label="讨论模式">
@@ -261,13 +307,15 @@ export function NewRoomDialog({
             <details className={styles.budget}>
               <summary>预算 · {roster.mode === 'moderator' ? `最多 ${roster.budget.maxSteps} 步` : `${roster.budget.rounds} 轮`}</summary>
               <div className={styles.grid}>
-                {([
-                  { key: 'maxSteps', label: '最多步数', min: 1, max: 500 },
-                  { key: 'maxStepsPerPersona', label: '每岗最多发言次数', min: 1, max: 100 },
-                  { key: 'rounds', label: '轮数', min: 1, max: 20 },
-                  { key: 'maxTokens', label: '词元上限（可空）', min: 1000 },
-                  { key: 'contextChars', label: '历史上下文字数', min: 2000, max: 400000 },
-                ] as const).map((field) => (
+                {(
+                  [
+                    { key: 'maxSteps', label: '最多步数', min: 1, max: 500 },
+                    { key: 'maxStepsPerPersona', label: '每岗最多发言次数', min: 1, max: 100 },
+                    { key: 'rounds', label: '轮数', min: 1, max: 20 },
+                    { key: 'maxTokens', label: '词元上限（可空）', min: 1000 },
+                    { key: 'contextChars', label: '历史上下文字数', min: 2000, max: 400000 },
+                  ] as const
+                ).map((field) => (
                   <Field key={field.key} label={field.label}>
                     <Input
                       type="number"
@@ -275,8 +323,16 @@ export function NewRoomDialog({
                       min={field.min}
                       max={'max' in field ? field.max : undefined}
                       required={field.key !== 'maxTokens'}
-                      value={Number.isNaN(roster.budget[field.key]) ? '' : roster.budget[field.key] ?? ''}
-                      onChange={(event) => setRoster({ ...roster, budget: { ...roster.budget, [field.key]: field.key === 'maxTokens' && !event.target.value ? undefined : event.target.valueAsNumber } })}
+                      value={Number.isNaN(roster.budget[field.key]) ? '' : (roster.budget[field.key] ?? '')}
+                      onChange={(event) =>
+                        setRoster({
+                          ...roster,
+                          budget: {
+                            ...roster.budget,
+                            [field.key]: field.key === 'maxTokens' && !event.target.value ? undefined : event.target.valueAsNumber,
+                          },
+                        })
+                      }
                     />
                   </Field>
                 ))}
@@ -285,15 +341,27 @@ export function NewRoomDialog({
           </fieldset>
           <Field label="工作区路径（可空）">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <Input name="workspace" pathLike spellCheck={false} value={path} disabled={busy} onChange={(event) => setPath(event.target.value)} placeholder="填写本机目录的完整路径" />
+              <Input
+                name="workspace"
+                pathLike
+                spellCheck={false}
+                value={path}
+                disabled={busy}
+                onChange={(event) => setPath(event.target.value)}
+                placeholder="填写本机目录的完整路径"
+              />
               <DirectoryPickerButton currentPath={path} disabled={busy} onPick={(picked) => setPath(picked)} />
             </div>
           </Field>
           {error && <InlineAlert tone="danger">{error}</InlineAlert>}
         </div>
         <footer className={styles.actions}>
-          <Button type="button" disabled={busy} onClick={onClose}>{created ? '关闭' : '取消'}</Button>
-          <Button variant="primary" disabled={busy} type="submit">{busy ? '正在创建…' : created ? '进入房间' : '创建并进入'}</Button>
+          <Button type="button" disabled={busy} onClick={onClose}>
+            {created ? '关闭' : '取消'}
+          </Button>
+          <Button variant="primary" disabled={busy} type="submit">
+            {busy ? '正在创建…' : created ? '进入房间' : '创建并进入'}
+          </Button>
         </footer>
       </form>
     </Dialog>

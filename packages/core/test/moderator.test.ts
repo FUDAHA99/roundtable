@@ -63,7 +63,13 @@ const persona = (id: string, name: string, over: Partial<Persona> = {}): Persona
 async function setup(decisions: Array<ModeratorDecision | Error>, roomOver: Partial<Room> = {}) {
   const dir = new DataDir(await mkdtemp(join(tmpdir(), 'rt-mod-')), { now: () => new Date(at), warn: () => {} })
   await dir.init()
-  for (const p of [persona('mod', '林珊', { title: '项目经理' }), persona('a', '甲'), persona('b', '乙'), persona('boss', '方总', { title: 'CEO', authority: 'decide' })]) await dir.savePersona(p)
+  for (const p of [
+    persona('mod', '林珊', { title: '项目经理' }),
+    persona('a', '甲'),
+    persona('b', '乙'),
+    persona('boss', '方总', { title: 'CEO', authority: 'decide' }),
+  ])
+    await dir.savePersona(p)
   await dir.saveRoom({
     id: 'r1',
     title: '会',
@@ -87,7 +93,15 @@ async function setup(decisions: Array<ModeratorDecision | Error>, roomOver: Part
 
 test('trailingRun：统计历史末尾同一岗位连续发言数，用户或系统消息打断', () => {
   const m = (senderType: Message['senderType'], senderId: string | undefined, kind?: Message['kind']): Message => ({
-    id: 'x', roomId: 'r', seq: 1, senderType, senderId, senderName: 'n', content: 'c', createdAt: at, kind,
+    id: 'x',
+    roomId: 'r',
+    seq: 1,
+    senderType,
+    senderId,
+    senderName: 'n',
+    content: 'c',
+    createdAt: at,
+    kind,
   })
   assert.deepEqual(trailingRun([]), { personaId: undefined, count: 0 })
   assert.deepEqual(trailingRun([m('persona', 'a'), m('persona', 'a')]), { personaId: 'a', count: 2 })
@@ -108,7 +122,10 @@ test('主持人依次点人、点拍板人表态、收敛；主持人调用计�
   assert.equal(turn.steps, 3)
   assert.equal(turn.moderatorCalls, 4)
   const msgs = await dir.readMessages('r1')
-  assert.deepEqual(msgs.map((m) => `${m.senderName}${m.kind ? ':' + m.kind : ''}`), ['甲', '乙', '方总', '方总:convergence'])
+  assert.deepEqual(
+    msgs.map((m) => `${m.senderName}${m.kind ? ':' + m.kind : ''}`),
+    ['甲', '乙', '方总', '方总:convergence'],
+  )
   assert.match(streams[0].system, /先说现状/, '主持人的引导进了岗位提示词')
   assert.match(streams[2].system, /请你表态/, 'ask_decider 默认引导')
   assert.match(jsonCalls[0].system, /^MOD\[林珊\|left=24\|decider=true\]/)
@@ -138,7 +155,10 @@ test('护栏：同一人连续超过 2 次改点别人', async () => {
   ])
   await engine.start('r1')
   const msgs = await dir.readMessages('r1')
-  assert.deepEqual(msgs.filter((m) => !m.kind).map((m) => m.senderName), ['甲', '甲', '乙'])
+  assert.deepEqual(
+    msgs.filter((m) => !m.kind).map((m) => m.senderName),
+    ['甲', '甲', '乙'],
+  )
 })
 
 test('ask_user：引擎落一条主持人提问并暂停；用户插话后继续', async () => {
@@ -159,7 +179,10 @@ test('ask_user：引擎落一条主持人提问并暂停；用户插话后继续
   const turn = await p
   assert.equal(turn.endReason, 'converged')
   msgs = await dir.readMessages('r1')
-  assert.deepEqual(msgs.map((m) => m.senderName), ['林珊', '你', '甲', '方总'])
+  assert.deepEqual(
+    msgs.map((m) => m.senderName),
+    ['林珊', '你', '甲', '方总'],
+  )
 })
 
 test('主持人调用失败时该步退回轮转，讨论继续', async () => {
@@ -171,14 +194,19 @@ test('主持人调用失败时该步退回轮转，讨论继续', async () => {
 })
 
 test('步数用尽时不再问主持人，直接收敛', async () => {
-  const { engine, jsonCalls } = await setup([{ action: 'speak', personaId: 'a', reason: '' }], { budget: { maxSteps: 1, maxStepsPerPersona: 6, rounds: 2, contextChars: 24_000 } })
+  const { engine, jsonCalls } = await setup([{ action: 'speak', personaId: 'a', reason: '' }], {
+    budget: { maxSteps: 1, maxStepsPerPersona: 6, rounds: 2, contextChars: 24_000 },
+  })
   const turn = await engine.start('r1')
   assert.equal(turn.endReason, 'budget')
   assert.equal(jsonCalls.length, 1)
 })
 
 test('没有主持人提示词或没设主持人时退回轮转并告警', async () => {
-  const { engine, errors } = await setup([], { moderatorPersonaId: undefined, budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 } })
+  const { engine, errors } = await setup([], {
+    moderatorPersonaId: undefined,
+    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 },
+  })
   const turn = await engine.start('r1')
   assert.equal(turn.endReason, 'converged')
   assert.ok(errors.some((e) => e.includes('没有设主持人')))

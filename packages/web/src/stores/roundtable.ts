@@ -20,8 +20,7 @@ type RoundtableState = {
 }
 
 function upsert<T extends { id: string }>(items: T[], value: T): T[] {
-  return items.some((item) => item.id === value.id)
-    ? items.map((item) => item.id === value.id ? value : item) : [...items, value]
+  return items.some((item) => item.id === value.id) ? items.map((item) => (item.id === value.id ? value : item)) : [...items, value]
 }
 const sortRooms = (rooms: Room[]) => rooms.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 let personaRevision = 0
@@ -31,9 +30,13 @@ let roomRequest = 0
 const roomChanges = new Map<string, number>()
 
 export const useRoundtableStore = create<RoundtableState>((set) => ({
-  personas: [], templates: [], rooms: [],
+  personas: [],
+  templates: [],
+  rooms: [],
   reset() {
-    ++personaRevision; ++templateRevision; ++roomRequest
+    ++personaRevision
+    ++templateRevision
+    ++roomRequest
     roomChanges.clear()
     set({ personas: [], templates: [], rooms: [] })
   },
@@ -60,10 +63,28 @@ export const useRoundtableStore = create<RoundtableState>((set) => ({
       return { rooms: sortRooms(merged) }
     })
   },
-  upsertPersona(persona) { ++personaRevision; set((state) => ({ personas: upsert(state.personas, persona) })) },
-  removePersona(id) { ++personaRevision; set((state) => ({ personas: state.personas.filter((item) => item.id !== id) })) },
-  upsertTemplate(template) { ++templateRevision; set((state) => ({ templates: upsert(state.templates, template) })) },
-  removeTemplate(id) { ++templateRevision; set((state) => ({ templates: state.templates.filter((item) => item.id !== id) })) },
-  upsertRoom(room) { roomChanges.set(room.id, ++roomRevision); set((state) => ({ rooms: sortRooms(upsert(state.rooms, room)) })) },
-  removeRoom(id) { roomChanges.set(id, ++roomRevision); set((state) => ({ rooms: state.rooms.filter((item) => item.id !== id) })) },
+  upsertPersona(persona) {
+    ++personaRevision
+    set((state) => ({ personas: upsert(state.personas, persona) }))
+  },
+  removePersona(id) {
+    ++personaRevision
+    set((state) => ({ personas: state.personas.filter((item) => item.id !== id) }))
+  },
+  upsertTemplate(template) {
+    ++templateRevision
+    set((state) => ({ templates: upsert(state.templates, template) }))
+  },
+  removeTemplate(id) {
+    ++templateRevision
+    set((state) => ({ templates: state.templates.filter((item) => item.id !== id) }))
+  },
+  upsertRoom(room) {
+    roomChanges.set(room.id, ++roomRevision)
+    set((state) => ({ rooms: sortRooms(upsert(state.rooms, room)) }))
+  },
+  removeRoom(id) {
+    roomChanges.set(id, ++roomRevision)
+    set((state) => ({ rooms: state.rooms.filter((item) => item.id !== id) }))
+  },
 }))

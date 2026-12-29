@@ -7,7 +7,14 @@ export function attachEngine(engine: RoomEngine, emit: (e: ServerEvent) => void)
   return engine.on('*', (e) => {
     switch (e.type) {
       case 'delta':
-        emit({ type: 'engine:delta', roomId: e.roomId, messageId: e.messageId, senderId: e.senderId, senderName: e.senderName, text: e.text })
+        emit({
+          type: 'engine:delta',
+          roomId: e.roomId,
+          messageId: e.messageId,
+          senderId: e.senderId,
+          senderName: e.senderName,
+          text: e.text,
+        })
         break
       case 'message':
         emit({ type: 'engine:message', roomId: e.roomId, message: e.message })

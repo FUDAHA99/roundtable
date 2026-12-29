@@ -1,8 +1,14 @@
 import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  QUNICA_EMAIL_ENV, QUNICA_PASSWORD_ENV, QunicaError,
-  createQunicaSource, hasQunicaCredentials, postGroupMessage, qunicaLogin, resolveQunicaToken,
+  QUNICA_EMAIL_ENV,
+  QUNICA_PASSWORD_ENV,
+  QunicaError,
+  createQunicaSource,
+  hasQunicaCredentials,
+  postGroupMessage,
+  qunicaLogin,
+  resolveQunicaToken,
 } from '../src/source/qunica.js'
 
 // ---------- 假 fetch：按 "METHOD /path" 路由，记录每次调用 ----------
@@ -37,7 +43,10 @@ const base = 'http://127.0.0.1:8765'
 const roomRoutes: Routes = {
   'GET /groups/g1': { id: 'g1', name: '支付方案' },
   'GET /groups/g1/members': [{ user_id: 'u1', display_name: '张明' }],
-  'GET /agents': [{ id: 'ag-mod', name: '主持人' }, { id: 'ag-eng', name: '技术视角' }],
+  'GET /agents': [
+    { id: 'ag-mod', name: '主持人' },
+    { id: 'ag-eng', name: '技术视角' },
+  ],
 }
 function msg(id: string, sender_type: string, sender_id: string | null, content: unknown, at: string, message_type = 'text') {
   return { id, group_id: 'g1', thread_id: null, sender_type, sender_id, message_type, content, created_at: at }
@@ -77,7 +86,9 @@ test('qunicaLogin：POST /auth/login 带 email/password，返回 access_token', 
 })
 
 test('qunicaLogin：401 时报中文错误，点名端点和邮箱/密码环境变量', async () => {
-  const { fetchImpl } = fakeFetch({ 'POST /auth/login': () => new Response(JSON.stringify({ detail: 'Incorrect email or password' }), { status: 401 }) })
+  const { fetchImpl } = fakeFetch({
+    'POST /auth/login': () => new Response(JSON.stringify({ detail: 'Incorrect email or password' }), { status: 401 }),
+  })
   await assert.rejects(qunicaLogin(base, 'a@b.c', 'bad', fetchImpl), (e: unknown) => {
     assert.ok(e instanceof QunicaError)
     assert.equal(e.status, 401)
@@ -147,18 +158,24 @@ test('createQunicaSource：分页 before=、过滤 system/非文本、映射发�
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, pageSize: 3 }).load()
   assert.equal(t.source, 'qunica')
   assert.equal(t.title, '支付方案')
-  assert.deepEqual(t.messages.map((m) => [m.speaker, m.role, m.text, m.at]), [
-    ['张明', 'human', '第一句', '2026-09-28T00:00:01Z'],
-    ['主持人', 'moderator', '请技术说', '2026-09-28T00:00:02Z'],
-    ['技术视角', 'agent', '用唯一键', '2026-09-28T00:00:03Z'],
-  ])
+  assert.deepEqual(
+    t.messages.map((m) => [m.speaker, m.role, m.text, m.at]),
+    [
+      ['张明', 'human', '第一句', '2026-09-28T00:00:01Z'],
+      ['主持人', 'moderator', '请技术说', '2026-09-28T00:00:02Z'],
+      ['技术视角', 'agent', '用唯一键', '2026-09-28T00:00:03Z'],
+    ],
+  )
   const pages = messageCalls(calls).map((c) => new URL(c.url))
   assert.equal(pages.length, 3, '一直翻到空页为止，不按"页不满"提前停')
   assert.equal(pages[0].searchParams.get('limit'), '3')
   assert.equal(pages[0].searchParams.get('before'), null)
   assert.equal(pages[1].searchParams.get('before'), 'm3')
   assert.equal(pages[2].searchParams.get('before'), 'm1')
-  assert.ok(calls.every((c) => c.headers.authorization === 'Bearer t'), '每个请求都带 Bearer')
+  assert.ok(
+    calls.every((c) => c.headers.authorization === 'Bearer t'),
+    '每个请求都带 Bearer',
+  )
   // 房间、成员、agent 各只取一次
   assert.equal(calls.filter((c) => c.url.endsWith('/groups/g1')).length, 1)
   assert.equal(calls.filter((c) => c.url.endsWith('/groups/g1/members')).length, 1)
@@ -176,8 +193,14 @@ test('createQunicaSource：整页拿满就继续翻，翻到空页停止', async
     },
   })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, pageSize: 2 }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['a', 'b', 'c', 'd'])
-  assert.deepEqual(messageCalls(calls).map((c) => new URL(c.url).searchParams.get('before')), [null, 'm3', 'm1'])
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['a', 'b', 'c', 'd'],
+  )
+  assert.deepEqual(
+    messageCalls(calls).map((c) => new URL(c.url).searchParams.get('before')),
+    [null, 'm3', 'm1'],
+  )
 })
 
 test('createQunicaSource：服务端不理会 before 重复返回同一页 → 报"翻页无进展"而不是悄悄截断，也不死循环', async () => {
@@ -196,8 +219,18 @@ test('createQunicaSource：服务端不理会 before 重复返回同一页 → �
 test('createQunicaSource：since 丢掉更早的消息，并且不再往前翻页', async () => {
   const newest = [msg('m2', 'user', 'u1', '旧', '2026-09-27T00:00:00Z'), msg('m3', 'user', 'u1', '新', '2026-09-28T00:00:00Z')]
   const { fetchImpl, calls } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': newest })
-  const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', since: '2026-09-27T12:00:00Z', fetchImpl, pageSize: 2 }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['新'])
+  const t = await createQunicaSource({
+    baseUrl: base,
+    token: 't',
+    groupId: 'g1',
+    since: '2026-09-27T12:00:00Z',
+    fetchImpl,
+    pageSize: 2,
+  }).load()
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['新'],
+  )
   assert.equal(messageCalls(calls).length, 1, '最旧一条已早于 since，不该再翻页')
 })
 
@@ -205,7 +238,10 @@ test('createQunicaSource：since 与 created_at 按时间比较，不受写法�
   const page = [msg('m1', 'user', 'u1', '旧', '2026-09-28T08:00:00+08:00'), msg('m2', 'user', 'u1', '新', '2026-09-28T01:00:00.000Z')]
   const { fetchImpl } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': page })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', since: '2026-09-28T00:30:00Z', fetchImpl }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['新'])
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['新'],
+  )
 })
 
 test('createQunicaSource：空内容、非文本、system 都跳过；空房间返回空列表', async () => {
@@ -258,15 +294,22 @@ test('createQunicaSource：查不到名字时回退到 sender_id，房间没有�
     warn.mock.restore()
   }
   assert.equal(t.title, 'g1')
-  assert.deepEqual(t.messages.map((m) => [m.speaker, m.role]), [
-    ['u-stranger', 'human'],
-    ['ag-unknown', 'agent'],
-    ['agent', 'agent'],
-  ])
+  assert.deepEqual(
+    t.messages.map((m) => [m.speaker, m.role]),
+    [
+      ['u-stranger', 'human'],
+      ['ag-unknown', 'agent'],
+      ['agent', 'agent'],
+    ],
+  )
 })
 
 test('createQunicaSource：房间对象用 title 字段时也能取到名字', async () => {
-  const { fetchImpl } = fakeFetch({ ...roomRoutes, 'GET /groups/g1': { id: 'g1', title: '用 title 的房间' }, 'GET /groups/g1/messages': [] })
+  const { fetchImpl } = fakeFetch({
+    ...roomRoutes,
+    'GET /groups/g1': { id: 'g1', title: '用 title 的房间' },
+    'GET /groups/g1/messages': [],
+  })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl }).load()
   assert.equal(t.title, '用 title 的房间')
 })
@@ -288,17 +331,24 @@ test('createQunicaSource：agent 角色走 inferRole；user 一律 human', async
   ]
   const { fetchImpl } = fakeFetch({
     ...roomRoutes,
-    'GET /agents': [{ id: 'ag-mod', name: '会议主持' }, { id: 'ag-eng', name: 'Engineer' }, { id: 'ag-me', name: 'user' }],
+    'GET /agents': [
+      { id: 'ag-mod', name: '会议主持' },
+      { id: 'ag-eng', name: 'Engineer' },
+      { id: 'ag-me', name: 'user' },
+    ],
     'GET /groups/g1/members': [{ user_id: 'u-mod', display_name: '主持人张' }],
     'GET /groups/g1/messages': pageOnce(page),
   })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl }).load()
-  assert.deepEqual(t.messages.map((m) => [m.speaker, m.role]), [
-    ['会议主持', 'moderator'],
-    ['Engineer', 'agent'],
-    ['user', 'human'],
-    ['主持人张', 'human'],
-  ])
+  assert.deepEqual(
+    t.messages.map((m) => [m.speaker, m.role]),
+    [
+      ['会议主持', 'moderator'],
+      ['Engineer', 'agent'],
+      ['user', 'human'],
+      ['主持人张', 'human'],
+    ],
+  )
 })
 
 test('createQunicaSource：列表被包在对象里（items/messages 等）也能读', async () => {
@@ -306,21 +356,30 @@ test('createQunicaSource：列表被包在对象里（items/messages 等）也�
     'GET /groups/g1': { id: 'g1', name: 'r' },
     'GET /groups/g1/members': { items: [{ user_id: 'u1', display_name: '甲' }] },
     'GET /agents': { agents: [{ id: 'ag-1', name: '乙' }] },
-    'GET /groups/g1/messages': pageOnce({ messages: [msg('m1', 'user', 'u1', 'hi', '2026-09-28T00:00:01Z'), msg('m2', 'agent', 'ag-1', 'yo', '2026-09-28T00:00:02Z')] }),
+    'GET /groups/g1/messages': pageOnce({
+      messages: [msg('m1', 'user', 'u1', 'hi', '2026-09-28T00:00:01Z'), msg('m2', 'agent', 'ag-1', 'yo', '2026-09-28T00:00:02Z')],
+    }),
   })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl }).load()
-  assert.deepEqual(t.messages.map((m) => m.speaker), ['甲', '乙'])
+  assert.deepEqual(
+    t.messages.map((m) => m.speaker),
+    ['甲', '乙'],
+  )
 })
 
 test('createQunicaSource：消息缺 message_type 时按文本处理并只警告一次', async () => {
   const warn = mock.method(console, 'warn', () => {})
   try {
     // 注意：显式传 undefined 会触发默认参数，所以这里把字段整个删掉
-    const page = [msg('m1', 'user', 'u1', 'a', '2026-09-28T00:00:01Z'), msg('m2', 'user', 'u1', 'b', '2026-09-28T00:00:02Z')]
-      .map(({ message_type: _omit, ...rest }) => rest)
+    const page = [msg('m1', 'user', 'u1', 'a', '2026-09-28T00:00:01Z'), msg('m2', 'user', 'u1', 'b', '2026-09-28T00:00:02Z')].map(
+      ({ message_type: _omit, ...rest }) => rest,
+    )
     const { fetchImpl } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': pageOnce(page) })
     const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl }).load()
-    assert.deepEqual(t.messages.map((m) => m.text), ['a', 'b'])
+    assert.deepEqual(
+      t.messages.map((m) => m.text),
+      ['a', 'b'],
+    )
     const related = warn.mock.calls.filter((c) => /message_type/.test(String(c.arguments[0])))
     assert.equal(related.length, 1)
     assert.match(String(related[0].arguments[0]), /qunica/)
@@ -332,7 +391,10 @@ test('createQunicaSource：消息缺 message_type 时按文本处理并只警告
 test('createQunicaSource：baseUrl 末尾斜杠不会拼出双斜杠', async () => {
   const { fetchImpl, calls } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': [] })
   await createQunicaSource({ baseUrl: `${base}/`, token: 't', groupId: 'g1', fetchImpl }).load()
-  assert.ok(calls.every((c) => c.url.startsWith(`${base}/api/v2/`)), calls.map((c) => c.url).join('\n'))
+  assert.ok(
+    calls.every((c) => c.url.startsWith(`${base}/api/v2/`)),
+    calls.map((c) => c.url).join('\n'),
+  )
 })
 
 // ---------- 错误要点名端点 ----------
@@ -371,7 +433,9 @@ test('createQunicaSource：401 时提示 token 环境变量和登录方式', asy
 })
 
 test('createQunicaSource：连不上时报"无法连接 qunica"并点名端点', async () => {
-  const fetchImpl = (async () => { throw new TypeError('fetch failed') }) as unknown as typeof fetch
+  const fetchImpl = (async () => {
+    throw new TypeError('fetch failed')
+  }) as unknown as typeof fetch
   await assert.rejects(createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl }).load(), (e: unknown) => {
     assert.ok(e instanceof QunicaError)
     assert.equal(e.status, undefined)
@@ -385,19 +449,25 @@ test('createQunicaSource：连不上时报"无法连接 qunica"并点名端点',
 
 test('createQunicaSource：响应不是 JSON 或不是数组时报可读错误', async () => {
   const notJson = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': () => new Response('<html>oops</html>', { status: 200 }) })
-  await assert.rejects(createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl: notJson.fetchImpl }).load(), (e: unknown) => {
-    assert.ok(e instanceof QunicaError)
-    assert.match(e.message, /GET \/groups\/g1\/messages/)
-    assert.match(e.message, /JSON/)
-    return true
-  })
+  await assert.rejects(
+    createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl: notJson.fetchImpl }).load(),
+    (e: unknown) => {
+      assert.ok(e instanceof QunicaError)
+      assert.match(e.message, /GET \/groups\/g1\/messages/)
+      assert.match(e.message, /JSON/)
+      return true
+    },
+  )
   const notList = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': { total: 0 } })
-  await assert.rejects(createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl: notList.fetchImpl }).load(), (e: unknown) => {
-    assert.ok(e instanceof QunicaError)
-    assert.match(e.message, /GET \/groups\/g1\/messages/)
-    assert.match(e.message, /total/)
-    return true
-  })
+  await assert.rejects(
+    createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl: notList.fetchImpl }).load(),
+    (e: unknown) => {
+      assert.ok(e instanceof QunicaError)
+      assert.match(e.message, /GET \/groups\/g1\/messages/)
+      assert.match(e.message, /total/)
+      return true
+    },
+  )
 })
 
 // ---------- 发消息 ----------
@@ -444,21 +514,30 @@ test('createQunicaSource：服务端把 limit 夹小（真实后端夹到 100）
   const five = six.slice(0, 5)
   const { fetchImpl, calls } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': pagedServer(five, { cap: 2 }) })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, pageSize: 5 }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['t1', 't2', 't3', 't4', 't5'])
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['t1', 't2', 't3', 't4', 't5'],
+  )
   assert.deepEqual(befores(calls), [null, 'm4', 'm2', 'm1'])
 })
 
 test('createQunicaSource：before 是闭区间（把游标那条也返回）时不丢消息、不重复', async () => {
   const { fetchImpl, calls } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': pagedServer(six, { inclusive: true }) })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, pageSize: 3 }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['t1', 't2', 't3', 't4', 't5', 't6'])
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['t1', 't2', 't3', 't4', 't5', 't6'],
+  )
   assert.deepEqual(befores(calls), [null, 'm4', 'm2', 'm1'])
 })
 
 test('createQunicaSource：页内最新在前时按 created_at 找最旧一条当游标，结果仍按时间升序', async () => {
   const { fetchImpl, calls } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': pagedServer(six, { descending: true }) })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, pageSize: 2 }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['t1', 't2', 't3', 't4', 't5', 't6'])
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['t1', 't2', 't3', 't4', 't5', 't6'],
+  )
   assert.deepEqual(befores(calls), [null, 'm5', 'm3', 'm1'])
 })
 
@@ -466,7 +545,10 @@ test('createQunicaSource：数字 id 转成字串放进 before=；特殊字符�
   const numeric = [1, 2, 3].map((n) => ({ ...msg(`x${n}`, 'user', 'u1', `t${n}`, `2026-09-28T00:00:0${n}Z`), id: n }))
   const { fetchImpl, calls } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': pagedServer(numeric) })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, pageSize: 2 }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['t1', 't2', 't3'])
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['t1', 't2', 't3'],
+  )
   assert.deepEqual(befores(calls), [null, '2', '1'])
 
   const odd = [msg('a/b&c=d', 'user', 'u1', 'x', '2026-09-28T00:00:01Z'), msg('m2', 'user', 'u1', 'y', '2026-09-28T00:00:02Z')]
@@ -485,7 +567,10 @@ test('createQunicaSource：created_at 恰好等于 since 的消息保留；没�
   ]
   const { fetchImpl } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': pageOnce(page) })
   const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', since: '2026-09-28T00:00:00Z', fetchImpl }).load()
-  assert.deepEqual(t.messages.map((m) => m.text), ['恰好', '没时间', '晚'])
+  assert.deepEqual(
+    t.messages.map((m) => m.text),
+    ['恰好', '没时间', '晚'],
+  )
 })
 
 test('createQunicaSource：since 不是合法时间时立刻报中文错误，而不是悄悄比较字串', () => {
@@ -497,11 +582,18 @@ test('createQunicaSource：since 不是合法时间时立刻报中文错误，�
 test('createQunicaSource：消息缺 sender_type 时按 agent 处理并只警告一次，警告点名字段', async () => {
   const warn = mock.method(console, 'warn', () => {})
   try {
-    const page = [msg('m1', 'agent', 'ag-eng', 'a', '2026-09-28T00:00:01Z'), msg('m2', 'agent', 'ag-eng', 'b', '2026-09-28T00:00:02Z')]
-      .map(({ sender_type: _omit, ...rest }) => rest)
+    const page = [msg('m1', 'agent', 'ag-eng', 'a', '2026-09-28T00:00:01Z'), msg('m2', 'agent', 'ag-eng', 'b', '2026-09-28T00:00:02Z')].map(
+      ({ sender_type: _omit, ...rest }) => rest,
+    )
     const { fetchImpl } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': pageOnce(page) })
     const t = await createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl }).load()
-    assert.deepEqual(t.messages.map((m) => [m.speaker, m.role]), [['技术视角', 'agent'], ['技术视角', 'agent']])
+    assert.deepEqual(
+      t.messages.map((m) => [m.speaker, m.role]),
+      [
+        ['技术视角', 'agent'],
+        ['技术视角', 'agent'],
+      ],
+    )
     const related = warn.mock.calls.filter((c) => /sender_type/.test(String(c.arguments[0])))
     assert.equal(related.length, 1)
   } finally {
@@ -524,7 +616,15 @@ test('createQunicaSource：警告按 source 实例各记一次，不是整个进
 })
 
 // ---------- 响应体读取失败也要点名端点 ----------
-const erroringBody = (e: unknown) => new Response(new ReadableStream({ pull(c) { c.error(e) } }), { status: 200 })
+const erroringBody = (e: unknown) =>
+  new Response(
+    new ReadableStream({
+      pull(c) {
+        c.error(e)
+      },
+    }),
+    { status: 200 },
+  )
 
 test('createQunicaSource：读响应体时出错（连接中断）→ 中文 QunicaError，带方法、端点和状态码', async () => {
   const { fetchImpl } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': () => erroringBody(new Error('boom')) })
@@ -544,17 +644,22 @@ test('createQunicaSource：读响应体时出错（连接中断）→ 中文 Qun
 test('createQunicaSource：读响应体超时 → 说明超时毫秒数，不误导说桌面版没启动', async () => {
   const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError')
   const { fetchImpl } = fakeFetch({ ...roomRoutes, 'GET /groups/g1/messages': () => erroringBody(timeout) })
-  await assert.rejects(createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, timeoutMs: 1234 }).load(), (e: unknown) => {
-    assert.ok(e instanceof QunicaError)
-    assert.equal(e.status, 200)
-    assert.match(e.message, /超过 1234ms/)
-    assert.doesNotMatch(e.message, /桌面版/)
-    return true
-  })
+  await assert.rejects(
+    createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, timeoutMs: 1234 }).load(),
+    (e: unknown) => {
+      assert.ok(e instanceof QunicaError)
+      assert.equal(e.status, 200)
+      assert.match(e.message, /超过 1234ms/)
+      assert.doesNotMatch(e.message, /桌面版/)
+      return true
+    },
+  )
 })
 
 test('createQunicaSource：连接前就超时 → 也说明超时毫秒数，且先请求房间信息所以点名的端点是确定的', async () => {
-  const fetchImpl = (async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError') }) as unknown as typeof fetch
+  const fetchImpl = (async () => {
+    throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+  }) as unknown as typeof fetch
   await assert.rejects(createQunicaSource({ baseUrl: base, token: 't', groupId: 'g1', fetchImpl, timeoutMs: 500 }).load(), (e: unknown) => {
     assert.ok(e instanceof QunicaError)
     assert.equal(e.status, undefined)

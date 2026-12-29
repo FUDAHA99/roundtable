@@ -2,6 +2,9 @@
 // 严格通过 realpath 校验目标文件位于工作区内部，拦截路径穿越、越界符号链接、敏感凭据文件与二进制文件。
 import { open, readdir, realpath, stat } from 'node:fs/promises'
 import { extname, isAbsolute, join, relative, resolve } from 'node:path'
+import type { WorkspaceFileItem } from '../contracts.js'
+
+export type { WorkspaceFileItem }
 
 export type WorkspaceFileErrorCode =
   | 'workspace_not_found'
@@ -21,11 +24,6 @@ export class WorkspaceFileError extends Error {
     super(message)
     this.name = 'WorkspaceFileError'
   }
-}
-
-export type WorkspaceFileItem = {
-  path: string
-  size: number
 }
 
 const IGNORED_DIRS = new Set([
@@ -51,12 +49,43 @@ const SAFE_DOTENV_EXAMPLES = new Set(['.env.example', '.env.sample', '.env.templ
 const SENSITIVE_EXTENSIONS = new Set(['.pem', '.key', '.pfx', '.p12', '.kdbx', '.jks', '.keystore'])
 
 const BINARY_EXTENSIONS = new Set([
-  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.avif',
-  '.pdf', '.zip', '.tar', '.gz', '.tgz', '.7z', '.rar',
-  '.exe', '.dll', '.so', '.dylib', '.bin', '.wasm',
-  '.woff', '.woff2', '.ttf', '.otf', '.eot',
-  '.mp3', '.mp4', '.wav', '.ogg', '.mov', '.avi',
-  '.sqlite', '.sqlite3', '.db', '.pyc', '.class',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.ico',
+  '.bmp',
+  '.avif',
+  '.pdf',
+  '.zip',
+  '.tar',
+  '.gz',
+  '.tgz',
+  '.7z',
+  '.rar',
+  '.exe',
+  '.dll',
+  '.so',
+  '.dylib',
+  '.bin',
+  '.wasm',
+  '.woff',
+  '.woff2',
+  '.ttf',
+  '.otf',
+  '.eot',
+  '.mp3',
+  '.mp4',
+  '.wav',
+  '.ogg',
+  '.mov',
+  '.avi',
+  '.sqlite',
+  '.sqlite3',
+  '.db',
+  '.pyc',
+  '.class',
 ])
 
 const EXT_LANG_MAP: Record<string, string> = {

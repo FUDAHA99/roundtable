@@ -24,7 +24,16 @@ import {
 } from './outbound.js'
 import { CONTROL_HELP_TEXT, parseControlBindCommand, parseControlCommand, type ControlCommand } from './remote-control.js'
 import type { BridgeStore } from './store.js'
-import { PLATFORM_LABELS, type BridgeConnection, type ChatBinding, type Health, type InboundMessage, type OutboxItem, type OutboxKind, type Platform } from './types.js'
+import {
+  PLATFORM_LABELS,
+  type BridgeConnection,
+  type ChatBinding,
+  type Health,
+  type InboundMessage,
+  type OutboxItem,
+  type OutboxKind,
+  type Platform,
+} from './types.js'
 
 export type BridgeEngine = {
   ingestGuest(roomId: string, input: { name: string; content: string; origin: MessageOrigin }): Promise<Message>
@@ -37,7 +46,14 @@ export type BridgeEvent =
   | { type: 'bridge:health'; connectionId: string; health: Health }
   | { type: 'bridge:connection'; connection?: BridgeConnection; removedId?: string }
   | { type: 'bridge:binding'; roomId: string; binding?: ChatBinding }
-  | { type: 'bridge:inbound'; roomId: string; bindingId: string; messageId: string; state: 'joined' | 'queued' | 'started' | 'owner'; name: string }
+  | {
+      type: 'bridge:inbound'
+      roomId: string
+      bindingId: string
+      messageId: string
+      state: 'joined' | 'queued' | 'started' | 'owner'
+      name: string
+    }
   | { type: 'bridge:outbox'; roomId: string; item: OutboxItem }
 
 export type BridgeDeps = {
@@ -66,7 +82,10 @@ export type BridgeDeps = {
 }
 
 export class BridgeError extends Error {
-  constructor(readonly code: 'not_found' | 'conflict' | 'invalid', message: string) {
+  constructor(
+    readonly code: 'not_found' | 'conflict' | 'invalid',
+    message: string,
+  ) {
     super(message)
     this.name = 'BridgeError'
   }
@@ -146,10 +165,13 @@ export class BridgeService {
 
   private later(ms: number, fn: () => void): void {
     if (this.stopped) return
-    const timer = setTimeout(() => {
-      this.timers.delete(timer)
-      if (!this.stopped) fn()
-    }, Math.max(0, ms))
+    const timer = setTimeout(
+      () => {
+        this.timers.delete(timer)
+        if (!this.stopped) fn()
+      },
+      Math.max(0, ms),
+    )
     timer.unref?.()
     this.timers.add(timer)
   }
@@ -161,10 +183,16 @@ export class BridgeService {
     this.stopped = false
     this.connections = await this.deps.store.listConnections()
     this.bindings = await this.deps.store.listBindings()
-    this.unsubscribe.push(this.deps.engine.on('message', (e) => void this.onEngineMessage(e.roomId, e.message).catch((err) => this.log(`外发失败：${(err as Error).message}`))))
+    this.unsubscribe.push(
+      this.deps.engine.on(
+        'message',
+        (e) => void this.onEngineMessage(e.roomId, e.message).catch((err) => this.log(`外发失败：${(err as Error).message}`)),
+      ),
+    )
     this.unsubscribe.push(this.deps.engine.on('turn_end', (e) => this.flushLive(e.roomId)))
     for (const connection of this.connections) {
-      if (connection.enabled) void this.connect(connection.id).catch((err) => this.log(`连接 ${connection.name} 失败：${(err as Error).message}`))
+      if (connection.enabled)
+        void this.connect(connection.id).catch((err) => this.log(`连接 ${connection.name} 失败：${(err as Error).message}`))
     }
     this.kickDrain()
     this.kickPump()
@@ -180,9 +208,9 @@ export class BridgeService {
     this.wakeTimer = undefined
     for (const buffer of this.liveBuffers.values()) if (buffer.timer) clearTimeout(buffer.timer)
     this.liveBuffers.clear()
-    await Promise.all([this.drainTask, this.pumpTask].map((t) => t?.catch(() => undefined)))
+    await Promise.allSettled([this.drainTask, this.pumpTask])
     const ids = new Set([...this.adapters.keys(), ...this.generation.keys()])
-    await Promise.all([...ids].map((id) => this.disconnect(id).catch(() => undefined)))
+    await Promise.allSettled([...ids].map((id) => this.disconnect(id)))
   }
 
   // ---------- 连接 ----------
@@ -201,15 +229,24 @@ export class BridgeService {
     if (health.state === 'connected') this.kickPump()
   }
 
-  async createConnection(input: { platform: Platform; name: string; domain?: 'feishu' | 'lark'; secretNames?: Record<string, string>; inboundMode?: 'mention' | 'all'; remoteControl?: boolean; enabled?: boolean }): Promise<BridgeConnection> {
-    if (input.platform === 'wecom' && input.inboundMode === 'all') throw new BridgeError('invalid', '企业微信智能机器人在群里只能收到 @机器人 的消息')
+  async createConnection(input: {
+    platform: Platform
+    name: string
+    domain?: 'feishu' | 'lark'
+    secretNames?: Record<string, string>
+    inboundMode?: 'mention' | 'all'
+    remoteControl?: boolean
+    enabled?: boolean
+  }): Promise<BridgeConnection> {
+    if (input.platform === 'wecom' && input.inboundMode === 'all')
+      throw new BridgeError('invalid', '企业微信智能机器人在群里只能收到 @机器人 的消息')
     const at = this.now().toISOString()
     const connection: BridgeConnection = {
       id: this.newId(),
       platform: input.platform,
       name: input.name.trim(),
       enabled: input.enabled ?? false,
-      domain: input.platform === 'feishu' ? input.domain ?? 'feishu' : undefined,
+      domain: input.platform === 'feishu' ? (input.domain ?? 'feishu') : undefined,
       secretNames: input.secretNames ?? {},
       inboundMode: input.inboundMode ?? 'mention',
       remoteControl: input.remoteControl ?? false,
@@ -218,15 +255,20 @@ export class BridgeService {
     }
     this.connections = await this.deps.store.updateConnections((list) => [...list, connection])
     this.deps.emit({ type: 'bridge:connection', connection })
-    if (connection.enabled) void this.connect(connection.id).catch((err) => this.log(`连接 ${connection.name} 失败：${(err as Error).message}`))
+    if (connection.enabled)
+      void this.connect(connection.id).catch((err) => this.log(`连接 ${connection.name} 失败：${(err as Error).message}`))
     return connection
   }
 
   /** 只改传了的字段；值为 undefined 的键视为没传（不会把凭据名等清空） */
-  async updateConnection(id: string, patch: Partial<Pick<BridgeConnection, 'name' | 'domain' | 'secretNames' | 'inboundMode' | 'remoteControl' | 'enabled'>>): Promise<BridgeConnection> {
+  async updateConnection(
+    id: string,
+    patch: Partial<Pick<BridgeConnection, 'name' | 'domain' | 'secretNames' | 'inboundMode' | 'remoteControl' | 'enabled'>>,
+  ): Promise<BridgeConnection> {
     const current = this.mustConnection(id)
     const given = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as typeof patch
-    if (current.platform === 'wecom' && given.inboundMode === 'all') throw new BridgeError('invalid', '企业微信智能机器人在群里只能收到 @机器人 的消息')
+    if (current.platform === 'wecom' && given.inboundMode === 'all')
+      throw new BridgeError('invalid', '企业微信智能机器人在群里只能收到 @机器人 的消息')
     const next: BridgeConnection = { ...current, ...given, name: (given.name ?? current.name).trim(), updatedAt: this.now().toISOString() }
     this.connections = await this.deps.store.updateConnections((list) => list.map((c) => (c.id === id ? next : c)))
     this.deps.emit({ type: 'bridge:connection', connection: next })
@@ -235,7 +277,8 @@ export class BridgeService {
     }
     const credentialsChanged = given.secretNames !== undefined || given.domain !== undefined
     if (given.enabled === false || (credentialsChanged && this.adapters.has(id))) await this.disconnect(id)
-    if (next.enabled && (given.enabled === true || credentialsChanged)) void this.connect(id).catch((err) => this.log(`连接 ${next.name} 失败：${(err as Error).message}`))
+    if (next.enabled && (given.enabled === true || credentialsChanged))
+      void this.connect(id).catch((err) => this.log(`连接 ${next.name} 失败：${(err as Error).message}`))
     return next
   }
 
@@ -295,7 +338,11 @@ export class BridgeService {
     const credential = key ? `${connection.platform}:${key}` : undefined
     const holder = credential ? activeCredentials.get(credential) : undefined
     if (credential && holder && holder !== `${this.owner}:${id}`) {
-      const health: Health = { state: 'failed', since: this.now().toISOString(), detail: '同一个应用 / 机器人已在本机的另一条连接上启用；同一凭据只能在一处使用' }
+      const health: Health = {
+        state: 'failed',
+        since: this.now().toISOString(),
+        detail: '同一个应用 / 机器人已在本机的另一条连接上启用；同一凭据只能在一处使用',
+      }
       this.setHealth(id, health)
       return health
     }
@@ -330,10 +377,14 @@ export class BridgeService {
     } catch (e) {
       if (this.adapters.get(id) === adapter) this.adapters.delete(id)
       this.releaseCredential(id)
-      await adapter.disconnect().catch(() => undefined)
+      await adapter.disconnect().catch((err: unknown) => this.log(`连接失败清理时出错：${(err as Error).message}`))
       if (stale()) return this.health(id)
       const message = (e as Error).message
-      const health: Health = { state: /auth|secret|凭据|token|app_?id|401|403/i.test(message) ? 'auth_failed' : 'failed', since: this.now().toISOString(), detail: message }
+      const health: Health = {
+        state: /auth|secret|凭据|token|app_?id|401|403/i.test(message) ? 'auth_failed' : 'failed',
+        since: this.now().toISOString(),
+        detail: message,
+      }
       this.setHealth(id, health)
       return health
     }
@@ -343,7 +394,7 @@ export class BridgeService {
         this.adapters.delete(id)
         this.releaseCredential(id)
       }
-      await adapter.disconnect().catch(() => undefined)
+      await adapter.disconnect().catch((err: unknown) => this.log(`清理过期连接时出错：${(err as Error).message}`))
       return this.health(id)
     }
     const health = adapter.health()
@@ -358,12 +409,14 @@ export class BridgeService {
     this.adapters.delete(id)
     this.releaseCredential(id)
     if (adapter) await adapter.disconnect().catch((e) => this.log(`断开时出错：${(e as Error).message}`))
-    if (adapter || (this.healthById.get(id)?.state ?? 'stopped') !== 'stopped') this.setHealth(id, { state: 'stopped', since: this.now().toISOString(), lastEventAt: this.healthById.get(id)?.lastEventAt })
+    if (adapter || (this.healthById.get(id)?.state ?? 'stopped') !== 'stopped')
+      this.setHealth(id, { state: 'stopped', since: this.now().toISOString(), lastEventAt: this.healthById.get(id)?.lastEventAt })
   }
 
   /** 测试平台专用：模拟群里来一条消息（开发与截图用） */
   async injectFake(connectionId: string, message: Partial<InboundMessage> & { text: string }): Promise<void> {
-    const adapter = this.adapters.get(connectionId) as (ChatAdapter & { inject?: (m: Partial<InboundMessage> & { text: string }) => Promise<void> }) | undefined
+    const adapter = this.adapters.get(connectionId) as
+      (ChatAdapter & { inject?: (m: Partial<InboundMessage> & { text: string }) => Promise<void> }) | undefined
     if (!adapter?.inject) throw new BridgeError('invalid', '只有已连接的测试平台连接能模拟消息')
     await adapter.inject(message)
   }
@@ -398,7 +451,7 @@ export class BridgeService {
         this.controlCodes.delete(code)
       }
     }
-    let code = ''
+    let code: string
     do code = String(randomInt(0, 1_000_000)).padStart(6, '0')
     while (this.controlCodes.has(code) || this.codes.has(code))
     const expiresAt = this.now().getTime() + BIND_CODE_TTL_MS
@@ -433,7 +486,7 @@ export class BridgeService {
     if (!(await this.deps.getRoom(roomId))) throw new BridgeError('not_found', '没有这个房间')
     if (this.bindingForRoom(roomId)) throw new BridgeError('conflict', '这个房间已经绑定了一个群，先解绑再换')
     for (const [code, entry] of this.codes) if (entry.roomId === roomId || entry.expiresAt < this.now().getTime()) this.codes.delete(code)
-    let code = ''
+    let code: string
     do code = String(randomInt(0, 1_000_000)).padStart(6, '0')
     while (this.codes.has(code))
     const expiresAt = this.now().getTime() + BIND_CODE_TTL_MS
@@ -441,7 +494,10 @@ export class BridgeService {
     return { code, expiresAt: new Date(expiresAt).toISOString() }
   }
 
-  async updateBinding(roomId: string, patch: Partial<Pick<ChatBinding, 'forward' | 'approval' | 'idle' | 'autoStartPerDay' | 'aliases' | 'ownerUserIds' | 'chatName'>>): Promise<ChatBinding> {
+  async updateBinding(
+    roomId: string,
+    patch: Partial<Pick<ChatBinding, 'forward' | 'approval' | 'idle' | 'autoStartPerDay' | 'aliases' | 'ownerUserIds' | 'chatName'>>,
+  ): Promise<ChatBinding> {
     const current = this.bindingForRoom(roomId)
     if (!current) throw new BridgeError('not_found', '这个房间没有绑定群聊')
     const given = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as BindingPatch
@@ -527,7 +583,12 @@ export class BridgeService {
     if (connection.controlChat && message.chatId === connection.controlChat.chatId) {
       if (message.sender.id !== connection.controlChat.ownerUserId) return
       if (!connection.remoteControl) {
-        await this.sendDirect(connection.id, message.chatId, '远程控场当前已关闭，请在圆桌「群聊连接」页开启远程控场开关。', message.replyRef)
+        await this.sendDirect(
+          connection.id,
+          message.chatId,
+          '远程控场当前已关闭，请在圆桌「群聊连接」页开启远程控场开关。',
+          message.replyRef,
+        )
         return
       }
       const cmd = parseControlCommand(message.text)
@@ -575,14 +636,26 @@ export class BridgeService {
     const msg = await this.deps.engine.ingestGuest(room.id, {
       name,
       content: text,
-      origin: { platform: connection.platform, bindingId: binding.id, externalId: message.externalId, externalUserId: message.sender.id, internal: message.sender.internal },
+      origin: {
+        platform: connection.platform,
+        bindingId: binding.id,
+        externalId: message.externalId,
+        externalUserId: message.sender.id,
+        internal: message.sender.internal,
+      },
     })
     let state: 'joined' | 'queued' | 'started' = msg.turnId ? 'joined' : 'queued'
     if (state === 'queued' && latest.idle === 'auto_start' && this.deps.startTurn && !this.stopped) {
       const fresh = await this.deps.getRoom(room.id)
       const day = localDay(this.now())
       const used = latest.autoStarts?.day === day ? latest.autoStarts.count : 0
-      if (fresh && (fresh.status === 'idle' || fresh.status === 'ended') && !this.deps.engine.isRunning(room.id) && used < latest.autoStartPerDay && !this.stopped) {
+      if (
+        fresh &&
+        (fresh.status === 'idle' || fresh.status === 'ended') &&
+        !this.deps.engine.isRunning(room.id) &&
+        used < latest.autoStartPerDay &&
+        !this.stopped
+      ) {
         const started = await this.deps.startTurn(room.id)
         if (started.ok) {
           state = 'started'
@@ -648,7 +721,11 @@ export class BridgeService {
     const existing = this.bindings.find((b) => b.connectionId === connection.id && b.chatId === message.chatId)
     if (existing) {
       const room = await this.deps.getRoom(existing.roomId)
-      await reply(existing.roomId === entry.roomId ? '这个群已经绑定到这个房间了。' : `这个群已经绑定了房间「${room?.title ?? existing.roomId}」，先在那个房间解绑再换。`)
+      await reply(
+        existing.roomId === entry.roomId
+          ? '这个群已经绑定到这个房间了。'
+          : `这个群已经绑定了房间「${room?.title ?? existing.roomId}」，先在那个房间解绑再换。`,
+      )
       return
     }
     const room = await this.deps.getRoom(entry.roomId)
@@ -675,7 +752,12 @@ export class BridgeService {
     }
     this.bindings = await this.deps.store.updateBindings((list) => [...list, binding])
     this.deps.emit({ type: 'bridge:binding', roomId: room.id, binding })
-    await this.enqueue(binding, 'notice', bindingNotice({ roomTitle: room.title, approval: binding.approval, forward: binding.forward, inboundMode: connection.inboundMode }), { replyRef: message.replyRef, approval: 'auto' })
+    await this.enqueue(
+      binding,
+      'notice',
+      bindingNotice({ roomTitle: room.title, approval: binding.approval, forward: binding.forward, inboundMode: connection.inboundMode }),
+      { replyRef: message.replyRef, approval: 'auto' },
+    )
   }
 
   /**
@@ -718,14 +800,27 @@ export class BridgeService {
   private async sendSettingsNotice(binding: ChatBinding, inboundMode?: 'mention' | 'all'): Promise<void> {
     const room = await this.deps.getRoom(binding.roomId)
     const mode = inboundMode ?? this.connections.find((c) => c.id === binding.connectionId)?.inboundMode
-    await this.enqueue(binding, 'notice', bindingNotice({ roomTitle: room?.title ?? '', approval: binding.approval, forward: binding.forward, inboundMode: mode, updated: true }), { approval: 'auto' })
+    await this.enqueue(
+      binding,
+      'notice',
+      bindingNotice({
+        roomTitle: room?.title ?? '',
+        approval: binding.approval,
+        forward: binding.forward,
+        inboundMode: mode,
+        updated: true,
+      }),
+      { approval: 'auto' },
+    )
   }
 
   /** 不经过 outbox 的一次性回复（绑定码出错等，群还没绑定） */
   private async sendDirect(connectionId: string, chatId: string, text: string, replyRef: unknown): Promise<boolean> {
     const adapter = this.adapters.get(connectionId)
     if (!adapter) return false
-    const result = await adapter.send({ chatId, text, idempotencyKey: this.newId(), replyRef }).catch((e) => ({ ok: false as const, code: 'network' as const, message: (e as Error).message }))
+    const result = await adapter
+      .send({ chatId, text, idempotencyKey: this.newId(), replyRef })
+      .catch((e) => ({ ok: false as const, code: 'network' as const, message: (e as Error).message }))
     if (!result.ok) this.log(`回复失败：${result.message}`)
     return result.ok
   }
@@ -733,10 +828,17 @@ export class BridgeService {
   // ---------- 外发 ----------
 
   async listOutbox(roomId: string): Promise<OutboxItem[]> {
-    return (await this.deps.store.listOutbox()).filter((item) => item.roomId === roomId).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+    return (await this.deps.store.listOutbox())
+      .filter((item) => item.roomId === roomId)
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
   }
 
-  private async enqueue(binding: ChatBinding, kind: OutboxKind, text: string, opts: { replyRef?: unknown; approval?: ChatBinding['approval']; turnId?: string } = {}): Promise<OutboxItem> {
+  private async enqueue(
+    binding: ChatBinding,
+    kind: OutboxKind,
+    text: string,
+    opts: { replyRef?: unknown; approval?: ChatBinding['approval']; turnId?: string } = {},
+  ): Promise<OutboxItem> {
     const at = this.now().toISOString()
     const approval = opts.approval ?? binding.approval
     const item = await this.deps.store.putOutbox({
@@ -763,7 +865,12 @@ export class BridgeService {
     if (!item) throw new BridgeError('not_found', '没有这条待发消息')
     if (item.status !== 'pending_approval') throw new BridgeError('conflict', '这条消息不在待确认状态')
     const edited = text?.trim()
-    const next = await this.deps.store.putOutbox({ ...item, text: edited || item.text, status: 'queued', updatedAt: this.now().toISOString() })
+    const next = await this.deps.store.putOutbox({
+      ...item,
+      text: edited || item.text,
+      status: 'queued',
+      updatedAt: this.now().toISOString(),
+    })
     this.deps.emit({ type: 'bridge:outbox', roomId: next.roomId, item: next })
     this.kickPump()
     return next
@@ -785,7 +892,13 @@ export class BridgeService {
     if (!item) throw new BridgeError('not_found', '没有这条待发消息')
     if (item.status !== 'failed') throw new BridgeError('conflict', '只有发送失败的消息能重试')
     this.itemRetryAt.delete(id)
-    const next = await this.deps.store.putOutbox({ ...item, status: 'queued', attempts: 0, error: undefined, updatedAt: this.now().toISOString() })
+    const next = await this.deps.store.putOutbox({
+      ...item,
+      status: 'queued',
+      attempts: 0,
+      error: undefined,
+      updatedAt: this.now().toISOString(),
+    })
     this.deps.emit({ type: 'bridge:outbox', roomId: next.roomId, item: next })
     this.kickPump()
     return next
@@ -824,7 +937,9 @@ export class BridgeService {
     const binding = this.bindingForRoom(roomId)
     // 只在仍是直播模式时发：主人中途切走直播，缓冲里的内部发言一律作废
     if (!binding || binding.forward !== 'live' || buffer.lines.length === 0 || this.stopped) return
-    void this.enqueue(binding, 'live', buffer.lines.join('\n\n'), { turnId: buffer.turnId, approval: 'auto' }).catch((e) => this.log(`外发失败：${(e as Error).message}`))
+    void this.enqueue(binding, 'live', buffer.lines.join('\n\n'), { turnId: buffer.turnId, approval: 'auto' }).catch((e) =>
+      this.log(`外发失败：${(e as Error).message}`),
+    )
   }
 
   private async hasOutboundFor(bindingId: string, turnId: string | undefined, kind: OutboxKind): Promise<boolean> {
@@ -836,11 +951,17 @@ export class BridgeService {
    * 提取完成后生成对外摘要（forward = digest）；默认待主人确认。
    * 同一轮只生成一次（手动重新提取不会再发一遍）；绑定之前开的轮次（内部会议）不对外发。
    */
-  async onExtracted(roomId: string, extract: Pick<RoomExtract, 'turnId' | 'summary' | 'decisions' | 'open_questions'>): Promise<OutboxItem | undefined> {
+  async onExtracted(
+    roomId: string,
+    extract: Pick<RoomExtract, 'turnId' | 'summary' | 'decisions' | 'open_questions'>,
+  ): Promise<OutboxItem | undefined> {
     const binding = this.bindingForRoom(roomId)
     if (!binding || binding.forward !== 'digest' || this.stopped) return undefined
     if (await this.hasOutboundFor(binding.id, extract.turnId, 'summary')) return undefined
-    const turn = await this.deps.getTurn?.(roomId, extract.turnId).catch(() => undefined)
+    const turn = await this.deps.getTurn?.(roomId, extract.turnId).catch((err: unknown) => {
+      this.log(`读取轮次 ${extract.turnId} 失败：${(err as Error).message}`)
+      return undefined
+    })
     if (turn && turn.startedAt < binding.createdAt) return undefined
     const room = await this.deps.getRoom(roomId)
     const guestLines = (await this.deps.readTurnMessages(roomId, extract.turnId).catch(() => []))
@@ -849,7 +970,13 @@ export class BridgeService {
     let text = FALLBACK_SUMMARY
     if (this.deps.chatText) {
       try {
-        const prompt = buildExternalSummaryPrompt({ roomTitle: room?.title ?? '', summary: extract.summary, decisions: extract.decisions, openQuestions: extract.open_questions, guestLines })
+        const prompt = buildExternalSummaryPrompt({
+          roomTitle: room?.title ?? '',
+          summary: extract.summary,
+          decisions: extract.decisions,
+          openQuestions: extract.open_questions,
+          guestLines,
+        })
         text = clampExternalSummary(await this.deps.chatText(prompt.system, prompt.user)) || FALLBACK_SUMMARY
       } catch (e) {
         this.log(`生成对外摘要失败，用兜底文案：${(e as Error).message}`)
@@ -880,10 +1007,13 @@ export class BridgeService {
     if (this.stopped) return
     if (this.wakeTimer && this.wakeTimer.at <= at) return
     if (this.wakeTimer) clearTimeout(this.wakeTimer.timer)
-    const timer = setTimeout(() => {
-      this.wakeTimer = undefined
-      this.kickPump()
-    }, Math.max(0, at - Date.now()))
+    const timer = setTimeout(
+      () => {
+        this.wakeTimer = undefined
+        this.kickPump()
+      },
+      Math.max(0, at - Date.now()),
+    )
     timer.unref?.()
     this.wakeTimer = { at, timer }
   }
@@ -899,7 +1029,9 @@ export class BridgeService {
   private async pump(): Promise<void> {
     do {
       this.pumpAgain = false
-      const queued = (await this.deps.store.listOutbox()).filter((item) => item.status === 'queued').sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+      const queued = (await this.deps.store.listOutbox())
+        .filter((item) => item.status === 'queued')
+        .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
       const blocked = new Set<string>()
       for (const item of queued) {
         if (this.stopped) return
@@ -932,7 +1064,8 @@ export class BridgeService {
     let until = 0
     if (limits.perHour && log.length >= limits.perHour) until = Math.max(until, log[log.length - limits.perHour]! + 3_600_000)
     const lastMinute = log.filter((t) => nowMs - t < 60_000)
-    if (limits.perMinute && lastMinute.length >= limits.perMinute) until = Math.max(until, lastMinute[lastMinute.length - limits.perMinute]! + 60_000)
+    if (limits.perMinute && lastMinute.length >= limits.perMinute)
+      until = Math.max(until, lastMinute[lastMinute.length - limits.perMinute]! + 60_000)
     return until > nowMs ? until : 0
   }
 
@@ -965,7 +1098,9 @@ export class BridgeService {
       this.lastSentAt.set(key, sentAt)
       if (result.ok) {
         sent = i + 1
-        this.sentLog.get(key)?.push(sentAt) ?? this.sentLog.set(key, [sentAt])
+        const list = this.sentLog.get(key)
+        if (list) list.push(sentAt)
+        else this.sentLog.set(key, [sentAt])
         continue
       }
       if (result.code === 'rate_limited') {

@@ -108,11 +108,15 @@ function execGitClone(url: string, targetDir: string, emptyHooksDir: string, dep
     }
     const args = [
       'clone',
-      '--depth', '1',
+      '--depth',
+      '1',
       '--single-branch',
-      '-c', 'protocol.file.allow=never',
-      '-c', 'core.symlinks=false',
-      '-c', `core.hooksPath=${emptyHooksDir}`,
+      '-c',
+      'protocol.file.allow=never',
+      '-c',
+      'core.symlinks=false',
+      '-c',
+      `core.hooksPath=${emptyHooksDir}`,
       '--',
       url,
       targetDir,
@@ -130,7 +134,11 @@ function execGitClone(url: string, targetDir: string, emptyHooksDir: string, dep
       finish(new Error(`克隆插件仓库失败（退出码 ${code}）${detail ? `：${detail}` : ''}`))
     })
     const timer = setTimeout(() => {
-      try { child.kill() } catch { /* ignore */ }
+      try {
+        child.kill()
+      } catch {
+        /* ignore */
+      }
       finish(new Error(`克隆插件仓库超时（>${Math.floor(timeoutMs / 1000)} 秒）`))
     }, timeoutMs)
   })
@@ -141,7 +149,13 @@ export async function clonePluginRepo(
   deps: CloneDeps = {},
 ): Promise<{ pluginDir: string; cleanup: () => Promise<void> }> {
   const scratch = await mkdtemp(join(tmpdir(), 'rt-plugin-git-'))
-  const cleanup = () => rm(scratch, { recursive: true, force: true }).catch(() => {})
+  const cleanup = async () => {
+    try {
+      await rm(scratch, { recursive: true, force: true })
+    } catch {
+      // 临时克隆目录若被系统杀毒进程瞬时占用，保留给 OS tmpdir 回收
+    }
+  }
   try {
     const emptyHooks = join(scratch, 'empty-hooks')
     const repoDir = join(scratch, 'repo')
@@ -154,7 +168,12 @@ export async function clonePluginRepo(
     if (rel.startsWith(`..${sep}`) || rel === '..' || isAbsolute(rel)) {
       throw new Error('插件仓库子目录越出仓库根目录')
     }
-    const st = await lstat(pluginDir).catch(() => undefined)
+    let st
+    try {
+      st = await lstat(pluginDir)
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') throw err
+    }
     if (!st || !st.isDirectory()) {
       throw new Error(spec.subdir ? `仓库中不存在子目录：${spec.subdir}` : '克隆结果不是有效目录')
     }

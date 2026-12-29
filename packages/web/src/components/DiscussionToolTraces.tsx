@@ -4,13 +4,7 @@ import type { ActiveToolCall } from '../stores/discussion'
 import { Icon, StatusBadge } from './ui'
 import styles from './DiscussionToolTraces.module.css'
 
-export function DiscussionToolTraces({
-  traces,
-  activeTool,
-}: {
-  traces?: ToolCallTrace[]
-  activeTool?: ActiveToolCall
-}) {
+export function DiscussionToolTraces({ traces, activeTool }: { traces?: ToolCallTrace[]; activeTool?: ActiveToolCall }) {
   const [expanded, setExpanded] = useState(false)
   const count = traces?.length ?? 0
 
@@ -29,15 +23,14 @@ export function DiscussionToolTraces({
       )}
       {count > 0 && (
         <div>
-          <button
-            type="button"
-            className={styles.toggle}
-            aria-expanded={expanded}
-            onClick={() => setExpanded((v) => !v)}
-          >
+          <button type="button" className={styles.toggle} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
             <Icon name="search" size={16} />
             <span>
-              已调用 {count} 次查证工具（{traces!.map((t) => t.label ?? t.name).slice(0, 2).join('、')}
+              已调用 {count} 次查证工具（
+              {traces!
+                .map((t) => t.label ?? t.name)
+                .slice(0, 2)
+                .join('、')}
               {count > 2 ? ' 等' : ''}）
             </span>
           </button>

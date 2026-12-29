@@ -115,10 +115,7 @@ export function UsagePage() {
   const companyName = companies.find((c) => c.id === currentId)?.name ?? '当前公司'
   const maxModelTokens = report?.byModel[0]?.totalTokens ?? 0
   const maxPersonaTokens = report?.byPersona[0]?.totalTokens ?? 0
-  const maxExecutorCount = Math.max(
-    report?.byExecutor[0]?.totalTokens ?? 0,
-    ...(report?.byExecutor.map((e) => e.tasks) ?? [0]),
-  )
+  const maxExecutorCount = Math.max(report?.byExecutor[0]?.totalTokens ?? 0, ...(report?.byExecutor.map((e) => e.tasks) ?? [0]))
   const maxRoomTokens = report?.byRoom[0]?.totalTokens ?? 0
   const guard = report?.dailyBudget
   const todayTokens = guard?.todayTokens ?? report?.totals.todayTokens ?? 0
@@ -179,7 +176,11 @@ export function UsagePage() {
         </InlineAlert>
       )}
 
-      {loading && !report && <p role="status" className={styles.empty}>正在统计用量数据…</p>}
+      {loading && !report && (
+        <p role="status" className={styles.empty}>
+          正在统计用量数据…
+        </p>
+      )}
 
       {report && (
         <>
@@ -198,7 +199,8 @@ export function UsagePage() {
                     今日已消耗 <strong className="tabular">{formatTokens(todayTokens)}</strong>
                     {limitTokens > 0 ? (
                       <>
-                        {' '}/ 每日上限 <strong className="tabular">{formatTokens(limitTokens)}</strong> tok（{pct}%）
+                        {' '}
+                        / 每日上限 <strong className="tabular">{formatTokens(limitTokens)}</strong> tok（{pct}%）
                       </>
                     ) : (
                       ' tok（当前未设每日硬上限）'
@@ -211,7 +213,8 @@ export function UsagePage() {
                 </div>
                 {limitTokens > 0 && (
                   <span className={styles.metricSub}>
-                    定时工作流与群聊自动开会达上限自动暂停{guard?.allowManualOverride ? ' · 允许创始人手动强制放行' : ' · 手动与自动均严格熔断'}
+                    定时工作流与群聊自动开会达上限自动暂停
+                    {guard?.allowManualOverride ? ' · 允许创始人手动强制放行' : ' · 手动与自动均严格熔断'}
                   </span>
                 )}
               </div>
@@ -303,9 +306,7 @@ export function UsagePage() {
             <div className={styles.metricCard}>
               <span className={styles.metricLabel}>活跃模型数</span>
               <strong className={`${styles.metricValue} tabular`}>{report.byModel.length}</strong>
-              <span className={styles.metricSub}>
-                {report.windowDays ? `近 ${report.windowDays} 天有调用记录` : '历史全部模型'}
-              </span>
+              <span className={styles.metricSub}>{report.windowDays ? `近 ${report.windowDays} 天有调用记录` : '历史全部模型'}</span>
             </div>
           </div>
 
@@ -318,7 +319,9 @@ export function UsagePage() {
                   {report.byModel.map((m) => (
                     <li key={m.model} className={styles.rankItem}>
                       <div className={styles.rankTop}>
-                        <span className={styles.rankName}><code>{m.model}</code></span>
+                        <span className={styles.rankName}>
+                          <code>{m.model}</code>
+                        </span>
                         <span className={styles.rankMeta}>
                           {m.calls} 次 · {formatTokens(m.totalTokens)} tok
                         </span>
@@ -341,7 +344,8 @@ export function UsagePage() {
                     <li key={p.personaId} className={styles.rankItem}>
                       <div className={styles.rankTop}>
                         <span className={styles.rankName}>
-                          {p.name}{p.title ? ` · ${p.title}` : ''}
+                          {p.name}
+                          {p.title ? ` · ${p.title}` : ''}
                         </span>
                         <span className={styles.rankMeta}>
                           {p.speeches} 次发言 · {formatTokens(p.totalTokens)} tok

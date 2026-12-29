@@ -1,0 +1,14 @@
+node_modules/
+**/dist/
+**/out/
+**/release/
+**/.tmp-data/
+**/.tmp-shots/
+**/.playwright-cli/
+**/.claude/
+**/.cursor/
+**/output/
+**/sessions/
+**/.roundtable/
+package-lock.json
+docs/superpowers/

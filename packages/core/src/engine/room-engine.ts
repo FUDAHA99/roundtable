@@ -57,7 +57,13 @@ export type EngineDeps = {
   /** 没有 usage 时按字数估 token：字数 / 2 */
   log?: (line: string) => void
   /** 知识库检索（v0.2）：给岗位发言补"相关资料"；maxChars 是检索层预算；返回 undefined 或空文本表示没有可注入的 */
-  retrieve?: (args: { room: Room; persona: Persona; history: Message[]; signal: AbortSignal; maxChars: number }) => Promise<{ text: string; refs: KnowledgeRef[] } | undefined>
+  retrieve?: (args: {
+    room: Room
+    persona: Persona
+    history: Message[]
+    signal: AbortSignal
+    maxChars: number
+  }) => Promise<{ text: string; refs: KnowledgeRef[] } | undefined>
   /** 岗位备忘（v0.2）：开会时给该岗位挑几条过去的备忘进固定层 */
   personaMemory?: (args: { room: Room; persona: Persona; history: Message[] }) => Promise<string[]>
   /** 滚动摘要（v0.2）：历史超出滚动层预算时折成前情提要；默认开，测试可关 */
@@ -126,7 +132,9 @@ export class RoomEngine {
   on(type: '*', handler: (e: EngineEvent) => void): () => void
   on<T extends EngineEventType>(type: T, handler: EngineHandler<T>): () => void
   on(type: EngineEventType | '*', handler: (e: never) => void): () => void {
-    return type === '*' ? this.emitter.on('*', handler as (e: EngineEvent) => void) : this.emitter.on(type, handler as EngineHandler<typeof type>)
+    return type === '*'
+      ? this.emitter.on('*', handler as (e: EngineEvent) => void)
+      : this.emitter.on(type, handler as EngineHandler<typeof type>)
   }
 
   /** 正在讨论，或者正在开始（还没登记运行态）：都算占用，路由和群聊桥据此不再重复开会 */
@@ -249,7 +257,9 @@ export class RoomEngine {
     if (!content) throw new Error('客人发言不能为空')
     await this.mustRoom(roomId)
     // 同一条平台消息只进一次（桥在写游标失败后重试时会再交一遍）
-    const existing = (await this.deps.data.readMessages(roomId)).find((m) => m.origin?.bindingId === input.origin.bindingId && m.origin.externalId === input.origin.externalId)
+    const existing = (await this.deps.data.readMessages(roomId)).find(
+      (m) => m.origin?.bindingId === input.origin.bindingId && m.origin.externalId === input.origin.externalId,
+    )
     if (existing) return existing
     const run = this.runs.get(roomId)
     const joinTurn = run && run.room.status !== 'converging' && !run.stopRequested
@@ -348,7 +358,12 @@ export class RoomEngine {
       const builder = this.deps.prompts.moderator
       if (!builder) this.emitter.emit({ type: 'error', roomId: room.id, error: '没有主持人提示词构造器，改用固定轮转' })
       else if (!hasModerator) this.emitter.emit({ type: 'error', roomId: room.id, error: '房间没有设主持人，改用固定轮转' })
-      else return createModeratorScheduler({ buildPrompt: builder, renderHistory: (m, p, max) => this.deps.prompts.history(m, p, splitBudget(max).history), log: this.log })
+      else
+        return createModeratorScheduler({
+          buildPrompt: builder,
+          renderHistory: (m, p, max) => this.deps.prompts.history(m, p, splitBudget(max).history),
+          log: this.log,
+        })
     }
     return ({ room: r, roster, state }) => roundRobinDecide(r, roster, state)
   }
@@ -388,7 +403,8 @@ export class RoomEngine {
   private async maybeFold(run: RunState, base: Message[]): Promise<void> {
     const budget = splitBudget(run.room.budget.contextChars).history
     const visible = run.summary ? base.filter((m) => m.seq > run.summary!.upToSeq) : base
-    const measure = (ms: Message[]) => this.deps.prompts.history(run.summary ? [summaryAsMessage(run.summary), ...ms] : ms, run.personas, Number.MAX_SAFE_INTEGER).length
+    const measure = (ms: Message[]) =>
+      this.deps.prompts.history(run.summary ? [summaryAsMessage(run.summary), ...ms] : ms, run.personas, Number.MAX_SAFE_INTEGER).length
     const plan = planFold(visible, measure, budget)
     if (!plan) return
     const lastSeq = plan.fold[plan.fold.length - 1]!.seq
@@ -399,7 +415,13 @@ export class RoomEngine {
     try {
       const text = clampSummary(await this.deps.llm.chatText(system, user))
       if (!text) throw new Error('模型返回了空的前情提要')
-      run.summary = await this.deps.data.saveSummary({ roomId: run.room.id, turnId: run.turn.id, upToSeq: lastSeq, text, updatedAt: this.now().toISOString() })
+      run.summary = await this.deps.data.saveSummary({
+        roomId: run.room.id,
+        turnId: run.turn.id,
+        upToSeq: lastSeq,
+        text,
+        updatedAt: this.now().toISOString(),
+      })
       this.emitter.emit({ type: 'summary', roomId: run.room.id, turnId: run.turn.id, summary: run.summary })
       this.log(`房间 ${run.room.title}：前情提要已更新，覆盖到第 ${lastSeq} 条`)
     } catch (e) {
@@ -439,7 +461,15 @@ export class RoomEngine {
         }
       } else {
         try {
-          decision = await scheduler({ room: run.room, roster: run.roster, state, ctx, history, llm: this.deps.llm, signal: run.abort.signal })
+          decision = await scheduler({
+            room: run.room,
+            roster: run.roster,
+            state,
+            ctx,
+            history,
+            llm: this.deps.llm,
+            signal: run.abort.signal,
+          })
         } catch (e) {
           if (run.stopRequested) return 'user_stop'
           this.emitter.emit({ type: 'error', roomId: run.room.id, error: `调度失败，改用轮转：${(e as Error).message}` })
@@ -554,7 +584,8 @@ ${r.text}`
           model: chosenModel,
           temperature: persona.temperature,
           signal: run.abort.signal,
-          onDelta: (text) => this.emitter.emit({ type: 'delta', roomId: run.room.id, messageId, senderId: persona.id, senderName: persona.name, text }),
+          onDelta: (text) =>
+            this.emitter.emit({ type: 'delta', roomId: run.room.id, messageId, senderId: persona.id, senderName: persona.name, text }),
           onToolStart: (info) =>
             this.emitter.emit({
               type: 'tool',
@@ -591,7 +622,11 @@ ${r.text}`
       } catch (e) {
         if (run.stopRequested) return false
         lastError = (e as Error).message
-        this.emitter.emit({ type: 'error', roomId: run.room.id, error: `${persona.name} 发言失败${attempt === 0 ? '，重试一次' : ''}：${lastError}` })
+        this.emitter.emit({
+          type: 'error',
+          roomId: run.room.id,
+          error: `${persona.name} 发言失败${attempt === 0 ? '，重试一次' : ''}：${lastError}`,
+        })
         if (attempt === 0 && this.retryDelayMs > 0) await new Promise((r) => setTimeout(r, this.retryDelayMs))
       }
     }
@@ -607,7 +642,14 @@ ${r.text}`
     return false
   }
 
-  private async recordSpeech(run: RunState, persona: Persona, messageId: string, result: StreamResult, kind?: Message['kind'], refs?: KnowledgeRef[]): Promise<Message> {
+  private async recordSpeech(
+    run: RunState,
+    persona: Persona,
+    messageId: string,
+    result: StreamResult,
+    kind?: Message['kind'],
+    refs?: KnowledgeRef[],
+  ): Promise<Message> {
     const tokens = result.usage ? result.usage.prompt + result.usage.completion : Math.ceil(result.text.length / 2)
     run.turn = { ...run.turn, tokens: run.turn.tokens + tokens }
     const msg = await this.deps.data.appendMessage(run.room.id, {
@@ -646,7 +688,8 @@ ${r.text}`
         model: chosenModel,
         temperature: speaker.temperature,
         signal: run.abort.signal,
-        onDelta: (text) => this.emitter.emit({ type: 'delta', roomId: run.room.id, messageId, senderId: speaker.id, senderName: speaker.name, text }),
+        onDelta: (text) =>
+          this.emitter.emit({ type: 'delta', roomId: run.room.id, messageId, senderId: speaker.id, senderName: speaker.name, text }),
       })
       if (run.stopRequested) return 'user_stop'
       await this.recordSpeech(run, speaker, messageId, result, 'convergence')
@@ -684,7 +727,10 @@ ${r.text}`
 
     const images: ImagePart[] = []
     for (const att of recentAtts) {
-      const buf = await this.deps.data.readAttachment(roomId, att).catch(() => undefined)
+      const buf = await this.deps.data.readAttachment(roomId, att).catch((err: unknown) => {
+        this.log(`读取讨论附图失败（${att.name}）：${(err as Error).message}`)
+        return undefined
+      })
       if (!buf || buf.byteLength === 0) continue
       images.push({ url: `data:${att.mime};base64,${buf.toString('base64')}` })
     }

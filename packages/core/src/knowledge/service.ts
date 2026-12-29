@@ -70,7 +70,15 @@ export class KnowledgeService {
     this.sources = await this.store.loadSources()
     if (!this.sources.some((s) => s.id === MEETINGS_SOURCE_ID)) {
       const stamp = this.now().toISOString()
-      this.sources.unshift({ id: MEETINGS_SOURCE_ID, kind: 'meetings', name: '过往会议', enabled: true, chunkCount: 0, createdAt: stamp, updatedAt: stamp })
+      this.sources.unshift({
+        id: MEETINGS_SOURCE_ID,
+        kind: 'meetings',
+        name: '过往会议',
+        enabled: true,
+        chunkCount: 0,
+        createdAt: stamp,
+        updatedAt: stamp,
+      })
       await this.store.saveSources(this.sources)
     }
     for (const c of await this.store.loadChunks()) this.chunks.set(c.id, c)
@@ -101,7 +109,17 @@ export class KnowledgeService {
 
   listSources(): KnowledgeSourceView[] {
     return [...this.sources]
-      .sort((a, b) => (a.id === MEETINGS_SOURCE_ID ? -1 : b.id === MEETINGS_SOURCE_ID ? 1 : a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0))
+      .sort((a, b) =>
+        a.id === MEETINGS_SOURCE_ID
+          ? -1
+          : b.id === MEETINGS_SOURCE_ID
+            ? 1
+            : a.createdAt < b.createdAt
+              ? -1
+              : a.createdAt > b.createdAt
+                ? 1
+                : 0,
+      )
       .map((s) => this.view(s))
   }
 
@@ -149,7 +167,8 @@ export class KnowledgeService {
     const r = KnowledgeSourcePatchSchema.safeParse(patch)
     if (!r.success) throw new KnowledgeError('invalid_input', z.prettifyError(r.error))
     const p = r.data
-    if (source.kind === MEETINGS_SOURCE_ID && (p.folder || p.url || p.text)) throw new KnowledgeError('invalid_input', '"过往会议"来源的内容由系统维护，只能改名或启停')
+    if (source.kind === MEETINGS_SOURCE_ID && (p.folder || p.url || p.text))
+      throw new KnowledgeError('invalid_input', '"过往会议"来源的内容由系统维护，只能改名或启停')
     const contentField = source.kind === 'folder' ? 'folder' : source.kind === 'url' ? 'url' : source.kind === 'text' ? 'text' : undefined
     const contentChanged = !!contentField && p[contentField] !== undefined
     const wasEnabled = source.enabled
@@ -200,7 +219,10 @@ export class KnowledgeService {
       this.emit(source)
     }
     const step = this.chain.then(() => this.indexOne(id))
-    this.chain = step.catch(() => undefined)
+    this.chain = step.then(
+      () => undefined,
+      () => undefined,
+    )
     return step
   }
 
@@ -216,7 +238,15 @@ export class KnowledgeService {
       const records: ChunkRecord[] = []
       for (const doc of docs) {
         for (const ch of chunkDocument(doc.text, { sourceId: chunkDocKey(id, doc.docId), docId: doc.docId })) {
-          records.push({ id: ch.id, sourceId: id, docId: doc.docId, headingPath: ch.headingPath, startLine: ch.startLine, endLine: ch.endLine, text: ch.text })
+          records.push({
+            id: ch.id,
+            sourceId: id,
+            docId: doc.docId,
+            headingPath: ch.headingPath,
+            startLine: ch.startLine,
+            endLine: ch.endLine,
+            text: ch.text,
+          })
         }
       }
       this.addChunks(records)
@@ -235,7 +265,7 @@ export class KnowledgeService {
       source.chunkCount = 0
       source.error = (e as Error).message
       source.updatedAt = this.now().toISOString()
-      await this.persist().catch(() => undefined)
+      await this.persist().catch((err: unknown) => this.log(`知识来源「${source.name}」保存索引失败状态出错：${(err as Error).message}`))
       this.log(`知识来源「${source.name}」索引失败：${source.error}`)
     } finally {
       this.indexing.delete(id)
@@ -391,8 +421,16 @@ export class KnowledgeService {
   }
 
   status(): KnowledgeStatus {
-    const stamps = this.sources.map((s) => s.lastIndexedAt).filter((x): x is string => !!x).sort()
-    return { chunkCount: this.chunks.size, indexing: [...this.indexing], lastIndexedAt: stamps.at(-1), embeddings: !!this.vectors && this.vectors.size > 0 }
+    const stamps = this.sources
+      .map((s) => s.lastIndexedAt)
+      .filter((x): x is string => !!x)
+      .sort()
+    return {
+      chunkCount: this.chunks.size,
+      indexing: [...this.indexing],
+      lastIndexedAt: stamps.at(-1),
+      embeddings: !!this.vectors && this.vectors.size > 0,
+    }
   }
 }
 

@@ -469,8 +469,8 @@ class HttpMcpSession implements McpSession {
       return rpc.result
     } catch (err) {
       if (err instanceof FallbackToLegacySseError) throw err
-      if (signal?.aborted) throw new Error('请求已取消')
-      if (ctrl.signal.aborted) throw new Error(`远程 MCP 请求 ${method} 超时（${this.opts.requestTimeoutMs}ms）`)
+      if (signal?.aborted) throw new Error('请求已取消', { cause: err })
+      if (ctrl.signal.aborted) throw new Error(`远程 MCP 请求 ${method} 超时（${this.opts.requestTimeoutMs}ms）`, { cause: err })
       throw err
     } finally {
       clearTimeout(timer)
@@ -698,9 +698,7 @@ class HttpMcpSession implements McpSession {
   }
 
   private dispatchRequest(method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
-    return this.mode === 'legacy_sse'
-      ? this.legacySseRequest(method, params, signal)
-      : this.streamableRequest(method, params, signal)
+    return this.mode === 'legacy_sse' ? this.legacySseRequest(method, params, signal) : this.streamableRequest(method, params, signal)
   }
 
   async listTools(): Promise<McpToolRaw[]> {
@@ -777,7 +775,14 @@ export class DiscussionMcpHost {
   }
 
   private sessionFor(server: ResolvedMcpServer): McpSession {
-    const sig = JSON.stringify([server.transport ?? 'stdio', server.command, server.args, server.url ?? '', server.headers ?? {}, server.env])
+    const sig = JSON.stringify([
+      server.transport ?? 'stdio',
+      server.command,
+      server.args,
+      server.url ?? '',
+      server.headers ?? {},
+      server.env,
+    ])
     const existing = this.sessions.get(server.id)
     if (existing && existing.configSignature === sig) {
       return existing

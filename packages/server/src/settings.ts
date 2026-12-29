@@ -93,17 +93,19 @@ export type Settings = z.infer<typeof SettingsSchema>
 export const SettingsPutSchema = z.object({
   llm: LlmSchema.partial().extend({ apiKey: z.string().optional() }).optional(),
   // 更新不能沿用 prefault：只改一家时，不得把其它已启用的执行者重置为默认值。
-  executors: z.object({
-    default: ExecutorIdSchema.optional(),
-    claude: ExecutorEntrySchema.optional(),
-    codex: ExecutorEntrySchema.optional(),
-    opencode: ExecutorEntrySchema.optional(),
-    gemini: ExecutorEntrySchema.optional(),
-    qwen: ExecutorEntrySchema.optional(),
-    cursor: ExecutorEntrySchema.optional(),
-    copilot: ExecutorEntrySchema.optional(),
-    aider: ExecutorEntrySchema.optional(),
-  }).optional(),
+  executors: z
+    .object({
+      default: ExecutorIdSchema.optional(),
+      claude: ExecutorEntrySchema.optional(),
+      codex: ExecutorEntrySchema.optional(),
+      opencode: ExecutorEntrySchema.optional(),
+      gemini: ExecutorEntrySchema.optional(),
+      qwen: ExecutorEntrySchema.optional(),
+      cursor: ExecutorEntrySchema.optional(),
+      copilot: ExecutorEntrySchema.optional(),
+      aider: ExecutorEntrySchema.optional(),
+    })
+    .optional(),
   execution: ExecutionSchema.partial().optional(),
   ui: UiSchema.partial().optional(),
   knowledge: z.object({ embeddings: EmbeddingsSchema.partial().optional() }).optional(),

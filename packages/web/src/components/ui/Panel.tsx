@@ -4,8 +4,15 @@ import styles from './Panel.module.css'
 
 export type PanelProps = Omit<ComponentPropsWithRef<'section'>, 'title'> & { title?: ReactNode; actions?: ReactNode }
 export function Panel({ title, actions, children, className = '', ...props }: PanelProps) {
-  return <section {...props} className={`${styles.panel} ${className}`}>
-    {(title || actions) && <header className={styles.header}>{title && <h2>{title}</h2>}{actions && <div className={styles.actions}>{actions}</div>}</header>}
-    {children}
-  </section>
+  return (
+    <section {...props} className={`${styles.panel} ${className}`}>
+      {(title || actions) && (
+        <header className={styles.header}>
+          {title && <h2>{title}</h2>}
+          {actions && <div className={styles.actions}>{actions}</div>}
+        </header>
+      )}
+      {children}
+    </section>
+  )
 }

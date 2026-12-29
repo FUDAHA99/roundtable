@@ -46,7 +46,9 @@ test('applyPlugins：启用的插件把执行者与通知器登记进注册表�
   assert.deepEqual(summary.provides.executors, [{ id: 'plugin:acme-tools:echo', name: '提示词回显', command: 'node' }])
   assert.deepEqual(summary.provides.personaPacks, [{ id: 'ecommerce', name: '电商团队', personas: 2, templates: 1 }])
   assert.deepEqual(summary.provides.workflowPresets, ['电商运营周会'])
-  assert.deepEqual(pluginMcpServers(installed.manifest), [{ id: 'plugin:acme-tools:db', name: '公司数据库', command: 'npx', args: ['-y', '@acme/db-mcp'], env: { DB_URL: '$secret:DB_URL' } }])
+  assert.deepEqual(pluginMcpServers(installed.manifest), [
+    { id: 'plugin:acme-tools:db', name: '公司数据库', command: 'npx', args: ['-y', '@acme/db-mcp'], env: { DB_URL: '$secret:DB_URL' } },
+  ])
 })
 
 test('McpStore.syncPluginServers：加新的、删多的、保留用户的启停；prune 撤掉已卸载插件的条目', async () => {
@@ -66,11 +68,20 @@ test('McpStore.syncPluginServers：加新的、删多的、保留用户的启停
   assert.equal(list.find((s) => s.id === 'plugin:acme:db')!.enabled, false, '用户的停用保留')
 
   list = await store.syncPluginServers('acme', [])
-  assert.deepEqual(list.map((s) => s.id), ['user1'])
+  assert.deepEqual(
+    list.map((s) => s.id),
+    ['user1'],
+  )
 
-  await store.syncPluginServers('gone', servers.map((s) => ({ ...s, id: 'plugin:gone:db' })))
+  await store.syncPluginServers(
+    'gone',
+    servers.map((s) => ({ ...s, id: 'plugin:gone:db' })),
+  )
   await store.prunePluginServers(['acme'])
-  assert.deepEqual((await store.list()).map((s) => s.id), ['user1'])
+  assert.deepEqual(
+    (await store.list()).map((s) => s.id),
+    ['user1'],
+  )
 })
 
 test('内置预置与插件同一形状：14 岗位 5 模板一个岗位包，3 个工作流预置', () => {

@@ -77,7 +77,9 @@
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  transition: background-color var(--motion-feedback) var(--ease), color var(--motion-feedback) var(--ease);
+  transition:
+    background-color var(--motion-feedback) var(--ease),
+    color var(--motion-feedback) var(--ease);
 }
 
 .winBtn:hover:not(:disabled) {
@@ -90,11 +92,11 @@
 }
 
 .closeBtn:hover:not(:disabled) {
-  background: #D9383A;
+  background: #d9383a;
   color: var(--on-accent);
 }
 
 .closeBtn:active:not(:disabled) {
-  background: #B82A2C;
+  background: #b82a2c;
   color: var(--on-accent);
 }

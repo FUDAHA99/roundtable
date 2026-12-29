@@ -27,12 +27,16 @@ const llmReply = {
 
 function fakeLlm(): LlmClient & { lastUser?: string } {
   const c: LlmClient & { lastUser?: string } = {
-    async chatStream() { throw new Error('extract 不该调 chatStream') },
+    async chatStream() {
+      throw new Error('extract 不该调 chatStream')
+    },
     async chatJson<T>(schema: z.ZodType<T>, _s: string, user: string) {
       c.lastUser = user
       return schema.parse(llmReply)
     },
-    async chatText() { return '' },
+    async chatText() {
+      return ''
+    },
     async ping() {},
   }
   return c
@@ -48,7 +52,10 @@ test('buildExtractUser 带标题、编号和发言人', () => {
 test('runExtract 补齐 id、model、extracted_at', async () => {
   const llm = fakeLlm()
   const e = await runExtract(llm, transcript, 'cc/x', new Date('2026-09-28T01:02:03Z'))
-  assert.deepEqual(e.action_items.map((a) => a.id), ['a1', 'a2'])
+  assert.deepEqual(
+    e.action_items.map((a) => a.id),
+    ['a1', 'a2'],
+  )
   assert.equal(e.model, 'cc/x')
   assert.equal(e.extracted_at, '2026-09-28T01:02:03.000Z')
   assert.match(llm.lastUser ?? '', /out_trade_no/)
@@ -66,8 +73,14 @@ test('initialIssueState 全部 proposed 并解析指派', async () => {
 function captureWarn<T>(fn: () => Promise<T>): Promise<{ result: T; warnings: string[] }> {
   const warnings: string[] = []
   const orig = console.warn
-  console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
-  return fn().then((result) => ({ result, warnings })).finally(() => { console.warn = orig })
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(' '))
+  }
+  return fn()
+    .then((result) => ({ result, warnings }))
+    .finally(() => {
+      console.warn = orig
+    })
 }
 
 test('runExtract 提示词超过 60000 字符时警告并给出实际长度', async () => {

@@ -116,7 +116,7 @@ test('v1.3 服务端路由：远程 HTTP MCP 创建与工具探测、讨论室�
   const forcedStart = await json(`${base}/rooms/${forkBody.room.id}/engine/start`, 'POST', { force: true })
   assert.equal(forcedStart.status, 202)
   // 立即停止以免后台残余异步轮次
-  await json(`${base}/rooms/${forkBody.room.id}/engine/stop`, 'POST').catch(() => undefined)
+  await json(`${base}/rooms/${forkBody.room.id}/engine/stop`, 'POST')
 
   // 4. 测试 Embedding 连通性探测接口
   const embRes = await json('/api/llm/test-embeddings', 'POST', {

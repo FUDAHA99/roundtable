@@ -23,14 +23,31 @@ test('WorkflowStore：从预置创建、部分更新不丢步骤、删除、运�
   assert.equal(upd.name, '改名')
   assert.equal(upd.enabled, false)
   assert.deepEqual(upd.steps, wf.steps, '没传 steps 时原样保留')
-  await assert.rejects(store.update(wf.id, { trigger: { kind: 'schedule', cron: '', timezone: 'x' } }), (e: WorkflowError) => e.code === 'invalid_input')
+  await assert.rejects(
+    store.update(wf.id, { trigger: { kind: 'schedule', cron: '', timezone: 'x' } }),
+    (e: WorkflowError) => e.code === 'invalid_input',
+  )
   await assert.rejects(store.update('nope', { name: 'x' }), (e: WorkflowError) => e.code === 'not_found')
   await assert.rejects(store.create({ name: '缺步骤' }), (e: WorkflowError) => e.code === 'invalid_input')
 
-  const run = await store.saveRun({ id: 'r1', workflowId: wf.id, workflowName: wf.name, startedAt: '2026-09-30T00:00:00Z', status: 'running', phase: 'meeting', roomId: 'room', taskIds: [], log: [] })
+  const run = await store.saveRun({
+    id: 'r1',
+    workflowId: wf.id,
+    workflowName: wf.name,
+    startedAt: '2026-09-30T00:00:00Z',
+    status: 'running',
+    phase: 'meeting',
+    roomId: 'room',
+    taskIds: [],
+    log: [],
+  })
   assert.equal(run.phase, 'meeting')
   await store.saveRun({ ...run, id: 'r2', startedAt: '2026-09-30T01:00:00Z', status: 'done' })
-  assert.deepEqual((await store.listRuns()).map((r) => r.id), ['r2', 'r1'], '新的在前')
+  assert.deepEqual(
+    (await store.listRuns()).map((r) => r.id),
+    ['r2', 'r1'],
+    '新的在前',
+  )
   assert.deepEqual((await store.listRuns('other')).length, 0)
   assert.equal((await store.getRun('r1'))?.status, 'running')
   await assert.rejects(store.mustGetRun('nope'), (e: WorkflowError) => e.code === 'run_not_found')
@@ -47,7 +64,10 @@ test('通知：三种消息体；$secret 解引用；缺密钥、HTTP 错误、�
   const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), body: String(init?.body) })
     if (String(url).includes('bad')) return new Response('x', { status: 500 })
-    if (String(url).includes('slow')) return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('a'), { name: 'AbortError' }))))
+    if (String(url).includes('slow'))
+      return new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('a'), { name: 'AbortError' }))),
+      )
     return new Response('{}', { status: 200 })
   }) as unknown as typeof fetch
   const resolveSecret = async (name: string) => (name === 'HOOK' ? 'https://hook.test/ok' : undefined)
@@ -56,8 +76,18 @@ test('通知：三种消息体；$secret 解引用；缺密钥、HTTP 错误、�
   assert.deepEqual(ok, { ok: true, status: 200 })
   assert.equal(calls[0].url, 'https://hook.test/ok')
   assert.match(calls[0].body, /"msg_type":"text"/)
-  assert.deepEqual(await sendNotification({ ...base, type: 'webhook', url: '$secret:NOPE' }, 'x', { fetchImpl, resolveSecret }), { ok: false, error: '缺少密钥：NOPE' })
-  assert.deepEqual(await sendNotification({ ...base, type: 'webhook', url: 'https://hook.test/bad' }, 'x', { fetchImpl, resolveSecret }), { ok: false, status: 500, error: 'HTTP 500' })
-  assert.deepEqual(await sendNotification({ ...base, type: 'webhook', url: 'https://hook.test/slow' }, 'x', { fetchImpl, resolveSecret, timeoutMs: 20 }), { ok: false, error: '发送超时' })
+  assert.deepEqual(await sendNotification({ ...base, type: 'webhook', url: '$secret:NOPE' }, 'x', { fetchImpl, resolveSecret }), {
+    ok: false,
+    error: '缺少密钥：NOPE',
+  })
+  assert.deepEqual(await sendNotification({ ...base, type: 'webhook', url: 'https://hook.test/bad' }, 'x', { fetchImpl, resolveSecret }), {
+    ok: false,
+    status: 500,
+    error: 'HTTP 500',
+  })
+  assert.deepEqual(
+    await sendNotification({ ...base, type: 'webhook', url: 'https://hook.test/slow' }, 'x', { fetchImpl, resolveSecret, timeoutMs: 20 }),
+    { ok: false, error: '发送超时' },
+  )
   assert.equal((await sendNotification({ ...base }, 'x', { fetchImpl, resolveSecret })).ok, false)
 })

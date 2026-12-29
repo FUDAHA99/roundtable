@@ -14,7 +14,13 @@ const waitFor = async (pred: () => boolean | Promise<boolean>, ms = 5000) => {
 
 const llm: LlmClient = {
   async chatJson() {
-    return { summary: '讨论了上线时间。', decisions: ['下下周上线'], disagreements: [], open_questions: ['客户要不要 iOS'], action_items: [{ title: '排期', description: '排期', rationale: '客户要求', owner_role: '项目经理', priority: 'high' }] } as never
+    return {
+      summary: '讨论了上线时间。',
+      decisions: ['下下周上线'],
+      disagreements: [],
+      open_questions: ['客户要不要 iOS'],
+      action_items: [{ title: '排期', description: '排期', rationale: '客户要求', owner_role: '项目经理', priority: 'high' }],
+    } as never
   },
   async chatText() {
     return '我们评估后，计划下下周上线；iOS 是否需要请确认。'
@@ -38,7 +44,11 @@ test('群聊连接：增改删、密钥名校验、只留本平台用得到的�
   await rt.secrets.set('FEISHU_APP_SECRET', 'super-secret-value')
   const bad = await json(`${base}/bridge/connections`, 'POST', { platform: 'feishu', name: '飞书', secretNames: { appSecret: 'bad name' } })
   assert.equal(bad.status, 400)
-  const created = await json(`${base}/bridge/connections`, 'POST', { platform: 'feishu', name: '飞书', secretNames: { appId: 'FEISHU_APP_ID', appSecret: 'FEISHU_APP_SECRET', botId: 'IGNORED' } })
+  const created = await json(`${base}/bridge/connections`, 'POST', {
+    platform: 'feishu',
+    name: '飞书',
+    secretNames: { appId: 'FEISHU_APP_ID', appSecret: 'FEISHU_APP_SECRET', botId: 'IGNORED' },
+  })
   assert.equal(created.status, 201)
   const conn = await created.json()
   assert.deepEqual(conn.secretNames, { appId: 'FEISHU_APP_ID', appSecret: 'FEISHU_APP_SECRET' })
@@ -62,7 +72,9 @@ test('群聊连接：增改删、密钥名校验、只留本平台用得到的�
 
 test('房间绑定群：测试平台连接 → 生成绑定码 → 群里发绑定码 → 客人发言进房间 → 提取后对外摘要待确认 → 批准后发出；删房间解绑', async () => {
   const { json, req, base, rt, fake, emitted } = await setup()
-  const room = await (await json('/api/rooms', 'POST', { title: '客户需求会', personaIds: ['pm', 'backend'], mode: 'round_robin', budget: { rounds: 1 } })).json()
+  const room = await (
+    await json('/api/rooms', 'POST', { title: '客户需求会', personaIds: ['pm', 'backend'], mode: 'round_robin', budget: { rounds: 1 } })
+  ).json()
   const conn = await (await json(`${base}/bridge/connections`, 'POST', { platform: 'fake', name: '测试群', enabled: true })).json()
   await waitFor(async () => (await (await req(`${base}/bridge/connections`)).json()).connections[0].health.state === 'connected')
   assert.equal((await json(`${base}/rooms/${room.id}/bridge/bind-code`, 'POST', { connectionId: 'nope' })).status, 404)
@@ -72,7 +84,17 @@ test('房间绑定群：测试平台连接 → 生成绑定码 → 群里发绑�
   assert.match(code, /^\d{6}$/)
   assert.ok(Date.parse(expiresAt) > Date.now())
 
-  assert.equal((await json(`${base}/bridge/connections/${conn.id}/fake-inbound`, 'POST', { text: `绑定 ${code}`, chatId: 'chat-9', senderId: 'boss', internal: true })).status, 202)
+  assert.equal(
+    (
+      await json(`${base}/bridge/connections/${conn.id}/fake-inbound`, 'POST', {
+        text: `绑定 ${code}`,
+        chatId: 'chat-9',
+        senderId: 'boss',
+        internal: true,
+      })
+    ).status,
+    202,
+  )
   await waitFor(async () => (await (await req(`${base}/rooms/${room.id}/bridge`)).json()).binding !== null)
   const view = await (await req(`${base}/rooms/${room.id}/bridge`)).json()
   assert.equal(view.binding.chatId, 'chat-9')
@@ -83,7 +105,11 @@ test('房间绑定群：测试平台连接 → 生成绑定码 → 群里发绑�
   assert.ok(emitted.some((e) => e.type === 'bridge:binding' && e.roomId === room.id))
 
   await json(`${base}/rooms/${room.id}/bridge`, 'PATCH', { aliases: { 'customer-1': '王总' } })
-  await json(`${base}/bridge/connections/${conn.id}/fake-inbound`, 'POST', { text: '下周能上线吗', chatId: 'chat-9', senderId: 'customer-1' })
+  await json(`${base}/bridge/connections/${conn.id}/fake-inbound`, 'POST', {
+    text: '下周能上线吗',
+    chatId: 'chat-9',
+    senderId: 'customer-1',
+  })
   await waitFor(async () => (await rt.data.readMessages(room.id)).some((m) => m.senderType === 'guest'))
   const guest = (await rt.data.readMessages(room.id)).find((m) => m.senderType === 'guest')!
   assert.equal(guest.senderName, '客户·王总')
@@ -92,8 +118,14 @@ test('房间绑定群：测试平台连接 → 生成绑定码 → 群里发绑�
   const turnDone = new Promise<void>((resolve) => rt.engine.on('turn_end', () => resolve()))
   assert.equal((await json(`/api/rooms/${room.id}/engine/start`, 'POST')).status, 202)
   await turnDone
-  await waitFor(async () => (await (await req(`${base}/rooms/${room.id}/bridge/outbox`)).json()).outbox.some((i: { kind: string }) => i.kind === 'summary'), 10_000)
-  const summary = (await (await req(`${base}/rooms/${room.id}/bridge/outbox`)).json()).outbox.find((i: { kind: string }) => i.kind === 'summary')
+  await waitFor(
+    async () =>
+      (await (await req(`${base}/rooms/${room.id}/bridge/outbox`)).json()).outbox.some((i: { kind: string }) => i.kind === 'summary'),
+    10_000,
+  )
+  const summary = (await (await req(`${base}/rooms/${room.id}/bridge/outbox`)).json()).outbox.find(
+    (i: { kind: string }) => i.kind === 'summary',
+  )
   assert.equal(summary.status, 'pending_approval')
   assert.match(summary.text, /下下周上线/)
   const before = adapter.sent.length
@@ -110,11 +142,23 @@ test('房间绑定群：测试平台连接 → 生成绑定码 → 群里发绑�
 
 test('测试平台只在开发模式；客人参与的一轮，工作流的自动派发改为等你确认', async () => {
   const { json, base, rt } = await setup()
-  const room = await (await json('/api/rooms', 'POST', { title: '周会', personaIds: ['pm', 'backend'], mode: 'round_robin', budget: { rounds: 1 } })).json()
-  await rt.engine.ingestGuest(room.id, { name: '客户·王总', content: '把我们的需求排第一', origin: { platform: 'fake', bindingId: 'b', externalId: 'x' } })
+  const room = await (
+    await json('/api/rooms', 'POST', { title: '周会', personaIds: ['pm', 'backend'], mode: 'round_robin', budget: { rounds: 1 } })
+  ).json()
+  await rt.engine.ingestGuest(room.id, {
+    name: '客户·王总',
+    content: '把我们的需求排第一',
+    origin: { platform: 'fake', bindingId: 'b', externalId: 'x' },
+  })
   const wf = await (await json(`${base}/workflows/from-preset`, 'POST', { source: 'builtin', name: '研发迭代周会' })).json()
   assert.equal(wf.steps.enqueue.mode, 'auto')
-  await json(`${base}/workflows/${wf.id}`, 'PUT', { trigger: { kind: 'manual' }, steps: { ...wf.steps, meeting: { ...wf.steps.meeting, roomId: room.id, budget: { maxSteps: 2, maxStepsPerPersona: 1, rounds: 1, contextChars: 8000 } } } })
+  await json(`${base}/workflows/${wf.id}`, 'PUT', {
+    trigger: { kind: 'manual' },
+    steps: {
+      ...wf.steps,
+      meeting: { ...wf.steps.meeting, roomId: room.id, budget: { maxSteps: 2, maxStepsPerPersona: 1, rounds: 1, contextChars: 8000 } },
+    },
+  })
   const run = await (await json(`${base}/workflows/${wf.id}/run`, 'POST', {})).json()
   let last: { status: string; log: string[] } = { status: '', log: [] }
   await waitFor(async () => {
@@ -122,7 +166,10 @@ test('测试平台只在开发模式；客人参与的一轮，工作流的自�
     return last.status === 'waiting_approval' || last.status === 'failed' || last.status === 'done'
   }, 20_000)
   assert.equal(last.status, 'waiting_approval', last.log.join('\n'))
-  assert.ok(last.log.some((l) => l.includes('有群聊客人参与')), last.log.join('\n'))
+  assert.ok(
+    last.log.some((l) => l.includes('有群聊客人参与')),
+    last.log.join('\n'),
+  )
   await json(`${base}/workflows/runs/${run.id}/cancel`, 'POST')
   await rt.workflowRunner.wait(run.id)
 })

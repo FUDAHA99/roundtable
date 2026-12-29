@@ -13,10 +13,33 @@ export type TabsProps<T extends string> = {
 }
 export function Tabs<T extends string>({ tabs, value, onChange, panelId, label, className = '' }: TabsProps<T>) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
-  return <div className={`${styles.tabs} ${className}`} role="tablist" aria-label={label}>
-    {tabs.map((tab, index) => <button key={tab.id} ref={(node) => { buttons.current[index] = node }} type="button" role="tab" id={`${panelId}-tab-${tab.id}`} aria-controls={`${panelId}-panel-${tab.id}`} aria-selected={tab.id === value} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)} onKeyDown={(event) => {
-      const next = nextTabIndex(index, event.key, tabs.length)
-      if (next !== null) { event.preventDefault(); onChange(tabs[next].id); buttons.current[next]?.focus() }
-    }}>{tab.label}</button>)}
-  </div>
+  return (
+    <div className={`${styles.tabs} ${className}`} role="tablist" aria-label={label}>
+      {tabs.map((tab, index) => (
+        <button
+          key={tab.id}
+          ref={(node) => {
+            buttons.current[index] = node
+          }}
+          type="button"
+          role="tab"
+          id={`${panelId}-tab-${tab.id}`}
+          aria-controls={`${panelId}-panel-${tab.id}`}
+          aria-selected={tab.id === value}
+          tabIndex={tab.id === value ? 0 : -1}
+          onClick={() => onChange(tab.id)}
+          onKeyDown={(event) => {
+            const next = nextTabIndex(index, event.key, tabs.length)
+            if (next !== null) {
+              event.preventDefault()
+              onChange(tabs[next].id)
+              buttons.current[next]?.focus()
+            }
+          }}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  )
 }

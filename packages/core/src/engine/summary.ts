@@ -53,7 +53,10 @@ export function planFold(
   return fold.length > 0 ? { fold, keep } : undefined
 }
 
-export function buildSummaryPrompt(args: { previous?: string; foldText: string; roomTitle: string; topic: string }): { system: string; user: string } {
+export function buildSummaryPrompt(args: { previous?: string; foldText: string; roomTitle: string; topic: string }): {
+  system: string
+  user: string
+} {
   const system = [
     '你是会议记录员，负责维护一份"前情提要"，让后续发言的人不看原文也能接上讨论。',
     `用中文、Markdown，不超过 ${SUMMARY_MAX_CHARS} 字，固定两节：`,

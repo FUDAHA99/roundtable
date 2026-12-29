@@ -70,7 +70,9 @@ export class FakeChatAdapter implements ChatAdapter {
 }
 
 /** 测试与开发用的工厂：同一条连接复用同一个实例，测试能拿到它注入消息、读发送记录 */
-export function fakeAdapterFactory(opts: { limits?: AdapterLimits; plan?: FakeSendPlan; credentialKey?: (connection: BridgeConnection) => string | undefined } = {}): AdapterFactory & { instances: Map<string, FakeChatAdapter> } {
+export function fakeAdapterFactory(
+  opts: { limits?: AdapterLimits; plan?: FakeSendPlan; credentialKey?: (connection: BridgeConnection) => string | undefined } = {},
+): AdapterFactory & { instances: Map<string, FakeChatAdapter> } {
   const instances = new Map<string, FakeChatAdapter>()
   const create: AdapterFactory = async (connection) => {
     const adapter = new FakeChatAdapter(connection, opts.limits, opts.plan, opts.credentialKey?.(connection))

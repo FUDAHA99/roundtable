@@ -6,7 +6,9 @@ export const MIN_REDACT_LENGTH = 8
 export type Redactor = (text: string) => string
 
 export function createRedactor(values: Iterable<string>): Redactor {
-  const secrets = [...new Set([...values].filter((v) => typeof v === 'string' && v.length >= MIN_REDACT_LENGTH))].sort((a, b) => b.length - a.length)
+  const secrets = [...new Set([...values].filter((v) => typeof v === 'string' && v.length >= MIN_REDACT_LENGTH))].sort(
+    (a, b) => b.length - a.length,
+  )
   if (secrets.length === 0) return (t) => t
   return (text) => {
     let out = text

@@ -1,7 +1,15 @@
 import { findLlmPreset, llmPresets, type LlmPreset } from '../llm-presets'
 import styles from './LlmPresetPicker.module.css'
 
-export function LlmPresetPicker({ baseUrl, disabled, onPick }: { baseUrl: string; disabled?: boolean; onPick: (preset: LlmPreset) => void }) {
+export function LlmPresetPicker({
+  baseUrl,
+  disabled,
+  onPick,
+}: {
+  baseUrl: string
+  disabled?: boolean
+  onPick: (preset: LlmPreset) => void
+}) {
   const picked = findLlmPreset(baseUrl)
   return (
     <div>

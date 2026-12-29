@@ -38,9 +38,7 @@ export const useMcpStore = create<McpState>((set) => {
   function accept(key: string, item: McpServer | null) {
     changes.set(key, item)
     set((state) => ({
-      servers: item
-        ? [...state.servers.filter((value) => value.id !== key), item]
-        : state.servers.filter((value) => value.id !== key),
+      servers: item ? [...state.servers.filter((value) => value.id !== key), item] : state.servers.filter((value) => value.id !== key),
     }))
   }
   return {

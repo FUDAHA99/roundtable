@@ -52,8 +52,16 @@ test('cursorAdapter：sandbox / full 命令参数、模型与续跑，解析 NDJ
     { bin: 'node', args: ['/cli/cursor-agent.js'] },
   )
   assert.deepEqual(fullCmd.args, [
-    '/cli/cursor-agent.js', '-p', '--trust', '--output-format', 'stream-json',
-    '--force', '--model', 'claude-4.5-sonnet', '--resume', 'chat-99',
+    '/cli/cursor-agent.js',
+    '-p',
+    '--trust',
+    '--output-format',
+    'stream-json',
+    '--force',
+    '--model',
+    'claude-4.5-sonnet',
+    '--resume',
+    'chat-99',
   ])
 
   const { state, events } = feedLines(cursorAdapter, [
@@ -61,10 +69,22 @@ test('cursorAdapter：sandbox / full 命令参数、模型与续跑，解析 NDJ
     JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: '正在检查 retry.ts' }] } }),
     JSON.stringify({ type: 'tool_call', subtype: 'started', tool_call: { editToolCall: { args: { path: 'retry.ts' } } } }),
     JSON.stringify({ type: 'tool_call', subtype: 'completed', tool_call: { editToolCall: { result: 'ok' } } }),
-    JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: '已完成指数退避改造并通过单测。', session_id: 'sess-cursor-1' }),
+    JSON.stringify({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: '已完成指数退避改造并通过单测。',
+      session_id: 'sess-cursor-1',
+    }),
   ])
-  assert.equal(events.some((e) => e.type === 'tool_use' && e.tool === 'edit'), true)
-  assert.equal(events.some((e) => e.type === 'tool_result' && e.tool === 'edit'), true)
+  assert.equal(
+    events.some((e) => e.type === 'tool_use' && e.tool === 'edit'),
+    true,
+  )
+  assert.equal(
+    events.some((e) => e.type === 'tool_result' && e.tool === 'edit'),
+    true,
+  )
   const fin = await cursorAdapter.finalize({ events, state, lastMessageFile: '/tmp/x', readFile: async () => '' })
   assert.equal(fin.agentSessionId, 'sess-cursor-1')
   assert.equal(fin.summary, '已完成指数退避改造并通过单测。')
@@ -80,12 +100,7 @@ test('copilotAdapter：短提示词内联 -p，超长提示词自动落盘 .prom
   assert.equal(longCmd.args.includes('--allow-all'), true)
   assert.deepEqual(longCmd.files, { '/tmp/runs/run-1.prompt.md': hugePrompt })
 
-  const { state, events } = feedLines(copilotAdapter, [
-    '已阅读代码。',
-    '',
-    '【需要你回答】',
-    '1. 最大重试次数定为 3 次还是 5 次？',
-  ])
+  const { state, events } = feedLines(copilotAdapter, ['已阅读代码。', '', '【需要你回答】', '1. 最大重试次数定为 3 次还是 5 次？'])
   const fin = await copilotAdapter.finalize({ events, state, lastMessageFile: '/tmp/x', readFile: async () => '' })
   assert.equal(detectHelpRequest(fin.summary), '1. 最大重试次数定为 3 次还是 5 次？')
 })

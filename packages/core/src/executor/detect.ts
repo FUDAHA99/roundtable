@@ -110,15 +110,21 @@ async function hasLocalCredentials(id: LocalProbeId, deps: DetectDeps): Promise<
   const readText = deps.readFile ?? nodeReadFile
 
   if (id === 'cursor') {
-    for (const rel of [['.cursor', 'cli-config.json'], ['.cursor', 'auth.json']] as const) {
+    for (const rel of [
+      ['.cursor', 'cli-config.json'],
+      ['.cursor', 'auth.json'],
+    ] as const) {
       try {
         const raw: unknown = JSON.parse(await readText(paths.join(home, ...rel), 'utf8'))
         if (raw && typeof raw === 'object') {
           const obj = raw as Record<string, unknown>
-          if (['accessToken', 'apiKey', 'authToken', 'token'].some((k) => typeof obj[k] === 'string' && !!(obj[k] as string).trim())) return true
+          if (['accessToken', 'apiKey', 'authToken', 'token'].some((k) => typeof obj[k] === 'string' && !!(obj[k] as string).trim()))
+            return true
           if (obj.auth && typeof obj.auth === 'object' && Object.keys(obj.auth as object).length > 0) return true
         }
-      } catch { /* 继续检查下一个候选文件 */ }
+      } catch {
+        /* 继续检查下一个候选文件 */
+      }
     }
     return false
   }
@@ -131,7 +137,9 @@ async function hasLocalCredentials(id: LocalProbeId, deps: DetectDeps): Promise<
         if (typeof obj.oauth_token === 'string' && !!obj.oauth_token.trim()) return true
         if (Array.isArray(obj.logged_in_users) && obj.logged_in_users.length > 0) return true
       }
-    } catch { /* 无配置 */ }
+    } catch {
+      /* 无配置 */
+    }
     return false
   }
 
@@ -144,16 +152,23 @@ async function hasLocalCredentials(id: LocalProbeId, deps: DetectDeps): Promise<
     }
   }
 
-  const directory = id === 'gemini'
-    ? paths.join(env.GEMINI_CLI_HOME || home, '.gemini')
-    : env.QWEN_HOME ? paths.resolve(env.QWEN_HOME.replace(/^~(?=[/\\]|$)/, home)) : paths.join(home, '.qwen')
+  const directory =
+    id === 'gemini'
+      ? paths.join(env.GEMINI_CLI_HOME || home, '.gemini')
+      : env.QWEN_HOME
+        ? paths.resolve(env.QWEN_HOME.replace(/^~(?=[/\\]|$)/, home))
+        : paths.join(home, '.qwen')
   try {
     const credentials: unknown = JSON.parse(await readText(paths.join(directory, 'oauth_creds.json'), 'utf8'))
     if (!credentials || typeof credentials !== 'object') return false
     const value = credentials as Record<string, unknown>
     if (typeof value.refresh_token === 'string' && value.refresh_token.trim()) return true
-    return typeof value.access_token === 'string' && !!value.access_token.trim()
-      && typeof value.expiry_date === 'number' && value.expiry_date > Date.now()
+    return (
+      typeof value.access_token === 'string' &&
+      !!value.access_token.trim() &&
+      typeof value.expiry_date === 'number' &&
+      value.expiry_date > Date.now()
+    )
   } catch {
     return false
   }
@@ -161,7 +176,9 @@ async function hasLocalCredentials(id: LocalProbeId, deps: DetectDeps): Promise<
 
 /** 只解析 npm 垫片中交给 node 的脚本参数，不执行批处理内容。 */
 export function parseCmdShim(cmdText: string, cmdPath: string): string | null {
-  const match = cmdText.match(/(?:^|[&|])\s*(?:"(?:%_prog%|(?:%(?:dp0%|~dp0)[\\/]?)?node(?:\.exe)?)"|node(?:\.exe)?)\s+"(%(?:dp0%|~dp0)[^"\r\n]+)"\s+%\*/im)
+  const match = cmdText.match(
+    /(?:^|[&|])\s*(?:"(?:%_prog%|(?:%(?:dp0%|~dp0)[\\/]?)?node(?:\.exe)?)"|node(?:\.exe)?)\s+"(%(?:dp0%|~dp0)[^"\r\n]+)"\s+%\*/im,
+  )
   if (!match) return null
   const script = match[1].replace(/^%(?:dp0%|~dp0)[\\/]?/i, '')
   if (/\.(?:exe|cmd|bat)$/i.test(script)) return null
@@ -254,7 +271,12 @@ export async function detectCommand(command: string, deps: DetectDeps = {}): Pro
     const path = isPath ? command : await locateOnPath(command, deps)
     if (!path) return { found: false, error: `PATH 上没有 ${command}` }
     if (isPath) {
-      const exists = deps.fileExists ? await deps.fileExists(path) : await access(path).then(() => true, () => false)
+      const exists = deps.fileExists
+        ? await deps.fileExists(path)
+        : await access(path).then(
+            () => true,
+            () => false,
+          )
       if (!exists) return { found: false, error: `文件不存在：${path}` }
     }
     return { found: true, path, entry: await entryForPath(path, deps) }
@@ -292,7 +314,10 @@ export async function detectExecutor(id: ExecutorId, deps: DetectDeps = {}): Pro
         return info
       }
       const loginTimeoutMs = deps.loginTimeoutMs ?? deps.timeoutMs ?? 45_000
-      const login = await run(info.entry.bin, [...info.entry.args, ...loginArgs[id]], `${binName} 登录探测`, { ...deps, timeoutMs: loginTimeoutMs })
+      const login = await run(info.entry.bin, [...info.entry.args, ...loginArgs[id]], `${binName} 登录探测`, {
+        ...deps,
+        timeoutMs: loginTimeoutMs,
+      })
       info.loggedIn = !login.error && login.code === 0
       if (!info.loggedIn) {
         recordError(info, login.error || login.stderr || login.stdout || `${id} 登录探测失败（退出码 ${login.code}）`)

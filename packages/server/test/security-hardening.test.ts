@@ -125,7 +125,7 @@ test('安全加固：按客户端 IP 独立限流 + 指数退避，扫描器 IP 
 test('安全加固：SessionStore 落盘持久化后重启仍保持登录态，且跨站 WebSocket 握手返回 403', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'rt-persist-ws-'))
   const srv1 = await startServer({ mode: 'desktop', dataDir: dir, port: 0 })
-  let cookie = ''
+  let cookie: string
   try {
     const login = await fetch(`${srv1.url}/api/auth/local?token=${srv1.localToken}`, { redirect: 'manual' })
     cookie = login.headers.get('set-cookie')!.split(';')[0]

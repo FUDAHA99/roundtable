@@ -99,7 +99,11 @@ export function PersonaEditor({ persona, seed, busy, setBusy, onSaved, onClone, 
         return
       }
     }
-    const lines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean)
+    const lines = (text: string) =>
+      text
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
     const isEdit = Boolean(persona)
     const body = {
       name: draft.name.trim(),
@@ -109,10 +113,10 @@ export function PersonaEditor({ persona, seed, busy, setBusy, onSaved, onClone, 
       concerns: lines(draft.concerns),
       style: draft.style,
       authority: draft.authority,
-      defaultExecutor: draft.defaultExecutor ? (draft.defaultExecutor as Persona['defaultExecutor']) : (isEdit ? null : undefined),
+      defaultExecutor: draft.defaultExecutor ? (draft.defaultExecutor as Persona['defaultExecutor']) : isEdit ? null : undefined,
       temperature: draft.temperature === '' ? (isEdit ? null : undefined) : Number(draft.temperature),
-      model: draft.model.trim() ? draft.model.trim() : (isEdit ? null : undefined),
-      systemPrompt: draft.systemPrompt.trim() ? draft.systemPrompt : (isEdit ? null : undefined),
+      model: draft.model.trim() ? draft.model.trim() : isEdit ? null : undefined,
+      systemPrompt: draft.systemPrompt.trim() ? draft.systemPrompt : isEdit ? null : undefined,
     }
     setBusy(true)
     const companyId = useCompanyStore.getState().currentId
@@ -134,7 +138,11 @@ export function PersonaEditor({ persona, seed, busy, setBusy, onSaved, onClone, 
 
   function cloneCurrent() {
     if (!persona || !onClone || busy) return
-    const lines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean)
+    const lines = (text: string) =>
+      text
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
     onClone({
       name: `${draft.name.trim() || persona.name}（副本）`,
       title: draft.title.trim() || persona.title,
@@ -167,7 +175,12 @@ export function PersonaEditor({ persona, seed, busy, setBusy, onSaved, onClone, 
 
   return (
     <Panel className={styles.editor}>
-      <form onSubmit={(event) => { if (tab === 'profile') void save(event); else event.preventDefault() }}>
+      <form
+        onSubmit={(event) => {
+          if (tab === 'profile') void save(event)
+          else event.preventDefault()
+        }}
+      >
         <header className={styles.header}>
           <h2>{persona ? '编辑岗位' : seed ? '复制新建岗位' : '新增岗位'}</h2>
           <IconButton type="button" onClick={onClose} disabled={busy || generating} label="关闭岗位编辑" variant="ghost">
@@ -179,12 +192,24 @@ export function PersonaEditor({ persona, seed, busy, setBusy, onSaved, onClone, 
           <Tabs
             panelId="persona"
             label="岗位编辑内容"
-            tabs={[{ id: 'profile', label: '资料' }, { id: 'memory', label: '记忆' }]}
+            tabs={[
+              { id: 'profile', label: '资料' },
+              { id: 'memory', label: '记忆' },
+            ]}
             value={tab}
-            onChange={(value) => { if (!busy && !generating) setTab(value as 'profile' | 'memory') }}
+            onChange={(value) => {
+              if (!busy && !generating) setTab(value as 'profile' | 'memory')
+            }}
           />
         )}
-        {persona && <div role="tabpanel" id={`persona-panel-${tab === 'profile' ? 'memory' : 'profile'}`} aria-labelledby={`persona-tab-${tab === 'profile' ? 'memory' : 'profile'}`} hidden />}
+        {persona && (
+          <div
+            role="tabpanel"
+            id={`persona-panel-${tab === 'profile' ? 'memory' : 'profile'}`}
+            aria-labelledby={`persona-tab-${tab === 'profile' ? 'memory' : 'profile'}`}
+            hidden
+          />
+        )}
 
         {tab === 'memory' && persona ? (
           <PersonaMemory personaId={persona.id} busy={busy} setBusy={setBusy} />
@@ -231,58 +256,140 @@ export function PersonaEditor({ persona, seed, busy, setBusy, onSaved, onClone, 
 
             <div className={styles.grid}>
               <Field label="称呼" error={error === '请填写称呼和职位。' && !draft.name.trim() ? error : undefined}>
-                <Input required autoFocus={!persona} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} name="draftname" autoComplete="off" />
+                <Input
+                  required
+                  autoFocus={!persona}
+                  value={draft.name}
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  name="draftname"
+                  autoComplete="off"
+                />
               </Field>
               <Field label="职位" error={error === '请填写称呼和职位。' && !draft.title.trim() ? error : undefined}>
-                <Input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} name="drafttitle" autoComplete="off" />
+                <Input
+                  required
+                  value={draft.title}
+                  onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+                  name="drafttitle"
+                  autoComplete="off"
+                />
               </Field>
             </div>
 
             <Field label="部门">
-              <Select value={draft.department} onChange={(event) => setDraft({ ...draft, department: event.target.value as Department })} name="draftdepartment" autoComplete="off">
-                {Object.entries(departmentLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              <Select
+                value={draft.department}
+                onChange={(event) => setDraft({ ...draft, department: event.target.value as Department })}
+                name="draftdepartment"
+                autoComplete="off"
+              >
+                {Object.entries(departmentLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
               </Select>
             </Field>
 
             <Field label="职责（一行一条）">
-              <Textarea rows={4} value={draft.responsibilities} onChange={(event) => setDraft({ ...draft, responsibilities: event.target.value })} name="draftresponsibilities" autoComplete="off" />
+              <Textarea
+                rows={4}
+                value={draft.responsibilities}
+                onChange={(event) => setDraft({ ...draft, responsibilities: event.target.value })}
+                name="draftresponsibilities"
+                autoComplete="off"
+              />
             </Field>
 
             <Field label="关注点（一行一条）">
-              <Textarea rows={3} value={draft.concerns} onChange={(event) => setDraft({ ...draft, concerns: event.target.value })} name="draftconcerns" autoComplete="off" />
+              <Textarea
+                rows={3}
+                value={draft.concerns}
+                onChange={(event) => setDraft({ ...draft, concerns: event.target.value })}
+                name="draftconcerns"
+                autoComplete="off"
+              />
             </Field>
 
             <Field label="风格">
-              <Textarea rows={2} value={draft.style} onChange={(event) => setDraft({ ...draft, style: event.target.value })} name="draftstyle" autoComplete="off" />
+              <Textarea
+                rows={2}
+                value={draft.style}
+                onChange={(event) => setDraft({ ...draft, style: event.target.value })}
+                name="draftstyle"
+                autoComplete="off"
+              />
             </Field>
 
             <div className={styles.grid}>
               <Field label="决策权">
-                <Select value={draft.authority} onChange={(event) => setDraft({ ...draft, authority: event.target.value as Persona['authority'] })} name="draftauthority" autoComplete="off">
-                  {Object.entries(authorityLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                <Select
+                  value={draft.authority}
+                  onChange={(event) => setDraft({ ...draft, authority: event.target.value as Persona['authority'] })}
+                  name="draftauthority"
+                  autoComplete="off"
+                >
+                  {Object.entries(authorityLabels).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
                 </Select>
               </Field>
               <Field label="默认执行者">
-                <Select value={draft.defaultExecutor} onChange={(event) => setDraft({ ...draft, defaultExecutor: event.target.value })} name="draftdefaultExecutor" autoComplete="off">
+                <Select
+                  value={draft.defaultExecutor}
+                  onChange={(event) => setDraft({ ...draft, defaultExecutor: event.target.value })}
+                  name="draftdefaultExecutor"
+                  autoComplete="off"
+                >
                   <option value="">未指定（可随时清空）</option>
-                  {Object.entries(executorLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  {Object.entries(executorLabels).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
                 </Select>
               </Field>
             </div>
 
             <div className={styles.grid}>
               <Field label="模型覆盖（留空跟随默认）">
-                <Input placeholder="跟随默认模型" value={draft.model} onChange={(event) => setDraft({ ...draft, model: event.target.value })} name="draftmodel" autoComplete="off" spellCheck={false} />
+                <Input
+                  placeholder="跟随默认模型"
+                  value={draft.model}
+                  onChange={(event) => setDraft({ ...draft, model: event.target.value })}
+                  name="draftmodel"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </Field>
               <Field label="温度（0–2，留空默认）" error={error.includes('温度') ? error : undefined}>
-                <Input type="number" min="0" max="2" step="any" placeholder="使用默认温度" value={draft.temperature} onChange={(event) => setDraft({ ...draft, temperature: event.target.value })} name="drafttemperature" autoComplete="off" />
+                <Input
+                  type="number"
+                  min="0"
+                  max="2"
+                  step="any"
+                  placeholder="使用默认温度"
+                  value={draft.temperature}
+                  onChange={(event) => setDraft({ ...draft, temperature: event.target.value })}
+                  name="drafttemperature"
+                  autoComplete="off"
+                />
               </Field>
             </div>
 
             <details className={styles.details}>
               <summary>高级：整体覆盖系统提示词</summary>
               <Field label="系统提示词" hint="留空时将根据公司档案与上述岗位职责、关注点、风格自动组装；清空后保存即可恢复自动组装。">
-                <Textarea rows={7} aria-label="整体覆盖系统提示词" value={draft.systemPrompt} onChange={(event) => setDraft({ ...draft, systemPrompt: event.target.value })} name="draftsystemPrompt" autoComplete="off" />
+                <Textarea
+                  rows={7}
+                  aria-label="整体覆盖系统提示词"
+                  value={draft.systemPrompt}
+                  onChange={(event) => setDraft({ ...draft, systemPrompt: event.target.value })}
+                  name="draftsystemPrompt"
+                  autoComplete="off"
+                />
               </Field>
             </details>
 
@@ -290,10 +397,20 @@ export function PersonaEditor({ persona, seed, busy, setBusy, onSaved, onClone, 
 
             <footer className={styles.footer}>
               <div className={styles.footerLeft}>
-                {persona && <Button variant="danger" size="sm" type="button" onClick={() => void remove()}>删除</Button>}
-                {persona && onClone && <Button variant="secondary" size="sm" type="button" onClick={cloneCurrent}>复制为新岗位</Button>}
+                {persona && (
+                  <Button variant="danger" size="sm" type="button" onClick={() => void remove()}>
+                    删除
+                  </Button>
+                )}
+                {persona && onClone && (
+                  <Button variant="secondary" size="sm" type="button" onClick={cloneCurrent}>
+                    复制为新岗位
+                  </Button>
+                )}
               </div>
-              <Button variant="primary" type="submit">{busy ? '正在保存…' : '保存岗位'}</Button>
+              <Button variant="primary" type="submit">
+                {busy ? '正在保存…' : '保存岗位'}
+              </Button>
             </footer>
           </fieldset>
         )}
@@ -312,28 +429,43 @@ function PersonaMemory({ personaId, busy, setBusy }: { personaId: string; busy: 
   useEffect(() => {
     const controller = new AbortController()
     const companyId = useCompanyStore.getState().currentId
-    setLoading(true); setLoaded(false); setError('')
-    void api<{ text: string }>(`${companyPath()}/personas/${encodeURIComponent(personaId)}/memory`, { signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted || companyId !== useCompanyStore.getState().currentId) return
-      setText(result.text); setLoaded(true)
-    }).catch((cause: unknown) => { if (!controller.signal.aborted) setError(describeError(cause)) })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    setLoading(true)
+    setLoaded(false)
+    setError('')
+    void api<{ text: string }>(`${companyPath()}/personas/${encodeURIComponent(personaId)}/memory`, { signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted || companyId !== useCompanyStore.getState().currentId) return
+        setText(result.text)
+        setLoaded(true)
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(describeError(cause))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
     return () => controller.abort()
   }, [personaId, reload])
 
   async function saveMemory(clear = false) {
     if (busy || !loaded || (clear && !window.confirm('确定清空这个岗位的全部备忘吗？'))) return
     const companyId = useCompanyStore.getState().currentId
-    setBusy(true); setError(''); setNotice('')
+    setBusy(true)
+    setError('')
+    setNotice('')
     try {
       const path = `${companyPath()}/personas/${encodeURIComponent(personaId)}/memory`
       let savedText = ''
       if (clear) await api(path, { method: 'DELETE' })
       else savedText = (await api<{ text: string }>(path, { method: 'PUT', body: JSON.stringify({ text }) })).text
       if (companyId !== useCompanyStore.getState().currentId) return
-      setText(savedText); setNotice(clear ? '备忘已清空' : '备忘已保存')
-    } catch (cause) { setError(describeError(cause)) }
-    finally { setBusy(false) }
+      setText(savedText)
+      setNotice(clear ? '备忘已清空' : '备忘已保存')
+    } catch (cause) {
+      setError(describeError(cause))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -341,14 +473,38 @@ function PersonaMemory({ personaId, busy, setBusy }: { personaId: string; busy: 
       <p className={styles.hint}>每场会结束后系统会替这个岗位记下 1–3 条心得，开会时按议题挑几条给它看。你可以直接改。</p>
       {loading && <p role="status">正在加载备忘…</p>}
       <Field label="岗位备忘">
-        <Textarea className={styles.memory} rows={14} disabled={busy || !loaded} value={text} onChange={(event) => { setText(event.target.value); setNotice('') }} name="text" autoComplete="off" />
+        <Textarea
+          className={styles.memory}
+          rows={14}
+          disabled={busy || !loaded}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value)
+            setNotice('')
+          }}
+          name="text"
+          autoComplete="off"
+        />
       </Field>
       <p className={styles.hint}>共 {text.split('\n').filter((line) => line.startsWith('- [')).length} 条备忘</p>
-      {error && <InlineAlert tone="danger">{error}{!loaded && <Button variant="secondary" type="button" disabled={loading} onClick={() => setReload((value) => value + 1)}>重试</Button>}</InlineAlert>}
+      {error && (
+        <InlineAlert tone="danger">
+          {error}
+          {!loaded && (
+            <Button variant="secondary" type="button" disabled={loading} onClick={() => setReload((value) => value + 1)}>
+              重试
+            </Button>
+          )}
+        </InlineAlert>
+      )}
       {notice && <p role="status">{notice}</p>}
       <footer className={styles.footer}>
-        <Button variant="danger" type="button" disabled={busy || !loaded} onClick={() => void saveMemory(true)}>清空</Button>
-        <Button variant="primary" type="button" disabled={busy || !loaded} onClick={() => void saveMemory()}>{busy ? '正在保存…' : '保存'}</Button>
+        <Button variant="danger" type="button" disabled={busy || !loaded} onClick={() => void saveMemory(true)}>
+          清空
+        </Button>
+        <Button variant="primary" type="button" disabled={busy || !loaded} onClick={() => void saveMemory()}>
+          {busy ? '正在保存…' : '保存'}
+        </Button>
       </footer>
     </div>
   )

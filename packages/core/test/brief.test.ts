@@ -6,12 +6,29 @@ import type { Task } from '../src/executor/types.js'
 
 const at = '2026-09-30T08:00:00.000Z'
 const room: Room = {
-  id: 'r1', title: '支付方案', topic: '回调怎么做幂等', personaIds: [], mode: 'round_robin',
-  budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 }, status: 'ended', createdAt: at, updatedAt: at,
+  id: 'r1',
+  title: '支付方案',
+  topic: '回调怎么做幂等',
+  personaIds: [],
+  mode: 'round_robin',
+  budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 },
+  status: 'ended',
+  createdAt: at,
+  updatedAt: at,
 }
 const task: Task = {
-  id: 't1', roomId: 'r1', title: '实现幂等回调', description: '以 out_trade_no 为唯一键', acceptance: '重复回调不重复处理', executor: 'codex',
-  policy: 'sandbox', status: 'queued', inPlace: false, runs: [], createdAt: at, updatedAt: at,
+  id: 't1',
+  roomId: 'r1',
+  title: '实现幂等回调',
+  description: '以 out_trade_no 为唯一键',
+  acceptance: '重复回调不重复处理',
+  executor: 'codex',
+  policy: 'sandbox',
+  status: 'queued',
+  inPlace: false,
+  runs: [],
+  createdAt: at,
+  updatedAt: at,
 }
 
 test('buildTaskPrompt：标题、说明、验收、讨论背景、公司档案、约束按顺序出现；不含 commit 指令', () => {
@@ -31,7 +48,13 @@ test('buildTaskPrompt：标题、说明、验收、讨论背景、公司档案�
 })
 
 test('buildTaskPrompt：续跑时追加指令在最前；原地执行有额外警告；空说明有占位；公司档案截断', () => {
-  const p = buildTaskPrompt({ task: { ...task, description: '   ', acceptance: undefined }, room, instruction: '再加单元测试', inPlace: true, company: '很长'.repeat(2000) })
+  const p = buildTaskPrompt({
+    task: { ...task, description: '   ', acceptance: undefined },
+    room,
+    instruction: '再加单元测试',
+    inPlace: true,
+    company: '很长'.repeat(2000),
+  })
   assert.match(p, /^# 追加指令\n再加单元测试/)
   assert.match(p, /（没有更多说明，按标题理解）/)
   assert.doesNotMatch(p, /## 验收标准/)

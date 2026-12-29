@@ -1,23 +1,24 @@
 // 审阅（设计文档 7.6）：看 diff、合并、丢弃。全部基于 git.ts 的封装；任务状态由这里推进。
+import type {
+  BatchMergeBlockedItem,
+  BatchMergeOutcome,
+  DiffFile,
+  MergeOutcome,
+  TaskDiff,
+  TaskMergeCheck,
+  TaskOverlap,
+} from '../contracts.js'
 import type { Room } from '../engine/types.js'
 import type { TaskStore } from '../store/task-store.js'
 import type { Task } from '../executor/types.js'
 import * as git from './git.js'
 
+export type { BatchMergeBlockedItem, BatchMergeOutcome, DiffFile, MergeOutcome, TaskDiff, TaskMergeCheck, TaskOverlap }
+
 export type ReviewDeps = {
   tasks: TaskStore
   gitDeps?: git.GitDeps
   now?: () => Date
-}
-
-export type DiffFile = { status: string; path: string }
-export type TaskDiff = {
-  files: DiffFile[]
-  /** unified diff 全文（已暂存改动）；原地执行的任务没有 diff */
-  patch: string
-  stat: git.DiffStat
-  /** 超过这个行数的 patch 会被截断并标记 */
-  truncated: boolean
 }
 
 const PATCH_MAX_LINES = 20_000
@@ -34,7 +35,8 @@ export class ReviewError extends Error {
 }
 
 function assertReviewable(task: Task): void {
-  if (task.status !== 'needs_review' && task.status !== 'failed') throw new ReviewError('not_reviewable', `任务状态是 ${task.status}，只有待审阅或失败的任务能审阅`)
+  if (task.status !== 'needs_review' && task.status !== 'failed')
+    throw new ReviewError('not_reviewable', `任务状态是 ${task.status}，只有待审阅或失败的任务能审阅`)
 }
 
 /** 任务的改动：先 stage 全部再看，和执行结束时的统计口径一致 */
@@ -48,8 +50,6 @@ export async function taskDiff(task: Task, deps: ReviewDeps): Promise<TaskDiff> 
   return { files, patch: truncated ? lines.slice(0, PATCH_MAX_LINES).join('\n') + '\n…（diff 太长，已截断）' : raw, stat, truncated }
 }
 
-export type MergeOutcome = { task: Task; sha: string }
-
 /**
  * 合并：worktree 内 commit（带任务信息）→ 主目录 merge --no-ff → 清理 worktree 与分支 → 任务 merged。
  * 冲突时不动任务状态，抛 ReviewError('merge_conflict') 带冲突文件；主目录脏时抛 workspace_dirty。
@@ -59,16 +59,25 @@ export async function mergeTask(task: Task, room: Room, deps: ReviewDeps): Promi
   assertReviewable(task)
   const now = deps.now ?? (() => new Date())
   if (!room.workspace && task.executor === 'builtin') {
-    const t = await deps.tasks.updateTask(task.roomId, task.id, (x) => ({ ...x, status: 'merged', finishedAt: x.finishedAt ?? now().toISOString() }))
+    const t = await deps.tasks.updateTask(task.roomId, task.id, (x) => ({
+      ...x,
+      status: 'merged',
+      finishedAt: x.finishedAt ?? now().toISOString(),
+    }))
     return { task: t, sha: '' }
   }
   if (!room.workspace) throw new ReviewError('no_workspace', '房间没有绑定工作区')
   if (task.inPlace || !task.branch || !task.worktreePath) {
-    const t = await deps.tasks.updateTask(task.roomId, task.id, (x) => ({ ...x, status: 'merged', finishedAt: x.finishedAt ?? now().toISOString() }))
+    const t = await deps.tasks.updateTask(task.roomId, task.id, (x) => ({
+      ...x,
+      status: 'merged',
+      finishedAt: x.finishedAt ?? now().toISOString(),
+    }))
     return { task: t, sha: '' }
   }
   const workspace = room.workspace.path
-  if (await git.hasUncommittedChanges(workspace, deps.gitDeps)) throw new ReviewError('workspace_dirty', '主工作目录有未提交改动，先提交或暂存它们再合并')
+  if (await git.hasUncommittedChanges(workspace, deps.gitDeps))
+    throw new ReviewError('workspace_dirty', '主工作目录有未提交改动，先提交或暂存它们再合并')
 
   const message = [task.title, '', task.result?.summary?.trim() || '（agent 没有留下总结）', '', `Roundtable 任务 ${task.id}`].join('\n')
   // 先把 worktree 里的全部改动暂存（含用户审阅时的手工补改和新文件），再提交
@@ -81,9 +90,17 @@ export async function mergeTask(task: Task, room: Room, deps: ReviewDeps): Promi
     return { task: t, sha: '' }
   }
   const merged = await git.mergeBranch(workspace, task.branch, `合并任务：${task.title}`, deps.gitDeps)
-  if (!merged.merged) throw new ReviewError('merge_conflict', `合并有冲突（${merged.conflictFiles.length} 个文件），请在主目录手动处理后再试`, { files: merged.conflictFiles })
+  if (!merged.merged)
+    throw new ReviewError('merge_conflict', `合并有冲突（${merged.conflictFiles.length} 个文件），请在主目录手动处理后再试`, {
+      files: merged.conflictFiles,
+    })
   await cleanup(workspace, task, deps)
-  const t = await deps.tasks.updateTask(task.roomId, task.id, (x) => ({ ...x, status: 'merged', mergeSha: merged.sha, worktreePath: undefined }))
+  const t = await deps.tasks.updateTask(task.roomId, task.id, (x) => ({
+    ...x,
+    status: 'merged',
+    mergeSha: merged.sha,
+    worktreePath: undefined,
+  }))
   return { task: t, sha: merged.sha }
 }
 
@@ -97,8 +114,12 @@ export async function discardTask(task: Task, room: Room, deps: ReviewDeps): Pro
   let tag: string | undefined
   try {
     // 先把未提交改动固定到分支上，标签才指得到它们
-    await git.stageAllAndStat(task.worktreePath, deps.gitDeps).catch(() => undefined)
-    await git.commitStaged(task.worktreePath, `丢弃前保存：${task.title}\n\nRoundtable 任务 ${task.id}`, deps.gitDeps).catch(() => null)
+    try {
+      await git.stageAllAndStat(task.worktreePath, deps.gitDeps)
+      await git.commitStaged(task.worktreePath, `丢弃前保存：${task.title}\n\nRoundtable 任务 ${task.id}`, deps.gitDeps)
+    } catch {
+      // worktree 已被外部手动移除或无未提交改动时，仍尝试对已有分支头打保留标签
+    }
     tag = await git.tagForDiscard(workspace, task.branch, task.id, (deps.now ?? (() => new Date()))(), deps.gitDeps)
   } catch {
     tag = undefined
@@ -108,24 +129,20 @@ export async function discardTask(task: Task, room: Room, deps: ReviewDeps): Pro
 }
 
 async function cleanup(workspace: string, task: Task, deps: ReviewDeps): Promise<void> {
-  if (task.worktreePath) await git.worktreeRemove(workspace, task.worktreePath, deps.gitDeps).catch(() => undefined)
-  if (task.branch) await git.deleteBranch(workspace, task.branch, deps.gitDeps).catch(() => undefined)
-}
-
-export type TaskOverlap = {
-  taskId: string
-  title: string
-  status: Task['status']
-  files: string[]
-}
-
-export type TaskMergeCheck = {
-  inPlace: boolean
-  supported: boolean
-  clean: boolean | null
-  conflictFiles: string[]
-  dirtyWorkspace: boolean
-  overlaps: TaskOverlap[]
+  if (task.worktreePath) {
+    try {
+      await git.worktreeRemove(workspace, task.worktreePath, deps.gitDeps)
+    } catch {
+      // worktree 目录已不存在时无需阻断状态推进
+    }
+  }
+  if (task.branch) {
+    try {
+      await git.deleteBranch(workspace, task.branch, deps.gitDeps)
+    } catch {
+      // 分支已被外部清理时无需阻断状态推进
+    }
+  }
 }
 
 /** 预检任务与当前主分支是否冲突，并找出同一工作区中其它待审阅 / 运行中任务改动重叠的文件 */
@@ -157,24 +174,6 @@ export async function checkTaskMerge(task: Task, room: Room, siblingTasks: Task[
   }
 }
 
-export type BatchMergeBlockedItem = {
-  taskId: string
-  title: string
-  reason: string
-}
-
-export type BatchMergeOutcome = {
-  merged: MergeOutcome[]
-  skippedBlocked: BatchMergeBlockedItem[]
-  stoppedOnError?: {
-    taskId: string
-    title: string
-    code: string
-    message: string
-    conflictFiles?: string[]
-  }
-}
-
 /**
  * 按 dependsOn 有向无环图拓扑顺序排序任务（同层按 createdAt 升序；若存在意外残余环则按原序追加在末尾）。
  */
@@ -198,9 +197,7 @@ export function topologicalOrderTasks(tasks: Task[]): Task[] {
     }
   }
 
-  const ready = tasks
-    .filter((t) => (inDegree.get(t.id) ?? 0) === 0)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const ready = tasks.filter((t) => (inDegree.get(t.id) ?? 0) === 0).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 
   const ordered: Task[] = []
   while (ready.length > 0) {
@@ -247,9 +244,7 @@ export async function batchMergeTasks(
   )
 
   const orderedCandidates = topologicalOrderTasks(candidates)
-  const satisfiedIds = new Set(
-    allRoomTasks.filter((t) => t.status === 'merged' || t.status === 'done').map((t) => t.id),
-  )
+  const satisfiedIds = new Set(allRoomTasks.filter((t) => t.status === 'merged' || t.status === 'done').map((t) => t.id))
 
   const merged: MergeOutcome[] = []
   const skippedBlocked: BatchMergeBlockedItem[] = []

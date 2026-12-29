@@ -5,7 +5,10 @@ import type { KnowledgeHit, KnowledgeSource, KnowledgeStatus } from '../api/type
 import type { ServerEvent } from '../api/ws'
 import { companyPath, useCompanyStore } from './company'
 
-export type KnowledgeInput = Pick<KnowledgeSource, 'name' | 'folder' | 'enabled' | 'text'> & { kind: Exclude<KnowledgeSource['kind'], 'meetings'>; url?: { href: string } }
+export type KnowledgeInput = Pick<KnowledgeSource, 'name' | 'folder' | 'enabled' | 'text'> & {
+  kind: Exclude<KnowledgeSource['kind'], 'meetings'>
+  url?: { href: string }
+}
 export type KnowledgePatch = Partial<Omit<KnowledgeInput, 'kind'>>
 type SourceEvent = KnowledgeSource & { deleted?: boolean }
 type KnowledgeState = {
@@ -27,9 +30,16 @@ type KnowledgeState = {
 const sort = (sources: KnowledgeSource[]) => sources.sort((a, b) => Number(b.kind === 'meetings') - Number(a.kind === 'meetings'))
 function summarize(sources: KnowledgeSource[], status: KnowledgeStatus | null): KnowledgeStatus | null {
   if (!status) return null
-  return { ...status, chunkCount: sources.reduce((sum, source) => sum + source.chunkCount, 0),
+  return {
+    ...status,
+    chunkCount: sources.reduce((sum, source) => sum + source.chunkCount, 0),
     indexing: sources.filter((source) => source.indexing).map((source) => source.id),
-    lastIndexedAt: sources.map((source) => source.lastIndexedAt).filter((date): date is string => !!date).sort().at(-1) }
+    lastIndexedAt: sources
+      .map((source) => source.lastIndexedAt)
+      .filter((date): date is string => !!date)
+      .sort()
+      .at(-1),
+  }
 }
 let generation = 0
 let request = 0
@@ -48,9 +58,14 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => {
     })
   }
   return {
-    sources: [], status: null, loading: false, error: '',
+    sources: [],
+    status: null,
+    loading: false,
+    error: '',
     reset() {
-      ++generation; ++request; changes.clear()
+      ++generation
+      ++request
+      changes.clear()
       set({ sources: [], status: null, loading: false, error: '' })
     },
     async load() {
@@ -75,7 +90,9 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => {
         set({ sources, status: changes.size ? summarize(sources, status) : status })
       } catch (cause) {
         if (current === request) set({ error: describeError(cause) })
-      } finally { if (current === request) set({ loading: false }) }
+      } finally {
+        if (current === request) set({ loading: false })
+      }
     },
     async create(input) {
       const current = generation
@@ -85,13 +102,19 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => {
     },
     async fromPreset(source, index) {
       const current = generation
-      const result = await api<KnowledgeSource>(`${companyPath()}/knowledge/sources/from-preset`, { method: 'POST', body: JSON.stringify({ source, index }) })
+      const result = await api<KnowledgeSource>(`${companyPath()}/knowledge/sources/from-preset`, {
+        method: 'POST',
+        body: JSON.stringify({ source, index }),
+      })
       if (current === generation) accept(result)
       return result
     },
     async update(id, patch) {
       const current = generation
-      const source = await api<KnowledgeSource>(`${companyPath()}/knowledge/sources/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(patch) })
+      const source = await api<KnowledgeSource>(`${companyPath()}/knowledge/sources/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(patch),
+      })
       if (current === generation) accept(source)
       return source
     },
@@ -113,7 +136,11 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => {
     },
     applyEvents(events) {
       for (const event of events) {
-        if (event.type !== 'knowledge:source' || (event.companyId !== undefined && event.companyId !== useCompanyStore.getState().currentId)) continue
+        if (
+          event.type !== 'knowledge:source' ||
+          (event.companyId !== undefined && event.companyId !== useCompanyStore.getState().currentId)
+        )
+          continue
         const source = event.source as SourceEvent | undefined
         if (source && typeof source.id === 'string' && typeof source.updatedAt === 'string') accept(source)
       }

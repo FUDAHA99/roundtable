@@ -45,7 +45,10 @@ const PRIORITY_TEXT: Record<string, string> = {
 
 function escapeCell(value: string | undefined): string {
   if (!value) return '—'
-  const flat = value.replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim()
+  const flat = value
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .trim()
   return flat || '—'
 }
 
@@ -121,16 +124,12 @@ export function renderRoomMarkdown(args: RenderRoomMarkdownArgs): string {
         lines.push('')
       }
       if (ex.action_items.length > 0) {
-        lines.push(
-          '#### 行动项清单',
-          '',
-          '| 编号 | 标题 | 负责岗位 | 优先级 | 说明 |',
-          '| --- | --- | --- | --- | --- |',
-        )
+        lines.push('#### 行动项清单', '', '| 编号 | 标题 | 负责岗位 | 优先级 | 说明 |', '| --- | --- | --- | --- | --- |')
         for (const item of ex.action_items) {
-          const owner = (item.ownerPersonaId && personaById.get(item.ownerPersonaId))
-            ? `${personaById.get(item.ownerPersonaId)!.name}·${personaById.get(item.ownerPersonaId)!.title}`
-            : item.owner_role || '—'
+          const owner =
+            item.ownerPersonaId && personaById.get(item.ownerPersonaId)
+              ? `${personaById.get(item.ownerPersonaId)!.name}·${personaById.get(item.ownerPersonaId)!.title}`
+              : item.owner_role || '—'
           const prio = PRIORITY_TEXT[item.priority] ?? item.priority
           lines.push(
             `| ${escapeCell(item.id)} | ${escapeCell(item.title)} | ${escapeCell(owner)} | ${escapeCell(prio)} | ${escapeCell(item.description)} |`,
@@ -143,12 +142,7 @@ export function renderRoomMarkdown(args: RenderRoomMarkdownArgs): string {
 
   if (tasks.length > 0) {
     const sortedTasks = [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    lines.push(
-      '## 任务执行进展',
-      '',
-      '| 任务标题 | 执行者 | 状态 | 结果摘要 |',
-      '| --- | --- | --- | --- |',
-    )
+    lines.push('## 任务执行进展', '', '| 任务标题 | 执行者 | 状态 | 结果摘要 |', '| --- | --- | --- | --- |')
     for (const t of sortedTasks) {
       const detail = t.result?.summary || t.result?.questions || t.result?.error || t.description
       lines.push(
@@ -159,27 +153,22 @@ export function renderRoomMarkdown(args: RenderRoomMarkdownArgs): string {
   }
 
   if (includeTranscript) {
-    const visible = [...messages]
-      .filter((m) => m.kind !== 'failed_step' && m.content.trim().length > 0)
-      .sort((a, b) => a.seq - b.seq)
+    const visible = [...messages].filter((m) => m.kind !== 'failed_step' && m.content.trim().length > 0).sort((a, b) => a.seq - b.seq)
     lines.push('## 讨论记录', '')
     if (visible.length === 0) {
       lines.push('（暂无发言记录）', '')
     } else {
       for (const m of visible) {
         const p = m.senderId ? personaById.get(m.senderId) : undefined
-        const speaker = m.senderType === 'user'
-          ? '你'
-          : p
-            ? `${p.name} · ${p.title}`
-            : m.senderName
-        const tag = m.kind === 'convergence'
-          ? ' 【收敛陈述】'
-          : m.kind === 'moderator_question'
-            ? ' 【主持人提问】'
-            : m.kind === 'digest'
-              ? ' 【进度摘要】'
-              : ''
+        const speaker = m.senderType === 'user' ? '你' : p ? `${p.name} · ${p.title}` : m.senderName
+        const tag =
+          m.kind === 'convergence'
+            ? ' 【收敛陈述】'
+            : m.kind === 'moderator_question'
+              ? ' 【主持人提问】'
+              : m.kind === 'digest'
+                ? ' 【进度摘要】'
+                : ''
         lines.push(`### ${speaker}${tag}（${m.createdAt}）`, '', m.content.trim(), '')
       }
     }

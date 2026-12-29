@@ -48,9 +48,7 @@ export function WorkspaceFilePicker({
     setError('')
     const timer = window.setTimeout(() => {
       const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''
-      void api<{ files: WorkspaceFileItem[] }>(
-        `${companyPath()}/rooms/${encodeURIComponent(roomId)}/workspace/files${qs}`,
-      )
+      void api<{ files: WorkspaceFileItem[] }>(`${companyPath()}/rooms/${encodeURIComponent(roomId)}/workspace/files${qs}`)
         .then((res) => {
           if (!cancelled) setFiles(res.files)
         })
@@ -133,12 +131,7 @@ export function WorkspaceFilePicker({
             {selected.map((p) => (
               <span key={p} className={styles.chip}>
                 {p}
-                <button
-                  type="button"
-                  className={styles.chipRemove}
-                  aria-label={`移除 ${p}`}
-                  onClick={() => togglePath(p)}
-                >
+                <button type="button" className={styles.chipRemove} aria-label={`移除 ${p}`} onClick={() => togglePath(p)}>
                   ×
                 </button>
               </span>
@@ -147,11 +140,11 @@ export function WorkspaceFilePicker({
         )}
 
         {loading ? (
-          <div className={styles.empty} role="status">正在扫描工作区文件…</div>
-        ) : files.length === 0 ? (
-          <div className={styles.empty}>
-            {query.trim() ? `没有匹配「${query.trim()}」的可读文本文件` : '工作区暂无可附加的文本文件'}
+          <div className={styles.empty} role="status">
+            正在扫描工作区文件…
           </div>
+        ) : files.length === 0 ? (
+          <div className={styles.empty}>{query.trim() ? `没有匹配「${query.trim()}」的可读文本文件` : '工作区暂无可附加的文本文件'}</div>
         ) : (
           <ul className={styles.fileList}>
             {files.map((file) => {
@@ -160,13 +153,10 @@ export function WorkspaceFilePicker({
                 <li key={file.path}>
                   <label className={`${styles.fileRow} ${checked ? styles.fileSelected : ''}`}>
                     <span className={styles.fileLabel}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={submitting}
-                        onChange={() => togglePath(file.path)}
-                      />
-                      <span className={styles.filePath} title={file.path}>{file.path}</span>
+                      <input type="checkbox" checked={checked} disabled={submitting} onChange={() => togglePath(file.path)} />
+                      <span className={styles.filePath} title={file.path}>
+                        {file.path}
+                      </span>
                     </span>
                     <span className={styles.fileSize}>{formatBytes(file.size)}</span>
                   </label>
@@ -190,9 +180,13 @@ export function WorkspaceFilePicker({
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         <footer className={styles.actions}>
-          <span className={styles.countHint}>已选 {selected.length} / {MAX_ATTACH} 个文件</span>
+          <span className={styles.countHint}>
+            已选 {selected.length} / {MAX_ATTACH} 个文件
+          </span>
           <div className={styles.buttons}>
-            <Button type="button" disabled={submitting} onClick={onClose}>取消</Button>
+            <Button type="button" disabled={submitting} onClick={onClose}>
+              取消
+            </Button>
             <Button type="submit" variant="primary" disabled={submitting || selected.length === 0}>
               {submitting ? '发送中…' : `附加并发言（${selected.length}）`}
             </Button>

@@ -42,11 +42,7 @@ test('verifyTaskWorktree：通过与失败退出码、环境变量净化、输�
     assert.equal(pass.timedOut, false)
     assert.match(pass.output, /CI=true PASS/)
 
-    await writeFile(
-      join(worktree, 'fail.mjs'),
-      'console.error("AssertionError: expected 200 to equal 201"); process.exit(1);\n',
-      'utf8',
-    )
+    await writeFile(join(worktree, 'fail.mjs'), 'console.error("AssertionError: expected 200 to equal 201"); process.exit(1);\n', 'utf8')
     const fail = await verifyTaskWorktree(task, 'node fail.mjs')
     assert.equal(fail.ok, false)
     assert.equal(fail.exitCode, 1)
@@ -57,21 +53,13 @@ test('verifyTaskWorktree：通过与失败退出码、环境变量净化、输�
     assert.match(fixPrompt, /退出码 1/)
     assert.match(fixPrompt, /AssertionError/)
 
-    await writeFile(
-      join(worktree, 'flood.mjs'),
-      'console.log("X".repeat(5000));\n',
-      'utf8',
-    )
+    await writeFile(join(worktree, 'flood.mjs'), 'console.log("X".repeat(5000));\n', 'utf8')
     const truncated = await verifyTaskWorktree(task, 'node flood.mjs', { maxOutputChars: 500 })
     assert.equal(truncated.ok, true)
     assert.equal(truncated.truncated, true)
     assert.ok(truncated.output.length <= 500)
 
-    await writeFile(
-      join(worktree, 'hang.mjs'),
-      'setInterval(() => {}, 1000);\n',
-      'utf8',
-    )
+    await writeFile(join(worktree, 'hang.mjs'), 'setInterval(() => {}, 1000);\n', 'utf8')
     const hang = await verifyTaskWorktree(task, 'node hang.mjs', { timeoutMs: 1000 })
     assert.equal(hang.ok, false)
     assert.equal(hang.timedOut, true)

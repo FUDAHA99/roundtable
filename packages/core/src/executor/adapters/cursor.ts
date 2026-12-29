@@ -16,8 +16,7 @@ function extractToolDetail(event: Record<string, unknown>): { tool?: string; pay
       }
     }
   }
-  const tool = typeof event.tool_name === 'string' ? event.tool_name
-    : typeof event.name === 'string' ? event.name : undefined
+  const tool = typeof event.tool_name === 'string' ? event.tool_name : typeof event.name === 'string' ? event.name : undefined
   return { tool, payload: event.input ?? event.output ?? event.parameters }
 }
 
@@ -78,14 +77,17 @@ export const cursorAdapter: ExecutorAdapter = {
         return [{ type: 'tool_use', tool, input: oneLine(payload) }]
       }
       case 'error': {
-        const msg = typeof event.message === 'string' ? event.message
-          : typeof event.error === 'string' ? event.error : undefined
+        const msg = typeof event.message === 'string' ? event.message : typeof event.error === 'string' ? event.error : undefined
         return msg ? [{ type: 'error', text: msg }] : raw
       }
       case 'result': {
         if (event.is_error === true || (typeof event.subtype === 'string' && event.subtype !== 'success')) {
-          const reason = typeof event.result === 'string' && event.result ? event.result
-            : typeof event.subtype === 'string' ? event.subtype : 'Cursor Agent 执行失败'
+          const reason =
+            typeof event.result === 'string' && event.result
+              ? event.result
+              : typeof event.subtype === 'string'
+                ? event.subtype
+                : 'Cursor Agent 执行失败'
           return [{ type: 'error', text: reason }]
         }
         return typeof event.result === 'string' ? [{ type: 'result', text: event.result }] : raw
@@ -97,9 +99,7 @@ export const cursorAdapter: ExecutorAdapter = {
 
   async finalize({ events, state }) {
     const reversed = [...events].reverse()
-    const summary = reversed.find((e) => e.type === 'result')?.text
-      ?? reversed.find((e) => e.type === 'text')?.text
-      ?? ''
+    const summary = reversed.find((e) => e.type === 'result')?.text ?? reversed.find((e) => e.type === 'text')?.text ?? ''
     return { summary, agentSessionId: state.agentSessionId }
   },
 }

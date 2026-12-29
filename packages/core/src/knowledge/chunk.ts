@@ -16,13 +16,23 @@ type Span = { start: number; end: number }
 /** 同一标题下累加段落；超长段落硬切，短尾块并入上一块（合并后允许超过 maxChars）。 */
 export function chunkMarkdown(text: string, opts: ChunkOptions): Chunk[] {
   const { sourceId, targetChars = 600, maxChars = 800, minChars = 400 } = opts
-  if (!Number.isInteger(maxChars) || maxChars < 1 || !Number.isFinite(targetChars) || targetChars <= 0
-    || !Number.isFinite(minChars) || minChars < 0) throw new Error('切块长度必须有效，maxChars 必须为正整数')
+  if (
+    !Number.isInteger(maxChars) ||
+    maxChars < 1 ||
+    !Number.isFinite(targetChars) ||
+    targetChars <= 0 ||
+    !Number.isFinite(minChars) ||
+    minChars < 0
+  )
+    throw new Error('切块长度必须有效，maxChars 必须为正整数')
   const source = text.replace(/\r\n/g, '\n')
   const lines = source.split('\n')
   const offsets: number[] = []
   let offset = 0
-  for (const line of lines) { offsets.push(offset); offset += line.length + 1 }
+  for (const line of lines) {
+    offsets.push(offset)
+    offset += line.length + 1
+  }
   const chunks: Chunk[] = []
   const headings: string[] = []
   let paragraphs: Array<Span & { keepWhole: boolean }> = []
@@ -45,7 +55,10 @@ export function chunkMarkdown(text: string, opts: ChunkOptions): Chunk[] {
     const spans: Span[] = []
     let pending: Span | undefined
     const length = (span: Span) => [...source.slice(span.start, span.end)].length
-    const flush = () => { if (pending) spans.push(pending); pending = undefined }
+    const flush = () => {
+      if (pending) spans.push(pending)
+      pending = undefined
+    }
     for (const paragraph of paragraphs) {
       if (length(paragraph) > maxChars && !paragraph.keepWhole) {
         flush()
@@ -56,7 +69,10 @@ export function chunkMarkdown(text: string, opts: ChunkOptions): Chunk[] {
           let end = Math.min(i + maxChars, chars.length)
           if (end < chars.length) {
             for (let j = end - 1; j >= i + Math.floor(maxChars / 2); j--) {
-              if (/[。！？.!?\n]/u.test(chars[j])) { end = j + 1; break }
+              if (/[。！？.!?\n]/u.test(chars[j])) {
+                end = j + 1
+                break
+              }
             }
           }
           const size = chars.slice(i, end).join('').length
@@ -86,8 +102,12 @@ export function chunkMarkdown(text: string, opts: ChunkOptions): Chunk[] {
       const end = span.end - trailing
       if (!source.slice(start, end).trim()) continue
       chunks.push({
-        id: `${sourceId}#${chunks.length}`, sourceId, headingPath: headings.filter(heading => heading !== undefined),
-        startLine: lineAt(start), endLine: lineAt(end - 1), text: source.slice(start, end),
+        id: `${sourceId}#${chunks.length}`,
+        sourceId,
+        headingPath: headings.filter((heading) => heading !== undefined),
+        startLine: lineAt(start),
+        endLine: lineAt(end - 1),
+        text: source.slice(start, end),
       })
     }
     paragraphs = []
@@ -108,7 +128,10 @@ export function chunkMarkdown(text: string, opts: ChunkOptions): Chunk[] {
     const line = lines[i]
     if (fenceLength) {
       const closing = line.match(/^ {0,3}(`{3,})\s*$/)
-      if (closing && closing[1].length >= fenceLength) { fenceLength = 0; finishParagraph(i, true) }
+      if (closing && closing[1].length >= fenceLength) {
+        fenceLength = 0
+        finishParagraph(i, true)
+      }
       continue
     }
     const fence = line.match(/^ {0,3}(`{3,})[^`]*$/)
@@ -138,9 +161,32 @@ export function chunkMarkdown(text: string, opts: ChunkOptions): Chunk[] {
 }
 
 const CODE_EXTENSIONS = new Set([
-  'ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs',
-  'py', 'go', 'rs', 'java', 'kt', 'cs', 'cpp', 'cc', 'c', 'h', 'hpp',
-  'rb', 'php', 'swift', 'scala', 'sql', 'vue', 'svelte',
+  'ts',
+  'tsx',
+  'mts',
+  'cts',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+  'py',
+  'go',
+  'rs',
+  'java',
+  'kt',
+  'cs',
+  'cpp',
+  'cc',
+  'c',
+  'h',
+  'hpp',
+  'rb',
+  'php',
+  'swift',
+  'scala',
+  'sql',
+  'vue',
+  'svelte',
 ])
 
 export function isCodeDocId(docId: string | undefined): boolean {

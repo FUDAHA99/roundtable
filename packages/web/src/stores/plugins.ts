@@ -34,22 +34,30 @@ export const usePluginsStore = create<PluginsState>((set) => {
     ++request
     set((state) => ({
       plugins: [...state.plugins.filter((item) => item.id !== plugin.id), plugin],
-      bundled: state.bundled.map((item) => item.id === plugin.id ? { ...item, installed: true } : item),
+      bundled: state.bundled.map((item) => (item.id === plugin.id ? { ...item, installed: true } : item)),
       loading: false,
     }))
   }
   return {
-    plugins: [], bundled: [], catalog: null, loading: false, error: '',
+    plugins: [],
+    bundled: [],
+    catalog: null,
+    loading: false,
+    error: '',
     async load() {
       const current = ++request
       set({ loading: true, error: '' })
       try {
         const [result, catalog] = await Promise.all([
-          api<{ plugins: PluginView[] }>('/api/plugins'), api<PresetCatalog>('/api/plugins/catalog'),
+          api<{ plugins: PluginView[] }>('/api/plugins'),
+          api<PresetCatalog>('/api/plugins/catalog'),
         ])
         if (current === request) set({ plugins: result.plugins, catalog })
-      } catch (cause) { if (current === request) set({ error: describeError(cause) }) }
-      finally { if (current === request) set({ loading: false }) }
+      } catch (cause) {
+        if (current === request) set({ error: describeError(cause) })
+      } finally {
+        if (current === request) set({ loading: false })
+      }
     },
     async loadBundled() {
       try {
@@ -60,7 +68,10 @@ export const usePluginsStore = create<PluginsState>((set) => {
       }
     },
     async install(dir, replace) {
-      const plugin = await api<PluginView>('/api/plugins/install', { method: 'POST', body: JSON.stringify({ dir, ...(replace === undefined ? {} : { replace }) }) })
+      const plugin = await api<PluginView>('/api/plugins/install', {
+        method: 'POST',
+        body: JSON.stringify({ dir, ...(replace === undefined ? {} : { replace }) }),
+      })
       accept(plugin)
       await refresh()
       return plugin
@@ -82,7 +93,7 @@ export const usePluginsStore = create<PluginsState>((set) => {
       ++request
       set((state) => ({
         plugins: state.plugins.filter((item) => item.id !== id),
-        bundled: state.bundled.map((item) => item.id === id ? { ...item, installed: false } : item),
+        bundled: state.bundled.map((item) => (item.id === id ? { ...item, installed: false } : item)),
         loading: false,
       }))
       await refresh()

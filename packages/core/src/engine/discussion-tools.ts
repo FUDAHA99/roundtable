@@ -25,15 +25,16 @@ export async function summarizeWorkspaceSkeleton(
 ): Promise<string> {
   const maxDepth = Math.max(1, Math.min(opts.maxDepth ?? 3, 6))
   const maxChars = Math.max(400, Math.min(opts.maxChars ?? 2400, 10_000))
-  const prefix = (opts.subpath ?? '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+  const prefix = (opts.subpath ?? '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '')
   if (prefix.includes('..')) {
     return '错误：subpath 不能包含 ..'
   }
 
   const files = await listWorkspaceFiles(workspaceRoot, { limit: 450, maxScan: 5000 })
-  const scoped = prefix
-    ? files.filter((f) => f.path === prefix || f.path.startsWith(`${prefix}/`))
-    : files
+  const scoped = prefix ? files.filter((f) => f.path === prefix || f.path.startsWith(`${prefix}/`)) : files
 
   if (scoped.length === 0) {
     return prefix ? `子目录 "${prefix}" 下没有找到可读取的源码或文档文件。` : '工作区暂无可读取的源码或文档文件。'
@@ -71,12 +72,7 @@ export async function summarizeWorkspaceSkeleton(
   return out.join('\n')
 }
 
-async function readWorkspaceLines(
-  workspaceRoot: string,
-  rawPath: string,
-  startLine = 1,
-  endLine?: number,
-): Promise<string> {
+async function readWorkspaceLines(workspaceRoot: string, rawPath: string, startLine = 1, endLine?: number): Promise<string> {
   const clean = rawPath.trim().replace(/\\/g, '/').replace(/^\/+/, '')
   if (!clean) return '错误：请提供文件路径 path'
   if (isAbsolute(rawPath.trim())) return `错误：不允许使用绝对路径：${rawPath}`
@@ -163,11 +159,12 @@ async function searchWorkspaceText(
     matcher = (line) => line.toLowerCase().includes(needle)
   }
 
-  const prefix = (opts.pathPrefix ?? '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+  const prefix = (opts.pathPrefix ?? '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '')
   const files = await listWorkspaceFiles(realRoot, { limit: 450, maxScan: 5000 })
-  const candidates = prefix
-    ? files.filter((f) => f.path === prefix || f.path.startsWith(`${prefix}/`))
-    : files
+  const candidates = prefix ? files.filter((f) => f.path === prefix || f.path.startsWith(`${prefix}/`)) : files
 
   const hits: string[] = []
   const MAX_HITS = 30

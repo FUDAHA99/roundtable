@@ -36,7 +36,12 @@ export function DesktopTitleBar() {
   useEffect(() => {
     if (!inElectron) return
     const bridge = window.roundtableDesktop
-    void bridge?.isWindowMaximized?.().then((v) => setMaximized(Boolean(v))).catch(() => {})
+    void bridge
+      ?.isWindowMaximized?.()
+      .then((v) => setMaximized(Boolean(v)))
+      .catch((err: unknown) => {
+        console.warn('[roundtable] 读取窗口最大化状态失败', err)
+      })
     const off = bridge?.onMaximizedChange?.((v) => setMaximized(Boolean(v)))
     return () => {
       off?.()
@@ -56,7 +61,12 @@ export function DesktopTitleBar() {
       className={`${styles.titlebar} ${isMac ? styles.macInset : ''}`}
       onDoubleClick={() => {
         if (!isMac) {
-          void window.roundtableDesktop?.toggleMaximizeWindow?.().then((v) => setMaximized(Boolean(v))).catch(() => {})
+          void window.roundtableDesktop
+            ?.toggleMaximizeWindow?.()
+            .then((v) => setMaximized(Boolean(v)))
+            .catch((err: unknown) => {
+              console.warn('[roundtable] 切换窗口最大化状态失败', err)
+            })
         }
       }}
     >
@@ -100,7 +110,12 @@ export function DesktopTitleBar() {
             aria-label={maximized ? '向下还原' : '最大化'}
             title={maximized ? '向下还原' : '最大化'}
             onClick={() => {
-              void window.roundtableDesktop?.toggleMaximizeWindow?.().then((v) => setMaximized(Boolean(v))).catch(() => {})
+              void window.roundtableDesktop
+                ?.toggleMaximizeWindow?.()
+                .then((v) => setMaximized(Boolean(v)))
+                .catch((err: unknown) => {
+                  console.warn('[roundtable] 切换窗口最大化状态失败', err)
+                })
             }}
           >
             {maximized ? (

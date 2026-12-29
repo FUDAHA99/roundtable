@@ -57,11 +57,7 @@ function renderTable(items: IssueItem[], actions: ActionItem[]): string[] {
   })
 }
 
-export async function reviewItems(
-  items: IssueItem[],
-  actions: ActionItem[],
-  io: ReviewIo,
-): Promise<{ selected: IssueItem[] }> {
+export async function reviewItems(items: IssueItem[], actions: ActionItem[], io: ReviewIo): Promise<{ selected: IssueItem[] }> {
   const work = items.map((i) => ({ ...i }))
   for (;;) {
     io.print('')
@@ -106,7 +102,10 @@ const CTRL_C = '已按 Ctrl+C，handoff 中止'
  * 关闭后再 question() 则抛英文 ERR_USE_AFTER_CLOSE。这两种情况这里都换成中文错误。
  * input / output 可注入，测试用 PassThrough 驱动。
  */
-export function createConsoleIo(input: NodeJS.ReadableStream = stdin, output: NodeJS.WritableStream = stdout): ReviewIo & { close(): void } {
+export function createConsoleIo(
+  input: NodeJS.ReadableStream = stdin,
+  output: NodeJS.WritableStream = stdout,
+): ReviewIo & { close(): void } {
   let rl: Interface | undefined
   let closed = false
   let rejectPending: ((e: Error) => void) | undefined
@@ -134,13 +133,16 @@ export function createConsoleIo(input: NodeJS.ReadableStream = stdin, output: No
       if (closed) return Promise.reject(new Error(STDIN_CLOSED))
       return new Promise<string>((resolve, reject) => {
         rejectPending = reject
-        ensure().question(p).then(
-          (answer) => {
-            rejectPending = undefined
-            resolve(answer)
-          },
-          (e: unknown) => settle((e as { name?: unknown } | null)?.name === 'AbortError' ? new Error(CTRL_C, { cause: e }) : (e as Error)),
-        )
+        ensure()
+          .question(p)
+          .then(
+            (answer) => {
+              rejectPending = undefined
+              resolve(answer)
+            },
+            (e: unknown) =>
+              settle((e as { name?: unknown } | null)?.name === 'AbortError' ? new Error(CTRL_C, { cause: e }) : (e as Error)),
+          )
       })
     },
     close: () => {

@@ -119,10 +119,18 @@ test('settings：读到默认值与 apiKeySet=false；PUT 部分字段合并；a
   assert.equal(after.execution.defaultPolicy, 'sandbox')
   assert.equal(await secrets.get('llm.apiKey'), 'sk-secret')
 
-  await app.request('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ llm: { apiKey: '' } }) })
+  await app.request('/api/settings', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ llm: { apiKey: '' } }),
+  })
   assert.equal(await secrets.get('llm.apiKey'), undefined)
 
-  const badPut = await app.request('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ execution: { timeoutMinutes: 0 } }) })
+  const badPut = await app.request('/api/settings', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ execution: { timeoutMinutes: 0 } }),
+  })
   assert.equal(badPut.status, 400)
 })
 
@@ -159,7 +167,9 @@ test('discover-models 走注入的 fetch，返回排序去重的 id；端点不�
 
 test('executors：未注入检测器时返回空数组；注入后透传 probeLogin', async () => {
   const calls: boolean[] = []
-  const { app } = await build('server', { detectExecutors: async ({ probeLogin }) => (calls.push(probeLogin), [{ id: 'codex', found: true }]) })
+  const { app } = await build('server', {
+    detectExecutors: async ({ probeLogin }) => (calls.push(probeLogin), [{ id: 'codex', found: true }]),
+  })
   const cookie = cookieOf(await app.request('/api/auth/setup', json({ password: 'correct-horse' })))
   const res = await app.request('/api/executors?probeLogin=1', { headers: { cookie } })
   assert.deepEqual(await res.json(), { executors: [{ id: 'codex', found: true }] })
@@ -192,7 +202,9 @@ test('Gemini/Qwen settings 默认停用，schema、PUT 持久化和检测接口�
   const { app, dir } = await build('server', { detectExecutors: async () => detected })
   const cookie = cookieOf(await app.request('/api/auth/setup', json({ password: 'correct-horse' })))
   const response = await app.request('/api/settings', {
-    method: 'PUT', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(patch),
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify(patch),
   })
   assert.equal(response.status, 200)
   const settings = await new SettingsStore(dir).load()
@@ -201,7 +213,8 @@ test('Gemini/Qwen settings 默认停用，schema、PUT 持久化和检测接口�
   assert.equal(settings.executors.default, 'gemini')
   assert.equal(settings.executors.claude.enabled, true)
   await app.request('/api/settings', {
-    method: 'PUT', headers: { 'content-type': 'application/json', cookie },
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
     body: JSON.stringify({ executors: { claude: { enabled: false, path: 'auto' } } }),
   })
   const retained = await new SettingsStore(dir).load()

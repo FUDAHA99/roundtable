@@ -3,7 +3,16 @@
 // - 事件处理须 3 秒内完成且不抛错，否则飞书按 15s/5m/1h/6h 重推：这里只把消息交给 sink（去重 + 落盘）就返回。
 // - 长连接是集群模式：同一应用多处连接时每条事件随机投给一处（服务层拦住同进程重复启用，跨机器只能靠提示）。
 import { createHash } from 'node:crypto'
-import { AdapterConfigError, resolveConnectionSecrets, type AdapterFactory, type AdapterSink, type ChatAdapter, type OutboundMessage, type SendErrorCode, type SendResult } from '../adapter.js'
+import {
+  AdapterConfigError,
+  resolveConnectionSecrets,
+  type AdapterFactory,
+  type AdapterSink,
+  type ChatAdapter,
+  type OutboundMessage,
+  type SendErrorCode,
+  type SendResult,
+} from '../adapter.js'
 import { CONNECTION_SECRET_KEYS, type BridgeConnection, type Health, type InboundMessage } from '../types.js'
 
 /** 只声明用到的 SDK 部分，测试里注入假的 */
@@ -18,8 +27,18 @@ export type FeishuClientLike = {
   request(params: { method: string; url: string; params?: Record<string, unknown>; data?: unknown }): Promise<unknown>
   im: {
     v1: {
-      message: { create(params: { params: { receive_id_type: string }; data: { receive_id: string; msg_type: string; content: string; uuid?: string } }): Promise<unknown> }
-      chatMembers: { get(params: { path: { chat_id: string }; params: { member_id_type: string; page_size?: number; page_token?: string } }): Promise<unknown> }
+      message: {
+        create(params: {
+          params: { receive_id_type: string }
+          data: { receive_id: string; msg_type: string; content: string; uuid?: string }
+        }): Promise<unknown>
+      }
+      chatMembers: {
+        get(params: {
+          path: { chat_id: string }
+          params: { member_id_type: string; page_size?: number; page_token?: string }
+        }): Promise<unknown>
+      }
     }
   }
 }
@@ -73,7 +92,7 @@ type PostElement = { tag?: string; text?: string; user_name?: string; user_id?: 
 /** 富文本（post）摊平成纯文本 */
 function flattenPost(content: unknown): string {
   const body = content as { title?: string; content?: PostElement[][]; zh_cn?: { title?: string; content?: PostElement[][] } }
-  const root = body.content ? body : body.zh_cn ?? body
+  const root = body.content ? body : (body.zh_cn ?? body)
   const lines: string[] = []
   if (root.title) lines.push(root.title)
   for (const paragraph of root.content ?? []) {
@@ -94,17 +113,32 @@ function flattenPost(content: unknown): string {
   return lines.join('\n').trim()
 }
 
-const PLACEHOLDERS: Record<string, string> = { image: '[图片]', file: '[文件]', audio: '[语音]', media: '[视频]', sticker: '[表情]', share_chat: '[群名片]', share_user: '[个人名片]', location: '[位置]', merge_forward: '[合并转发的聊天记录]', interactive: '[卡片消息]' }
+const PLACEHOLDERS: Record<string, string> = {
+  image: '[图片]',
+  file: '[文件]',
+  audio: '[语音]',
+  media: '[视频]',
+  sticker: '[表情]',
+  share_chat: '[群名片]',
+  share_user: '[个人名片]',
+  location: '[位置]',
+  merge_forward: '[合并转发的聊天记录]',
+  interactive: '[卡片消息]',
+}
 
 /**
  * 把收到的事件归一化：@占位（@_user_N）还原成名字，去掉对机器人的 @；非文本给占位。
  * botOpenId 拿不到时：群里收到的消息只要带 @ 就当作 @了机器人（只开 @ 权限时飞书只推这种消息）。
  */
-export function normalizeFeishuMessage(data: FeishuReceiveEvent, ctx: { connectionId: string; botOpenId?: string; botName?: string }): Omit<InboundMessage, 'sender'> & { sender: Omit<InboundMessage['sender'], 'name'> } {
+export function normalizeFeishuMessage(
+  data: FeishuReceiveEvent,
+  ctx: { connectionId: string; botOpenId?: string; botName?: string },
+): Omit<InboundMessage, 'sender'> & { sender: Omit<InboundMessage['sender'], 'name'> } {
   const message = data.message
   const mentions = message.mentions ?? []
   // 认机器人：优先 open_id，其次机器人名字；两样都拿不到时（只开了 @ 权限，飞书只推 @机器人 的消息）才把任意 @ 当作 @机器人
-  const isBotMention = (m: { id: { open_id?: string }; name: string }) => (ctx.botOpenId ? m.id.open_id === ctx.botOpenId : ctx.botName ? m.name === ctx.botName : true)
+  const isBotMention = (m: { id: { open_id?: string }; name: string }) =>
+    ctx.botOpenId ? m.id.open_id === ctx.botOpenId : ctx.botName ? m.name === ctx.botName : true
   let text: string
   let parsed: unknown
   try {
@@ -143,7 +177,12 @@ export function normalizeFeishuMessage(data: FeishuReceiveEvent, ctx: { connecti
 }
 
 function errorDetails(e: unknown): { code?: number; msg: string; status?: number; resetMs?: number } {
-  const err = e as { response?: { status?: number; data?: { code?: number; msg?: string }; headers?: Record<string, string> }; code?: number | string; msg?: string; message?: string }
+  const err = e as {
+    response?: { status?: number; data?: { code?: number; msg?: string }; headers?: Record<string, string> }
+    code?: number | string
+    msg?: string
+    message?: string
+  }
   const data = err.response?.data
   const reset = Number(err.response?.headers?.['x-ogw-ratelimit-reset'])
   const msg = data?.msg ?? err.msg ?? err.message ?? String(e)
@@ -252,7 +291,9 @@ class FeishuAdapter implements ChatAdapter {
     this.botInfoAt = Date.now()
     this.botInfoTask = (async () => {
       try {
-        const info = (await this.client.request({ method: 'GET', url: '/open-apis/bot/v3/info' })) as { bot?: { open_id?: string; app_name?: string } }
+        const info = (await this.client.request({ method: 'GET', url: '/open-apis/bot/v3/info' })) as {
+          bot?: { open_id?: string; app_name?: string }
+        }
         if (!info.bot?.open_id) throw new Error('飞书没有返回机器人信息')
         this.botOpenId = info.bot.open_id
         this.botName = info.bot.app_name
@@ -285,14 +326,23 @@ class FeishuAdapter implements ChatAdapter {
       return byId.get(openId)
     })
     const timeout = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), NAME_LOOKUP_TIMEOUT_MS).unref?.())
-    return Promise.race([lookup.catch(() => undefined), timeout])
+    return Promise.race([
+      lookup.then(
+        (name) => name,
+        () => undefined,
+      ),
+      timeout,
+    ])
   }
 
   async listMembers(chatId: string): Promise<Array<{ id: string; name: string; internal?: boolean }>> {
     const out: Array<{ id: string; name: string; internal?: boolean }> = []
     let pageToken: string | undefined
     for (let page = 0; page < 10; page++) {
-      const res = (await this.client.im.v1.chatMembers.get({ path: { chat_id: chatId }, params: { member_id_type: 'open_id', page_size: 100, ...(pageToken ? { page_token: pageToken } : {}) } })) as {
+      const res = (await this.client.im.v1.chatMembers.get({
+        path: { chat_id: chatId },
+        params: { member_id_type: 'open_id', page_size: 100, ...(pageToken ? { page_token: pageToken } : {}) },
+      })) as {
         data?: { items?: Array<{ member_id?: string; name?: string }>; has_more?: boolean; page_token?: string }
       }
       for (const item of res.data?.items ?? []) if (item.member_id && item.name) out.push({ id: item.member_id, name: item.name })
@@ -306,22 +356,40 @@ class FeishuAdapter implements ChatAdapter {
     try {
       const res = (await this.client.im.v1.message.create({
         params: { receive_id_type: 'chat_id' },
-        data: { receive_id: message.chatId, msg_type: 'text', content: JSON.stringify({ text: message.text }), uuid: feishuUuid(message.idempotencyKey) },
+        data: {
+          receive_id: message.chatId,
+          msg_type: 'text',
+          content: JSON.stringify({ text: message.text }),
+          uuid: feishuUuid(message.idempotencyKey),
+        },
       })) as { code?: number; msg?: string } | undefined
       if (res && typeof res.code === 'number' && res.code !== 0) {
-        return { ok: false, code: classifyFeishuError(res.code, undefined), message: res.msg ?? `飞书错误 ${res.code}`, platformCode: res.code }
+        return {
+          ok: false,
+          code: classifyFeishuError(res.code, undefined),
+          message: res.msg ?? `飞书错误 ${res.code}`,
+          platformCode: res.code,
+        }
       }
       return { ok: true }
     } catch (e) {
       const d = errorDetails(e)
       const code = classifyFeishuError(d.code, d.status)
-      return { ok: false, code, message: d.code ? `${d.msg}（${d.code}）` : d.msg, platformCode: d.code, retryAfterMs: code === 'rate_limited' ? d.resetMs ?? 2000 : undefined }
+      return {
+        ok: false,
+        code,
+        message: d.code ? `${d.msg}（${d.code}）` : d.msg,
+        platformCode: d.code,
+        retryAfterMs: code === 'rate_limited' ? (d.resetMs ?? 2000) : undefined,
+      }
     }
   }
 }
 
 /** 给 SDK 的日志：只记错误码和简短原因，绝不打印原始错误对象（里面有 App Secret 与 tenant_access_token） */
-export function safeFeishuLogger(log: (line: string) => void): Record<'error' | 'warn' | 'info' | 'debug' | 'trace', (...args: unknown[]) => void> {
+export function safeFeishuLogger(
+  log: (line: string) => void,
+): Record<'error' | 'warn' | 'info' | 'debug' | 'trace', (...args: unknown[]) => void> {
   const text = (args: unknown[]) =>
     args
       .map((a) => {
@@ -340,8 +408,10 @@ export function safeFeishuLogger(log: (line: string) => void): Record<'error' | 
 export function feishuAdapterFactory(opts: { loadSdk?: () => Promise<FeishuSdk>; log?: (line: string) => void } = {}): AdapterFactory {
   return async (connection, resolveSecret) => {
     const { appId, appSecret } = await resolveConnectionSecrets(connection, CONNECTION_SECRET_KEYS.feishu, resolveSecret)
-    if (!FEISHU_APP_ID_RE.test(appId!)) throw new AdapterConfigError('飞书 App ID 格式不对：应以 cli_ 开头，后面 16 位字母数字（在开放平台「凭证与基础信息」里复制）')
-    if (!opts.loadSdk && process.env.RT_BRIDGE_NO_NETWORK === '1') throw new AdapterConfigError('RT_BRIDGE_NO_NETWORK=1：测试环境不连真实的飞书')
+    if (!FEISHU_APP_ID_RE.test(appId!))
+      throw new AdapterConfigError('飞书 App ID 格式不对：应以 cli_ 开头，后面 16 位字母数字（在开放平台「凭证与基础信息」里复制）')
+    if (!opts.loadSdk && process.env.RT_BRIDGE_NO_NETWORK === '1')
+      throw new AdapterConfigError('RT_BRIDGE_NO_NETWORK=1：测试环境不连真实的飞书')
     const sdk = opts.loadSdk ? await opts.loadSdk() : ((await import('@larksuiteoapi/node-sdk')) as unknown as FeishuSdk)
     const domain = connection.domain === 'lark' ? sdk.Domain.Lark : sdk.Domain.Feishu
     const logger = safeFeishuLogger(opts.log ?? (() => {}))

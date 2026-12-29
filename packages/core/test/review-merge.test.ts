@@ -30,16 +30,40 @@ async function setup() {
   await data.init()
   const tasks = new TaskStore(data, { warn: () => {} })
   const room: Room = {
-    id: 'r1', title: '会', topic: '', personaIds: [], mode: 'round_robin', budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 },
-    status: 'ended', workspace: { path: workspace, isGit: true }, createdAt: at, updatedAt: at,
+    id: 'r1',
+    title: '会',
+    topic: '',
+    personaIds: [],
+    mode: 'round_robin',
+    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 },
+    status: 'ended',
+    workspace: { path: workspace, isGit: true },
+    createdAt: at,
+    updatedAt: at,
   }
   await data.saveRoom(room)
   const wt = await worktreeAdd(workspace, 'task-0001', '加一行')
   const task: Task = {
-    id: 'task-0001', roomId: 'r1', title: '加一行', description: '', executor: 'codex', policy: 'sandbox', status: 'needs_review',
-    branch: wt.branch, worktreePath: wt.path, inPlace: false, runs: ['run1'],
-    result: { summary: 'agent 说：加了一行', diffStat: { files: 1, insertions: 1, deletions: 0 }, changedFiles: ['a.txt'], exitCode: 0, durationMs: 10 },
-    createdAt: at, updatedAt: at,
+    id: 'task-0001',
+    roomId: 'r1',
+    title: '加一行',
+    description: '',
+    executor: 'codex',
+    policy: 'sandbox',
+    status: 'needs_review',
+    branch: wt.branch,
+    worktreePath: wt.path,
+    inPlace: false,
+    runs: ['run1'],
+    result: {
+      summary: 'agent 说：加了一行',
+      diffStat: { files: 1, insertions: 1, deletions: 0 },
+      changedFiles: ['a.txt'],
+      exitCode: 0,
+      durationMs: 10,
+    },
+    createdAt: at,
+    updatedAt: at,
   }
   await tasks.saveTask(task)
   return { workspace, data, tasks, room, task, wt }
@@ -72,7 +96,14 @@ test('mergeTask：worktree 内提交、主目录 merge --no-ff、清理 worktree
   assert.match(log, /合并任务：加一行/)
   assert.match(log, /agent 说：加了一行/)
   assert.match(log, /Roundtable 任务 task-0001/)
-  assert.equal(await stat(wt.path).then(() => true, () => false), false, 'worktree 已删')
+  assert.equal(
+    await stat(wt.path).then(
+      () => true,
+      () => false,
+    ),
+    false,
+    'worktree 已删',
+  )
   assert.equal(await runGit(workspace, ['branch', '--list', wt.branch]), '', '分支已删')
 })
 
@@ -84,10 +115,16 @@ test('mergeTask：主目录脏 → workspace_dirty；冲突 → merge_conflict �
   // 主目录提交一个冲突版本
   await runGit(workspace, ['add', '-A'])
   await runGit(workspace, ['commit', '-q', '-m', '主目录改动'])
-  await assert.rejects(mergeTask(task, room, { tasks }), (e: unknown) => e instanceof ReviewError && e.code === 'merge_conflict' && (e.details.files as string[]).includes('a.txt'))
+  await assert.rejects(
+    mergeTask(task, room, { tasks }),
+    (e: unknown) => e instanceof ReviewError && e.code === 'merge_conflict' && (e.details.files as string[]).includes('a.txt'),
+  )
   assert.equal((await tasks.getTask('r1', task.id))?.status, 'needs_review')
   assert.equal(await runGit(workspace, ['status', '--porcelain']), '', '冲突已 abort')
-  await assert.rejects(mergeTask({ ...task, status: 'merged' }, room, { tasks }), (e: unknown) => e instanceof ReviewError && e.code === 'not_reviewable')
+  await assert.rejects(
+    mergeTask({ ...task, status: 'merged' }, room, { tasks }),
+    (e: unknown) => e instanceof ReviewError && e.code === 'not_reviewable',
+  )
 })
 
 test('mergeTask：没有任何改动时清理并记 merged，sha 为空；原地执行直接 merged', async () => {
@@ -109,16 +146,62 @@ test('discardTask：打保留标签、删 worktree 与分支、任务 discarded�
   const tags = await runGit(workspace, ['tag', '--list', 'roundtable/discarded/*'])
   assert.ok(tags.includes(t.discardTag!))
   assert.equal(await runGit(workspace, ['show', `${t.discardTag}:a.txt`]), '丢弃前的改动')
-  assert.equal(await stat(wt.path).then(() => true, () => false), false)
+  assert.equal(
+    await stat(wt.path).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  )
   assert.equal(await readFile(join(workspace, 'a.txt'), 'utf8'), '第一行\n', '主目录不变')
 })
 
 test('renderTaskDigest：有变化的任务成段，无变化折叠，since 之后才算变化，人工任务不带执行者', () => {
-  const base: Task = { id: 't', roomId: 'r', title: 'x', description: '', executor: 'codex', policy: 'sandbox', status: 'queued', inPlace: false, runs: [], createdAt: at, updatedAt: at }
+  const base: Task = {
+    id: 't',
+    roomId: 'r',
+    title: 'x',
+    description: '',
+    executor: 'codex',
+    policy: 'sandbox',
+    status: 'queued',
+    inPlace: false,
+    runs: [],
+    createdAt: at,
+    updatedAt: at,
+  }
   const tasks: Task[] = [
-    { ...base, id: '1', title: '实现幂等', status: 'merged', mergeSha: 'abcdef1234', updatedAt: '2026-09-30T09:00:00.000Z', result: { summary: '加了唯一约束', diffStat: { files: 2, insertions: 30, deletions: 4 }, changedFiles: [], exitCode: 0, durationMs: 1 } },
+    {
+      ...base,
+      id: '1',
+      title: '实现幂等',
+      status: 'merged',
+      mergeSha: 'abcdef1234',
+      updatedAt: '2026-09-30T09:00:00.000Z',
+      result: {
+        summary: '加了唯一约束',
+        diffStat: { files: 2, insertions: 30, deletions: 4 },
+        changedFiles: [],
+        exitCode: 0,
+        durationMs: 1,
+      },
+    },
     { ...base, id: '2', title: '写公告', executor: 'human', status: 'todo', updatedAt: '2026-09-30T07:00:00.000Z' },
-    { ...base, id: '3', title: '补测试', status: 'failed', updatedAt: '2026-09-30T09:30:00.000Z', result: { summary: '', diffStat: { files: 0, insertions: 0, deletions: 0 }, changedFiles: [], exitCode: 3, durationMs: 1, error: '退出码 3，没有产生改动' } },
+    {
+      ...base,
+      id: '3',
+      title: '补测试',
+      status: 'failed',
+      updatedAt: '2026-09-30T09:30:00.000Z',
+      result: {
+        summary: '',
+        diffStat: { files: 0, insertions: 0, deletions: 0 },
+        changedFiles: [],
+        exitCode: 3,
+        durationMs: 1,
+        error: '退出码 3，没有产生改动',
+      },
+    },
   ]
   const md = renderTaskDigest(tasks, { now: new Date('2026-09-30T10:00:00Z'), roomTitle: '支付', since: '2026-09-30T08:30:00.000Z' })
   assert.match(md, /^## 「支付」任务进度/)

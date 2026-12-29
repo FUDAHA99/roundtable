@@ -27,7 +27,9 @@ function remember(id: string | null) {
   try {
     if (id === null) localStorage.removeItem('rt.companyId')
     else localStorage.setItem('rt.companyId', id)
-  } catch { /* 存储不可用时仍允许切换公司。 */ }
+  } catch {
+    /* 存储不可用时仍允许切换公司。 */
+  }
 }
 
 function clearCompanyData() {
@@ -44,11 +46,17 @@ function clearCompanyData() {
 }
 
 export const useCompanyStore = create<CompanyState>((set, get) => ({
-  companies: [], currentId: null, loaded: false,
+  companies: [],
+  currentId: null,
+  loaded: false,
   async load() {
     const { companies } = await api<{ companies: Company[] }>('/api/companies')
     let saved = get().currentId
-    try { saved = localStorage.getItem('rt.companyId') } catch { /* 使用内存中的选择。 */ }
+    try {
+      saved = localStorage.getItem('rt.companyId')
+    } catch {
+      /* 使用内存中的选择。 */
+    }
     const currentId = companies.find((company) => company.id === saved)?.id ?? companies[0]?.id ?? null
     const changed = currentId !== get().currentId
     set({ companies, currentId, loaded: true })
@@ -68,7 +76,7 @@ export const useCompanyStore = create<CompanyState>((set, get) => ({
   },
   async rename(id, name) {
     const company = await api<Company>(`/api/companies/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ name }) })
-    set((state) => ({ companies: state.companies.map((item) => item.id === id ? company : item) }))
+    set((state) => ({ companies: state.companies.map((item) => (item.id === id ? company : item)) }))
     return company
   },
   async remove(id, confirmName) {
@@ -77,7 +85,11 @@ export const useCompanyStore = create<CompanyState>((set, get) => ({
     if (get().currentId === id) {
       const next = get().companies[0]?.id ?? null
       if (next !== null) get().select(next)
-      else { set({ currentId: null }); remember(null); clearCompanyData() }
+      else {
+        set({ currentId: null })
+        remember(null)
+        clearCompanyData()
+      }
     }
   },
 }))

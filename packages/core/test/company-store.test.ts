@@ -21,7 +21,10 @@ test('公司 CRUD：新建、列表按创建时间、改名、删除挪进 trash
   const b = await s.create('第二家 / 测试:公司')
   assert.equal(a.slug, '圆桌科技')
   assert.equal(b.slug.includes('/'), false, 'slug 去掉路径非法字符')
-  assert.deepEqual((await s.list()).map((c) => c.id), [a.id, b.id])
+  assert.deepEqual(
+    (await s.list()).map((c) => c.id),
+    [a.id, b.id],
+  )
   assert.ok((await stat(join(root, 'companies', a.id, 'company.json'))).isFile())
 
   const renamed = await s.rename(a.id, '新名字')
@@ -32,7 +35,10 @@ test('公司 CRUD：新建、列表按创建时间、改名、删除挪进 trash
   const trash = await s.remove(b.id)
   assert.ok(trash?.startsWith(join(root, 'trash')))
   assert.equal(await s.get(b.id), undefined)
-  assert.deepEqual((await s.list()).map((c) => c.id), [a.id])
+  assert.deepEqual(
+    (await s.list()).map((c) => c.id),
+    [a.id],
+  )
   assert.equal(await s.remove(b.id), undefined, '再删返回 undefined')
   assert.equal((await readdir(join(root, 'trash'))).length, 1)
 })

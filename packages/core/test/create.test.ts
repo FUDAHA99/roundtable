@@ -14,7 +14,14 @@ const cfg: Config = {
   multica: { bin: 'multica', projectId: 'proj-1', roleToAgent: {}, defaultAgent: 'pm' },
   sessionsDir: 'sessions',
 }
-const action: ActionItem = { id: 'a1', title: '实现幂等回调', description: '后端…', rationale: '避免重复', suggested_role: 'engineer', priority: 'high' }
+const action: ActionItem = {
+  id: 'a1',
+  title: '实现幂等回调',
+  description: '后端…',
+  rationale: '避免重复',
+  suggested_role: 'engineer',
+  priority: 'high',
+}
 const item: IssueItem = { id: 'a1', title: '实现幂等回调', status: 'proposed', assignee: 'codex-dev' }
 
 /** multica 0.6.0 会话过期时的真实提示（见 docs/probe-results.md R2） */
@@ -40,8 +47,12 @@ function fakeRunner(script: Array<unknown | Error>) {
     return v
   }
   const runner: MulticaRunner = {
-    async json<T>(args: string[], opts?: RunOpts) { return next('json', args, opts) as T },
-    async raw(args: string[], opts?: RunOpts) { return String(next('raw', args, opts) ?? '') },
+    async json<T>(args: string[], opts?: RunOpts) {
+      return next('json', args, opts) as T
+    },
+    async raw(args: string[], opts?: RunOpts) {
+      return String(next('raw', args, opts) ?? '')
+    },
   }
   return { runner, calls }
 }
@@ -53,8 +64,18 @@ function roundTrips(out: IssueItem): boolean {
 
 test('参数构造', () => {
   assert.deepEqual(buildCreateArgs(item, action, cfg, 'desc-a1.md'), [
-    'issue', 'create', '--title', '实现幂等回调', '--description-file', 'desc-a1.md',
-    '--priority', 'high', '--status', 'backlog', '--project', 'proj-1',
+    'issue',
+    'create',
+    '--title',
+    '实现幂等回调',
+    '--description-file',
+    'desc-a1.md',
+    '--priority',
+    'high',
+    '--status',
+    'backlog',
+    '--project',
+    'proj-1',
   ])
   assert.deepEqual(buildAssignArgs('id-1', 'codex-dev'), ['issue', 'assign', 'id-1', '--to', 'codex-dev', '--no-start'])
   assert.deepEqual(buildTodoArgs('id-1'), ['issue', 'status', 'id-1', 'todo'])
@@ -70,19 +91,26 @@ test('renderDescription 带验收信息与来源行', () => {
 test('createOne 成功走完三步并写描述文件', async () => {
   const dir = await tmp()
   // assign / status 子命令可能什么都不打印，所以脚本里给空串
-  const { runner, calls } = fakeRunner([
-    { id: 'id-1', identifier: 'STW-12' },
-    '',
-    '',
-  ])
-  const out = await createOne({ runner, cfg, sessionDir: dir, sessionTitle: '支付', now: () => new Date('2026-09-28T00:00:00Z') }, item, action)
+  const { runner, calls } = fakeRunner([{ id: 'id-1', identifier: 'STW-12' }, '', ''])
+  const out = await createOne(
+    { runner, cfg, sessionDir: dir, sessionTitle: '支付', now: () => new Date('2026-09-28T00:00:00Z') },
+    item,
+    action,
+  )
   assert.equal(out.status, 'created')
   assert.deepEqual(out.multica, { issueId: 'id-1', key: 'STW-12' })
   assert.equal(out.assignee, 'codex-dev')
   assert.equal(out.step, undefined)
   assert.equal(out.createdAt, '2026-09-28T00:00:00.000Z')
   // create 需要解析返回的 issue，用 json；assign / todo 不依赖输出，用 raw（json 会因空输出抛 parse_error）
-  assert.deepEqual(calls.map((c) => [c.method, c.args[1]]), [['json', 'create'], ['raw', 'assign'], ['raw', 'status']])
+  assert.deepEqual(
+    calls.map((c) => [c.method, c.args[1]]),
+    [
+      ['json', 'create'],
+      ['raw', 'assign'],
+      ['raw', 'status'],
+    ],
+  )
   assert.equal(calls[0].opts?.cwd, dir)
   assert.equal(calls[1].opts?.cwd, undefined)
   assert.match(await readFile(join(dir, 'desc-a1.md'), 'utf8'), /后端…/)
@@ -151,16 +179,32 @@ test('createOne 从 assign 续做时不再 create', async () => {
   const out = await createOne({ runner, cfg, sessionDir: dir, sessionTitle: '支付' }, failed, action)
   assert.equal(out.status, 'created')
   assert.equal(out.error, undefined)
-  assert.deepEqual(calls.map((c) => [c.method, c.args[1]]), [['raw', 'assign'], ['raw', 'status']])
+  assert.deepEqual(
+    calls.map((c) => [c.method, c.args[1]]),
+    [
+      ['raw', 'assign'],
+      ['raw', 'status'],
+    ],
+  )
 })
 
 test('createOne 从 todo 续做时只跑 status', async () => {
   const dir = await tmp()
   const { runner, calls } = fakeRunner([''])
-  const failed: IssueItem = { ...item, status: 'failed', step: 'todo', assignee: 'codex-dev', multica: { issueId: 'id-1', key: 'STW-12' }, error: 'x' }
+  const failed: IssueItem = {
+    ...item,
+    status: 'failed',
+    step: 'todo',
+    assignee: 'codex-dev',
+    multica: { issueId: 'id-1', key: 'STW-12' },
+    error: 'x',
+  }
   const out = await createOne({ runner, cfg, sessionDir: dir, sessionTitle: '支付' }, failed, action)
   assert.equal(out.status, 'created')
-  assert.deepEqual(calls.map((c) => [c.method, c.args]), [['raw', ['issue', 'status', 'id-1', 'todo']]])
+  assert.deepEqual(
+    calls.map((c) => [c.method, c.args]),
+    [['raw', ['issue', 'status', 'id-1', 'todo']]],
+  )
 })
 
 test('createOne 续做时 issues.json 里没有 multica → 中文提示，不调 CLI，不反复报 TypeError', async () => {

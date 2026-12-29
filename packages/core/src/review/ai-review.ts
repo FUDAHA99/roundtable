@@ -44,9 +44,7 @@ export function selectReviewerPersona(
     const picked = personas.find((p) => p.id === preferredPersonaId)
     if (picked) return picked
   }
-  const roster = room.personaIds
-    .map((id) => personas.find((p) => p.id === id))
-    .filter((p): p is Persona => Boolean(p))
+  const roster = room.personaIds.map((id) => personas.find((p) => p.id === id)).filter((p): p is Persona => Boolean(p))
   if (roster.length === 0) return undefined
 
   const others = roster.filter((p) => p.id !== task.ownerPersonaId)
@@ -146,7 +144,10 @@ export async function reviewTaskWithPersona(input: ReviewTaskWithPersonaInput): 
     reviewerTitle,
     ...(reviewer?.id ? { reviewerPersonaId: reviewer.id } : {}),
     summary: parsed.summary.trim(),
-    highlights: parsed.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 5),
+    highlights: parsed.highlights
+      .map((h) => h.trim())
+      .filter(Boolean)
+      .slice(0, 5),
     concerns: parsed.concerns
       .map((c) => ({
         ...(c.file?.trim() ? { file: c.file.trim() } : {}),

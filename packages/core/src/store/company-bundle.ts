@@ -290,9 +290,7 @@ export async function importCompanyBundle(args: ImportCompanyBundleArgs): Promis
   const bundle = parsed.data
 
   const existingSet = new Set((args.existingCompanyNames ?? []).map((n) => n.trim()))
-  const finalName = args.targetName?.trim()
-    ? args.targetName.trim()
-    : pickUniqueName(bundle.company.name, existingSet)
+  const finalName = args.targetName?.trim() ? args.targetName.trim() : pickUniqueName(bundle.company.name, existingSet)
 
   const runtime = await args.createRuntime(finalName)
   await runtime.data.writeProfile(bundle.company.profile)
@@ -364,7 +362,9 @@ export async function importCompanyBundle(args: ImportCompanyBundleArgs): Promis
   }
 
   if (importedExtracts > 0) {
-    await runtime.knowledge.reindex(MEETINGS_SOURCE_ID).catch(() => undefined)
+    await runtime.knowledge.reindex(MEETINGS_SOURCE_ID).catch((err: unknown) => {
+      console.warn(`[roundtable] 导入公司包后重建过往会议索引失败：${(err as Error).message}`)
+    })
   }
 
   const requiredSecrets = new Set<string>(bundle.secretNames)

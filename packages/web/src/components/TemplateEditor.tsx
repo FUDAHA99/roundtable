@@ -46,8 +46,14 @@ export function TemplateEditor({
     event.preventDefault()
     if (busy) return
     setError('')
-    if (!name.trim()) { setError('请填写模板名称。'); return }
-    if (!roster.personaIds.length) { setError('阵容至少选择一个岗位。'); return }
+    if (!name.trim()) {
+      setError('请填写模板名称。')
+      return
+    }
+    if (!roster.personaIds.length) {
+      setError('阵容至少选择一个岗位。')
+      return
+    }
     if (roster.personaIds.some((id) => !personas.some((persona) => persona.id === id))) {
       setError('请先移除阵容中已删除的岗位。')
       return
@@ -122,16 +128,32 @@ export function TemplateEditor({
             <Input autoFocus required value={name} onChange={(event) => setName(event.target.value)} name="name" autoComplete="off" />
           </Field>
           <Field label="描述">
-            <Textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} name="description" autoComplete="off" />
+            <Textarea
+              rows={3}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              name="description"
+              autoComplete="off"
+            />
           </Field>
           <RosterFields value={roster} onChange={setRoster} personas={personas} />
           {error && <InlineAlert tone="danger">{error}</InlineAlert>}
           <footer className={styles.footer}>
             <div className={styles.footerLeft}>
-              {template && <Button variant="danger" size="sm" type="button" onClick={() => void remove()}>删除</Button>}
-              {template && onClone && <Button variant="secondary" size="sm" type="button" onClick={cloneCurrent}>复制为新模板</Button>}
+              {template && (
+                <Button variant="danger" size="sm" type="button" onClick={() => void remove()}>
+                  删除
+                </Button>
+              )}
+              {template && onClone && (
+                <Button variant="secondary" size="sm" type="button" onClick={cloneCurrent}>
+                  复制为新模板
+                </Button>
+              )}
             </div>
-            <Button variant="primary" type="submit">{busy ? '正在保存…' : '保存模板'}</Button>
+            <Button variant="primary" type="submit">
+              {busy ? '正在保存…' : '保存模板'}
+            </Button>
           </footer>
         </fieldset>
       </form>

@@ -12,7 +12,10 @@ export function summarizePlainOutput(lines: string[]): string {
   if (!joined) return ''
   const helpIdx = joined.lastIndexOf(HELP_MARKER)
   if (helpIdx !== -1) return joined.slice(helpIdx).trim()
-  const paragraphs = joined.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p.length > 0)
+  const paragraphs = joined
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
   return paragraphs.at(-1) ?? joined
 }
 

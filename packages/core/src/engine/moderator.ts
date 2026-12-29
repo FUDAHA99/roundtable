@@ -18,7 +18,11 @@ export const ModeratorDecisionSchema = z.object({
 })
 export type ModeratorDecision = z.infer<typeof ModeratorDecisionSchema>
 
-export type ModeratorPromptBuilder = (moderator: Persona, ctx: Parameters<Scheduler>[0]['ctx'], opts: { stepsLeft: number; hasDecider: boolean }) => string
+export type ModeratorPromptBuilder = (
+  moderator: Persona,
+  ctx: Parameters<Scheduler>[0]['ctx'],
+  opts: { stepsLeft: number; hasDecider: boolean },
+) => string
 
 export type ModeratorSchedulerDeps = {
   buildPrompt: ModeratorPromptBuilder
@@ -49,7 +53,9 @@ export function trailingRun(history: Message[]): { personaId?: string; count: nu
 
 /** 轮转里"下一个不是 exclude 的人" */
 function nextSpeakerExcluding(room: Room, roster: Persona[], state: SchedulerState, exclude: Set<string>): Decision {
-  const speakers = roster.filter((p) => p.id !== room.moderatorPersonaId && !exclude.has(p.id) && (state.spoken.get(p.id) ?? 0) < room.budget.maxStepsPerPersona)
+  const speakers = roster.filter(
+    (p) => p.id !== room.moderatorPersonaId && !exclude.has(p.id) && (state.spoken.get(p.id) ?? 0) < room.budget.maxStepsPerPersona,
+  )
   if (speakers.length === 0) return { kind: 'converge', reason: '没有还能发言的岗位', viaModerator: true }
   const pick = speakers[state.speakSteps % speakers.length]
   return { kind: 'speak', personaId: pick.id, reason: '主持人选择无效，按轮转补位', viaModerator: true }
@@ -86,8 +92,15 @@ export function createModeratorScheduler(deps: ModeratorSchedulerDeps): Schedule
 
     // 无效人选重试一次，带上阵容 id 列表
     if (decision.action === 'speak' && !validSpeaker(decision.personaId)) {
-      const ids = roster.filter((p) => p.id !== room.moderatorPersonaId).map((p) => `${p.id}（${p.name}·${p.title}）`).join('、')
-      decision = await decide(llm, system, `${baseUser}\n\n上一次你选的 personaId「${decision.personaId ?? ''}」无效（不在阵容里、是主持人自己、或已到发言上限）。可选：${ids}。`)
+      const ids = roster
+        .filter((p) => p.id !== room.moderatorPersonaId)
+        .map((p) => `${p.id}（${p.name}·${p.title}）`)
+        .join('、')
+      decision = await decide(
+        llm,
+        system,
+        `${baseUser}\n\n上一次你选的 personaId「${decision.personaId ?? ''}」无效（不在阵容里、是主持人自己、或已到发言上限）。可选：${ids}。`,
+      )
       log(`主持人重试决策：${JSON.stringify(decision)}`)
     }
 
@@ -95,11 +108,22 @@ export function createModeratorScheduler(deps: ModeratorSchedulerDeps): Schedule
       case 'converge':
         return { kind: 'converge', reason: decision.reason, viaModerator: true }
       case 'ask_user':
-        return { kind: 'ask_user', question: decision.instruction?.trim() || decision.reason?.trim() || '主持人需要你补充信息后再继续。', reason: decision.reason, viaModerator: true }
+        return {
+          kind: 'ask_user',
+          question: decision.instruction?.trim() || decision.reason?.trim() || '主持人需要你补充信息后再继续。',
+          reason: decision.reason,
+          viaModerator: true,
+        }
       case 'ask_decider': {
         const decider = ctx.decider && validSpeaker(ctx.decider.id) ? ctx.decider : undefined
         if (!decider) return { kind: 'converge', reason: decision.reason || '没有可表态的拍板人，直接收敛', viaModerator: true }
-        return { kind: 'speak', personaId: decider.id, instruction: decision.instruction || '分歧已经充分，请你表态并给出决定。', reason: decision.reason, viaModerator: true }
+        return {
+          kind: 'speak',
+          personaId: decider.id,
+          instruction: decision.instruction || '分歧已经充分，请你表态并给出决定。',
+          reason: decision.reason,
+          viaModerator: true,
+        }
       }
       case 'speak': {
         const p = validSpeaker(decision.personaId)

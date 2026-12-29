@@ -8,12 +8,7 @@ import { BudgetSchema } from '../src/engine/types.js'
 import { McpStore } from '../src/executor/mcp.js'
 import { KnowledgeService } from '../src/knowledge/service.js'
 import { EXTRACT_FILE, writeAtomic } from '../src/store.js'
-import {
-  CompanyBundleError,
-  companyBundleFilename,
-  exportCompanyBundle,
-  importCompanyBundle,
-} from '../src/store/company-bundle.js'
+import { CompanyBundleError, companyBundleFilename, exportCompanyBundle, importCompanyBundle } from '../src/store/company-bundle.js'
 import { CompanyStore } from '../src/store/company-store.js'
 import { DataDir } from '../src/store/data-dir.js'
 import { WorkflowStore } from '../src/workflow/store.js'
@@ -204,7 +199,10 @@ test('exportCompanyBundle & importCompanyBundle：完整保留档案/岗位记�
     const dstDir = store.dirOf(imported.company.id)
     const dstData = new DataDir(dstDir)
     assert.equal(await dstData.readProfile(), '# 极星工作室\n专注开发者效率工具')
-    assert.deepEqual((await dstData.listPersonas()).map((p) => p.id), ['p-arch'])
+    assert.deepEqual(
+      (await dstData.listPersonas()).map((p) => p.id),
+      ['p-arch'],
+    )
     assert.match(await dstData.readPersonaMemory('p-arch'), /SQLite/)
 
     const dstRooms = await dstData.listRooms()

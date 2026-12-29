@@ -35,12 +35,7 @@ test('Windows 优先遍历 PATH 目录，再按默认 PATHEXT 顺序查找', asy
     },
   })
   assert.equal(result, 'C:\\first\\x.CMD')
-  assert.deepEqual(checked, [
-    'C:\\first\\x.COM',
-    'C:\\first\\x.EXE',
-    'C:\\first\\x.BAT',
-    'C:\\first\\x.CMD',
-  ])
+  assert.deepEqual(checked, ['C:\\first\\x.COM', 'C:\\first\\x.EXE', 'C:\\first\\x.BAT', 'C:\\first\\x.CMD'])
 })
 
 test('Windows 同目录同时存在 EXE 和 CMD 时默认优先返回 EXE', async () => {
@@ -84,12 +79,7 @@ test('Windows 不检查无扩展名的文件', async () => {
     },
   })
   assert.equal(result, undefined)
-  assert.deepEqual(checked, [
-    'C:\\agents\\codex.COM',
-    'C:\\agents\\codex.EXE',
-    'C:\\agents\\codex.BAT',
-    'C:\\agents\\codex.CMD',
-  ])
+  assert.deepEqual(checked, ['C:\\agents\\codex.COM', 'C:\\agents\\codex.EXE', 'C:\\agents\\codex.BAT', 'C:\\agents\\codex.CMD'])
 })
 
 for (const key of ['PATH', 'Path', 'path']) {

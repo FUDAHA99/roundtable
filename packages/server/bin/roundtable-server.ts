@@ -25,7 +25,9 @@ if (values.help) {
   const dataDir = values['data-dir']!
   const keyFile = join(dataDir, 'settings.key')
   const dataKey = process.env.DATA_KEY
-  const secretStoreFactory = dataKey ? (file: string) => new AesGcmSecretStore(file, dataKey) : (file: string) => new PlainFileSecretStore(file)
+  const secretStoreFactory = dataKey
+    ? (file: string) => new AesGcmSecretStore(file, dataKey)
+    : (file: string) => new PlainFileSecretStore(file)
   if (!dataKey && mode === 'server') console.warn('警告：没有设置 DATA_KEY，API 密钥与公司密钥将明文保存（settings.key / secrets.key）')
   const secretStore = secretStoreFactory(keyFile)
   startServer({

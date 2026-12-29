@@ -5,5 +5,10 @@ import styles from './StatusBadge.module.css'
 
 export type StatusBadgeProps = ComponentPropsWithRef<'span'> & { tone?: StatusTone; dot?: boolean }
 export function StatusBadge({ tone = 'neutral', dot = false, children, className = '', ...props }: StatusBadgeProps) {
-  return <span {...props} className={`${styles.badge} ${styles[tone]} ${className}`}>{dot && <span className={styles.dot} aria-hidden="true" />}{children}</span>
+  return (
+    <span {...props} className={`${styles.badge} ${styles[tone]} ${className}`}>
+      {dot && <span className={styles.dot} aria-hidden="true" />}
+      {children}
+    </span>
+  )
 }

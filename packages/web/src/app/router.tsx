@@ -52,9 +52,19 @@ export const router = createBrowserRouter([
     path: '/',
     loader: rootLoader,
     shouldRevalidate: () => true,
-    element: <AppFrame><Outlet /></AppFrame>,
+    element: (
+      <AppFrame>
+        <Outlet />
+      </AppFrame>
+    ),
     errorElement: <RouteError />,
-    hydrateFallbackElement: <AppFrame><main className={styles.messagePage} role="status">正在连接圆桌…</main></AppFrame>,
+    hydrateFallbackElement: (
+      <AppFrame>
+        <main className={styles.messagePage} role="status">
+          正在连接圆桌…
+        </main>
+      </AppFrame>
+    ),
     children: [
       {
         element: <HomePage />,
@@ -83,7 +93,15 @@ export const router = createBrowserRouter([
       { path: 'login', lazy: async () => ({ Component: (await import('../pages/LoginPage')).LoginPage }) },
       { path: 'styleguide', lazy: async () => ({ Component: (await import('../pages/StyleguidePage')).StyleguidePage }) },
       { path: 'wizard', lazy: async () => ({ Component: (await import('../pages/WizardPage')).WizardPage }) },
-      { path: '*', element: <main className={styles.messagePage}><h1>页面不存在</h1><Link to="/">返回首页</Link></main> },
+      {
+        path: '*',
+        element: (
+          <main className={styles.messagePage}>
+            <h1>页面不存在</h1>
+            <Link to="/">返回首页</Link>
+          </main>
+        ),
+      },
     ],
   },
 ])

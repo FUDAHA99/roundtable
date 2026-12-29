@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { TaskStatusSchema } from '../../core/src/executor/types'
+import { TaskStatusSchema } from '@roundtable/core/contracts'
 import { nextTabIndex } from '../src/components/ui/nextTabIndex'
 import { taskStatusTone } from '../src/components/ui/statusTone'
 import { inferToastTone } from '../src/components/ui/toastTone'
@@ -30,9 +30,37 @@ test('所有 CSS Module 使用的变量都由 tokens.css 定义', () => {
 })
 
 test('兼容别名、排版对和布局契约保持完整', () => {
-  const required = ['color-bg', 'color-surface', 'color-text', 'color-muted', 'color-border', 'color-accent', 'color-on-accent', 'color-accent-soft', 'color-danger', 'color-success', 'font-sm', 'font-md', 'font-lg', 'font-xl', 'radius-sm', 'radius-md', 'radius-lg', 'sidebar-width', 'details-width', 'page-gutter', 'panel-padding', 'z-sticky', 'z-drawer', 'z-popover', 'z-dialog', 'z-toast']
+  const required = [
+    'color-bg',
+    'color-surface',
+    'color-text',
+    'color-muted',
+    'color-border',
+    'color-accent',
+    'color-on-accent',
+    'color-accent-soft',
+    'color-danger',
+    'color-success',
+    'font-sm',
+    'font-md',
+    'font-lg',
+    'font-xl',
+    'radius-sm',
+    'radius-md',
+    'radius-lg',
+    'sidebar-width',
+    'details-width',
+    'page-gutter',
+    'panel-padding',
+    'z-sticky',
+    'z-drawer',
+    'z-popover',
+    'z-dialog',
+    'z-toast',
+  ]
   for (let i = 1; i <= 8; i++) required.push(`space-${i}`)
-  for (const type of ['caption', 'meta', 'ui', 'body', 'section', 'title', 'display', 'code']) required.push(`type-${type}`, `leading-${type}`)
+  for (const type of ['caption', 'meta', 'ui', 'body', 'section', 'title', 'display', 'code'])
+    required.push(`type-${type}`, `leading-${type}`)
   for (const name of required) assert.match(tokens, new RegExp(`--${name}\\s*:`))
 })
 
@@ -54,7 +82,18 @@ test('空标签与单个标签边界', () => {
 })
 
 test('任务语义覆盖 core 的全部状态，未知状态回退 neutral', () => {
-  const expected = { queued: 'info', running: 'info', needs_input: 'warning', needs_review: 'warning', merged: 'success', done: 'success', failed: 'danger', discarded: 'neutral', cancelled: 'neutral', todo: 'neutral' }
+  const expected = {
+    queued: 'info',
+    running: 'info',
+    needs_input: 'warning',
+    needs_review: 'warning',
+    merged: 'success',
+    done: 'success',
+    failed: 'danger',
+    discarded: 'neutral',
+    cancelled: 'neutral',
+    todo: 'neutral',
+  }
   assert.deepEqual([...TaskStatusSchema.options].sort(), Object.keys(expected).sort())
   for (const [status, tone] of Object.entries(expected)) assert.equal(taskStatusTone(status), tone)
   for (const status of ['new_status', '', 'toString']) assert.equal(taskStatusTone(status), 'neutral')
@@ -71,4 +110,20 @@ test('Toast 显式 tone 优先于自动推断', () => {
   assert.equal(inferToastTone('无法保存', 'error'), 'error')
   assert.equal(inferToastTone('排队中', 'info'), 'info')
   assert.equal(inferToastTone(new Error('已恢复'), 'success'), 'success')
+})
+
+test('前端 api/types.ts 从 @roundtable/core/contracts 共享领域类型，不再手抄重复结构', () => {
+  const apiTypesSource = readFileSync(join(source, 'api/types.ts'), 'utf8')
+  assert.match(apiTypesSource, /from\s+['"]@roundtable\/core\/contracts['"]/)
+  for (const forbiddenDuplicate of [
+    'export type TaskStatus =',
+    'export type Persona = {',
+    'export type Room = Omit<',
+    'export type Task = TaskDraft & {',
+    'export type Workflow = {',
+    'export type McpServer = {',
+    'export type CompanyUsageReport = {',
+  ]) {
+    assert.ok(!apiTypesSource.includes(forbiddenDuplicate), `api/types.ts 仍残留重复手抄定义：${forbiddenDuplicate}`)
+  }
 })

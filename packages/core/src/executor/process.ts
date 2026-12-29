@@ -91,7 +91,13 @@ export async function runAgentProcess(args: RunProcessArgs): Promise<RunProcessR
     return await spawnAgentProcess(args)
   } finally {
     for (const file of args.command.cleanupFiles ?? []) {
-      await rm(file, { force: true }).catch(() => undefined)
+      try {
+        await rm(file, { force: true })
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+          args.onStderr?.(`[cleanup] 删除临时文件失败（${file}）：${(err as Error).message}`)
+        }
+      }
     }
   }
 }
@@ -155,7 +161,11 @@ function spawnAgentProcess(args: RunProcessArgs): Promise<RunProcessResult> {
     const emit = (drafts: RunEventDraft[]) => {
       for (const d of drafts) {
         eventCount++
-        chain = chain.then(() => args.onEvent(d)).catch(() => undefined)
+        chain = chain
+          .then(() => args.onEvent(d))
+          .catch((err: unknown) => {
+            args.onStderr?.(`[event] 写入运行事件失败：${(err as Error).message}`)
+          })
       }
     }
 

@@ -142,7 +142,13 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     await assertLlmReady()
     if (!deps.llm) throw ApiError.conflict(LLM_NOT_CONFIGURED, 'llm_not_configured')
     const { prompt } = c.req.valid('json')
-    const profile = (await rt(c).data.readProfile().catch(() => '')).trim().slice(0, 1500)
+    const profile = (
+      await rt(c)
+        .data.readProfile()
+        .catch(() => '')
+    )
+      .trim()
+      .slice(0, 1500)
     const system = [
       '你是 Roundtable（一人公司多 AI 岗位圆桌系统）的组织架构顾问。',
       '请根据用户的一句话角色需求，设计一位性格鲜明、视角专业、开会能提出犀利真知灼见的公司岗位角色。',
@@ -155,10 +161,7 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
       '- style: 一句话描述其开会发言风格（鲜明不套话，例如 "数据驱动、直指 ROI 与边界风险，反对盲目铺功能"）',
       '- authority: 决策权枚举，从 ["decide","advise","execute"] 中选一个（通常顾问/专家选 "advise"，执行研发选 "execute"，总负责人选 "decide"）',
     ].join('\n')
-    const user = [
-      profile ? `【本公司背景档案】\n${profile}\n` : '',
-      `【要创建的角色需求】\n${prompt}`,
-    ].filter(Boolean).join('\n')
+    const user = [profile ? `【本公司背景档案】\n${profile}\n` : '', `【要创建的角色需求】\n${prompt}`].filter(Boolean).join('\n')
     try {
       const draft = await deps.llm.chatJson(GeneratedPersonaDraftSchema, system, user)
       return c.json({ draft })
@@ -246,7 +249,9 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     const data = rt(c).data
     const [templates, personas] = await Promise.all([data.listTemplates(), data.listPersonas()])
     const tpl = templates[0]
-    const rosterPersonas = (tpl ? tpl.personaIds.map((id) => personas.find((p) => p.id === id)).filter((p): p is Persona => Boolean(p)) : personas.slice(0, 4))
+    const rosterPersonas = tpl
+      ? tpl.personaIds.map((id) => personas.find((p) => p.id === id)).filter((p): p is Persona => Boolean(p))
+      : personas.slice(0, 4)
     const p0 = rosterPersonas[0] ?? personas[0]
     const p1 = rosterPersonas[1] ?? personas[1] ?? p0
     const p2 = rosterPersonas[2] ?? personas[2] ?? p0
@@ -295,7 +300,8 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
         senderType: 'persona',
         senderId: p0.id,
         senderName: p0.name,
-        content: '支持主推 **年付 8 折（免 2.4 个月）**。年付可将首月现金回流拉升近 9.6 倍，显著平滑第 3 个月的自然流失断崖，建议在定价页默认选中年付开关。',
+        content:
+          '支持主推 **年付 8 折（免 2.4 个月）**。年付可将首月现金回流拉升近 9.6 倍，显著平滑第 3 个月的自然流失断崖，建议在定价页默认选中年付开关。',
       })
     }
     if (p2) {
@@ -305,7 +311,8 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
         senderType: 'persona',
         senderId: p2.id,
         senderName: p2.name,
-        content: '独立开发者极度反感提交人工工单等审批。老用户月转年应当 **按当月剩余未用天数自动折算扣减应付差价**，计费逻辑改动不到 15 行代码即可覆盖。',
+        content:
+          '独立开发者极度反感提交人工工单等审批。老用户月转年应当 **按当月剩余未用天数自动折算扣减应付差价**，计费逻辑改动不到 15 行代码即可覆盖。',
       })
     }
     await data.appendMessage(room.id, {
@@ -315,7 +322,8 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
       senderId: p1?.id,
       senderName: p1?.name ?? '主持人',
       kind: 'convergence',
-      content: '1. **确立年付 8 折为主推挡位**，并在定价页默认高亮展示；\n2. **月付转年付采用按剩余天数自动折算抵扣**，零人工审批门槛；\n3. 右侧「房间工作台 → 行动项」已自动提取编码任务，绑定 Git 工作区后即可一键派发给编码 Agent 在隔离分支执行。',
+      content:
+        '1. **确立年付 8 折为主推挡位**，并在定价页默认高亮展示；\n2. **月付转年付采用按剩余天数自动折算抵扣**，零人工审批门槛；\n3. 右侧「房间工作台 → 行动项」已自动提取编码任务，绑定 Git 工作区后即可一键派发给编码 Agent 在隔离分支执行。',
     })
     const sDir = data.sessionDir(room.id, sessionId)
     await mkdir(sDir, { recursive: true })
@@ -357,7 +365,13 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     if (body.templateId) {
       const t = await rt(c).data.getTemplate(body.templateId)
       if (!t) throw ApiError.badRequest(`模板不存在：${body.templateId}`, 'template_not_found')
-      base = { personaIds: t.personaIds, moderatorPersonaId: t.moderatorPersonaId, deciderPersonaId: t.deciderPersonaId, mode: t.mode, budget: t.budget }
+      base = {
+        personaIds: t.personaIds,
+        moderatorPersonaId: t.moderatorPersonaId,
+        deciderPersonaId: t.deciderPersonaId,
+        mode: t.mode,
+        budget: t.budget,
+      }
     }
     const personaIds = body.personaIds ?? base.personaIds ?? []
     await assertPersonasExist(rt(c).data, personaIds)
@@ -378,7 +392,9 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     return c.json(await rt(c).data.saveRoom(room), 201)
   })
 
-  app.get(`${P}/rooms/:id`, zValidator('param', IdParam, onInvalid), async (c) => c.json(await mustRoom(rt(c).data, c.req.valid('param').id)))
+  app.get(`${P}/rooms/:id`, zValidator('param', IdParam, onInvalid), async (c) =>
+    c.json(await mustRoom(rt(c).data, c.req.valid('param').id)),
+  )
 
   /** 从现有房间任意历史节点分叉克隆出平行讨论室（v1.3） */
   app.post(`${P}/rooms/:id/fork`, zValidator('param', IdParam, onInvalid), zValidator('json', RoomForkBody, onInvalid), async (c) => {
@@ -441,7 +457,8 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     const id = c.req.valid('param').id
     const patch = c.req.valid('json')
     await mustRoom(rt(c).data, id)
-    if (rt(c).engine.isRunning(id) && (patch.personaIds || patch.mode)) throw ApiError.conflict('讨论进行中不能改阵容或模式', 'room_running')
+    if (rt(c).engine.isRunning(id) && (patch.personaIds || patch.mode))
+      throw ApiError.conflict('讨论进行中不能改阵容或模式', 'room_running')
     if (patch.personaIds) await assertPersonasExist(rt(c).data, patch.personaIds)
     const updated = await rt(c).data.updateRoom(id, (r) => {
       const next: Room = {
@@ -499,7 +516,12 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
       }
       // 统一存绝对、规范的路径：和任务 worktree 路径（resolve 拼出来的）同一种写法，前端才能比对
       const path = resolve(rawPath)
-      const s = await stat(path).catch(() => undefined)
+      let s
+      try {
+        s = await stat(path)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') throw err
+      }
       if (!s || !s.isDirectory()) throw ApiError.badRequest(`工作区目录不存在或不是目录：${rawPath}`, 'workspace_not_found')
       // 普通目录里任务只能原地改、没法审阅。init 时把空目录建成仓库并做一次空的初始提交（worktree 需要 HEAD）；
       // 已有文件、或在别的仓库里面时拒绝并说明怎么办；已有提交的仓库什么都不做
@@ -507,36 +529,35 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
         try {
           await initEmptyWorkspace(path)
         } catch (e) {
-          if (e instanceof WorkspaceInitError && e.code === 'path_too_long') throw ApiError.badRequest(`工作区路径太长（${e.message} 个字符）：Windows 上 git 和任务分支还要占用额外的路径长度，请换一个更短的目录（200 个字符以内）`, 'workspace_path_too_long')
+          if (e instanceof WorkspaceInitError && e.code === 'path_too_long')
+            throw ApiError.badRequest(
+              `工作区路径太长（${e.message} 个字符）：Windows 上 git 和任务分支还要占用额外的路径长度，请换一个更短的目录（200 个字符以内）`,
+              'workspace_path_too_long',
+            )
           if (e instanceof WorkspaceInitError && e.code === 'inside_repo') {
             // 上层是用户主目录或盘符根：多半是 dotfiles 仓库或残留的 .git，不该让用户去绑定它
             const top = resolve(e.message)
             const odd = top.toLowerCase() === resolve(homedir()).toLowerCase() || dirname(top) === top
-            throw ApiError.badRequest(odd
-              ? `上层目录 ${top} 里有 .git（可能是 dotfiles 仓库或残留的 .git）：请换一个不在它下面的空目录，或者自己在这个目录里 git init 并提交一次`
-              : `这个目录在另一个 Git 仓库里面（${top}）：请直接把那个仓库的根目录绑定为工作区`, 'workspace_inside_repo')
+            throw ApiError.badRequest(
+              odd
+                ? `上层目录 ${top} 里有 .git（可能是 dotfiles 仓库或残留的 .git）：请换一个不在它下面的空目录，或者自己在这个目录里 git init 并提交一次`
+                : `这个目录在另一个 Git 仓库里面（${top}）：请直接把那个仓库的根目录绑定为工作区`,
+              'workspace_inside_repo',
+            )
           }
-          if (e instanceof WorkspaceInitError) throw ApiError.badRequest(`目录里已经有文件（${e.message}），这里只能初始化空目录：已有项目请自己在目录里 git init 并提交一次（先写好 .gitignore），或者换一个空目录`, 'workspace_not_empty')
+          if (e instanceof WorkspaceInitError)
+            throw ApiError.badRequest(
+              `目录里已经有文件（${e.message}），这里只能初始化空目录：已有项目请自己在目录里 git init 并提交一次（先写好 .gitignore），或者换一个空目录`,
+              'workspace_not_empty',
+            )
           throw ApiError.badRequest(describeGitFailure(e), 'git_init_failed')
         }
       }
       const isGit = await pathIsGit(path)
       const room = await rt(c).data.updateRoom(id, (r) => {
         const samePath = r.workspace?.path === path
-        const nextVerifyCmd =
-          verifyCommand !== undefined
-            ? verifyCommand || undefined
-            : samePath
-              ? r.workspace?.verifyCommand
-              : undefined
-        const nextAutoVerify =
-          autoVerify !== undefined
-            ? autoVerify
-            : samePath
-              ? r.workspace?.autoVerify
-              : nextVerifyCmd
-                ? true
-                : undefined
+        const nextVerifyCmd = verifyCommand !== undefined ? verifyCommand || undefined : samePath ? r.workspace?.verifyCommand : undefined
+        const nextAutoVerify = autoVerify !== undefined ? autoVerify : samePath ? r.workspace?.autoVerify : nextVerifyCmd ? true : undefined
         return {
           ...r,
           workspace: {
@@ -572,7 +593,12 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     if (runtime.engine.isRunning(id)) throw ApiError.conflict('这个房间正在讨论中', 'room_running')
     if (room.personaIds.length === 0) throw ApiError.badRequest('房间阵容为空，先选几个岗位', 'empty_roster')
     await assertLlmReady()
-    const rawBody = (await c.req.json().catch(() => undefined)) as { force?: unknown } | undefined
+    let rawBody: { force?: unknown } | undefined
+    try {
+      rawBody = (await c.req.json()) as { force?: unknown } | undefined
+    } catch {
+      // 无请求体或空 body 时按默认不强制放行处理
+    }
     const force = rawBody?.force === true || c.req.query('force') === '1'
     const budgetRes = await evaluateDailyBudget({ data: runtime.data, tasks: runtime.tasks, trigger: 'manual', force })
     if (budgetRes.blocked) {
@@ -612,7 +638,12 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     const runtime = rt(c)
     await mustRoom(runtime.data, id)
     await assertLlmReady()
-    const rawBody = (await c.req.json().catch(() => undefined)) as { force?: unknown } | undefined
+    let rawBody: { force?: unknown } | undefined
+    try {
+      rawBody = (await c.req.json()) as { force?: unknown } | undefined
+    } catch {
+      // 无请求体或空 body 时按默认不强制放行处理
+    }
     const force = rawBody?.force === true || c.req.query('force') === '1'
     const budgetRes = await evaluateDailyBudget({ data: runtime.data, tasks: runtime.tasks, trigger: 'manual', force })
     if (budgetRes.blocked) {
@@ -711,7 +742,10 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
       'json',
       z.object({
         text: z.string().max(20_000).default(''),
-        attachments: z.array(MessageAttachmentSchema).max(MAX_ATTACHMENTS_PER_MESSAGE, `每条消息最多附带 ${MAX_ATTACHMENTS_PER_MESSAGE} 张图片`).optional(),
+        attachments: z
+          .array(MessageAttachmentSchema)
+          .max(MAX_ATTACHMENTS_PER_MESSAGE, `每条消息最多附带 ${MAX_ATTACHMENTS_PER_MESSAGE} 张图片`)
+          .optional(),
       }),
       onInvalid,
     ),
@@ -745,9 +779,13 @@ function pick(explicit: string | null | undefined, fallback: string | undefined)
 
 function describeGitFailure(e: unknown): string {
   const text = e instanceof GitError ? e.stderr : e instanceof Error ? e.message : String(e)
-  if (/ENOENT/.test(text) || (e as NodeJS.ErrnoException)?.code === 'ENOENT') return '没找到 git：请先安装 Git（https://git-scm.com），然后重启圆桌'
+  if (/ENOENT/.test(text) || (e as NodeJS.ErrnoException)?.code === 'ENOENT')
+    return '没找到 git：请先安装 Git（https://git-scm.com），然后重启圆桌'
   // 跳过 warning: / hint: 这类噪音（例如换行转换提示），优先给 fatal: / error: 那一行
-  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !/^(warning|hint):/i.test(line))
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^(warning|hint):/i.test(line))
   const reason = lines.find((line) => /^(fatal|error):/i.test(line)) ?? lines.at(-1) ?? ''
   if (/dubious ownership|safe\.directory/i.test(text)) return `Git 不信任这个目录（目录属于别的用户或在外接盘上）：${reason}`
   return `初始化 Git 仓库失败：${reason || '未知错误'}`
@@ -767,6 +805,7 @@ async function assertPersonasExist(data: DataDir, ids: string[]): Promise<void> 
 
 function assertRosterRefs(item: Pick<Room, 'personaIds' | 'moderatorPersonaId' | 'deciderPersonaId'>): void {
   const roster = new Set(item.personaIds)
-  if (item.moderatorPersonaId && !roster.has(item.moderatorPersonaId)) throw ApiError.badRequest('主持人必须在阵容里', 'moderator_not_in_roster')
+  if (item.moderatorPersonaId && !roster.has(item.moderatorPersonaId))
+    throw ApiError.badRequest('主持人必须在阵容里', 'moderator_not_in_roster')
   if (item.deciderPersonaId && !roster.has(item.deciderPersonaId)) throw ApiError.badRequest('拍板人必须在阵容里', 'decider_not_in_roster')
 }

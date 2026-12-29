@@ -91,9 +91,9 @@ async function pathExists(path: string): Promise<boolean> {
 }
 
 export async function isGitRepo(dir: string, deps?: GitDeps): Promise<boolean> {
-  if (!await pathExists(dir)) return false
+  if (!(await pathExists(dir))) return false
   try {
-    return await runGit(dir, ['rev-parse', '--is-inside-work-tree'], deps) === 'true'
+    return (await runGit(dir, ['rev-parse', '--is-inside-work-tree'], deps)) === 'true'
   } catch (error) {
     if (error instanceof GitError && error.exitCode === 128) return false
     throw error
@@ -102,17 +102,20 @@ export async function isGitRepo(dir: string, deps?: GitDeps): Promise<boolean> {
 
 export async function gitInit(dir: string, deps?: GitDeps): Promise<void> {
   await mkdir(dir, { recursive: true })
-  if (!await isGitRepo(dir, deps)) await runGit(dir, ['init'], deps)
+  if (!(await isGitRepo(dir, deps))) await runGit(dir, ['init'], deps)
   try {
     await runGit(dir, ['rev-parse', '--verify', '--quiet', 'HEAD'], deps)
   } catch (error) {
     if (!(error instanceof GitError) || error.exitCode !== 1) throw error
-    await runGit(dir, [...await fallbackIdentity(dir, deps), 'commit', '--allow-empty', '-m', '初始化仓库（Roundtable）'], deps)
+    await runGit(dir, [...(await fallbackIdentity(dir, deps)), 'commit', '--allow-empty', '-m', '初始化仓库（Roundtable）'], deps)
   }
 }
 
 export class WorkspaceInitError extends Error {
-  constructor(readonly code: 'inside_repo' | 'not_empty' | 'path_too_long', message: string) {
+  constructor(
+    readonly code: 'inside_repo' | 'not_empty' | 'path_too_long',
+    message: string,
+  ) {
     super(message)
     this.name = 'WorkspaceInitError'
   }
@@ -129,23 +132,28 @@ export const MAX_WORKSPACE_PATH_WIN32 = 200
 
 export async function initEmptyWorkspace(dir: string, deps?: GitDeps): Promise<void> {
   const root = resolve(dir)
-  if ((deps?.platform ?? process.platform) === 'win32' && root.length > MAX_WORKSPACE_PATH_WIN32) throw new WorkspaceInitError('path_too_long', String(root.length))
+  if ((deps?.platform ?? process.platform) === 'win32' && root.length > MAX_WORKSPACE_PATH_WIN32)
+    throw new WorkspaceInitError('path_too_long', String(root.length))
   const hadGit = await pathExists(resolve(root, '.git'))
-  if (hadGit && await hasHead(root, deps)) return
+  if (hadGit && (await hasHead(root, deps))) return
   for (let parent = dirname(root); parent !== root; parent = dirname(parent)) {
     if (await pathExists(resolve(parent, '.git'))) throw new WorkspaceInitError('inside_repo', parent)
     if (dirname(parent) === parent) break
   }
   const entries = (await readdir(root)).filter((name) => name !== '.git')
-  if (entries.length > 0) throw new WorkspaceInitError('not_empty', entries.slice(0, 3).join('、') + (entries.length > 3 ? ` 等 ${entries.length} 项` : ''))
+  if (entries.length > 0)
+    throw new WorkspaceInitError('not_empty', entries.slice(0, 3).join('、') + (entries.length > 3 ? ` 等 ${entries.length} 项` : ''))
   try {
     if (!hadGit) await runGit(root, ['init'], deps)
     await ensureExclude(root)
-    await runGit(root, [...await fallbackIdentity(root, deps), 'commit', '--allow-empty', '-m', '初始化仓库（Roundtable）'], deps)
+    await runGit(root, [...(await fallbackIdentity(root, deps)), 'commit', '--allow-empty', '-m', '初始化仓库（Roundtable）'], deps)
   } catch (error) {
     if (!hadGit) {
       // Windows 上杀毒或索引程序可能短暂占着新建的文件，多试几次；还删不掉就明确告诉用户
-      const leftover = await rm(resolve(root, '.git'), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).then(() => false, () => true)
+      const leftover = await rm(resolve(root, '.git'), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).then(
+        () => false,
+        () => true,
+      )
       if (leftover && error instanceof Error) error.message += `\n目录里留下了不完整的 .git（${resolve(root, '.git')}），请手动删除后重试`
     }
     throw error
@@ -165,7 +173,11 @@ export async function hasHead(dir: string, deps?: GitDeps): Promise<boolean> {
 
 /** 没配过 git 身份时，这一次初始提交用本地占位身份（只作用于这条命令，不写进配置） */
 async function fallbackIdentity(dir: string, deps?: GitDeps): Promise<string[]> {
-  const has = (key: string) => runGit(dir, ['config', '--get', key], deps).then((value) => value !== '', () => false)
+  const has = (key: string) =>
+    runGit(dir, ['config', '--get', key], deps).then(
+      (value) => value !== '',
+      () => false,
+    )
   const args: string[] = []
   if (!(await has('user.name'))) args.push('-c', 'user.name=Roundtable')
   if (!(await has('user.email'))) args.push('-c', 'user.email=roundtable@localhost')
@@ -195,7 +207,10 @@ export async function ensureExclude(dir: string): Promise<void> {
 }
 
 export function branchNameFor(taskId: string, title: string): string {
-  const normalized = title.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '')
+  const normalized = title
+    .replace(/[^\p{L}\p{N}-]+/gu, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
   const slug = [...normalized].slice(0, 40).join('').replace(/-+$/, '') || 'task'
   return `roundtable/${taskId.slice(0, 8)}-${slug}`
 }
@@ -227,11 +242,7 @@ export async function snapshotWorktreeCommit(worktreePath: string, message: stri
 /**
  * 将多个待审阅前置工位的快照合成为单一基点提交（若 git ≥ 2.38 支持 merge-tree --write-tree 无冲突合成则合并，否则退回最后一个快照）。
  */
-export async function composePrerequisiteBaseCommit(
-  workspace: string,
-  worktreePaths: string[],
-  deps?: GitDeps,
-): Promise<string> {
+export async function composePrerequisiteBaseCommit(workspace: string, worktreePaths: string[], deps?: GitDeps): Promise<string> {
   if (worktreePaths.length === 0) return 'HEAD'
   let accSha = await snapshotWorktreeCommit(worktreePaths[0]!, 'roundtable-prerequisite-snapshot-1', deps)
   const identity = await fallbackIdentity(workspace, deps)
@@ -242,7 +253,11 @@ export async function composePrerequisiteBaseCommit(
       const out = await runGit(workspace, ['merge-tree', '--write-tree', accSha, nextSha], deps)
       const mergedTree = out.split(/\r?\n/)[0]?.trim()
       if (mergedTree) {
-        accSha = await runGit(workspace, [...identity, 'commit-tree', mergedTree, '-p', accSha, '-p', nextSha, '-m', 'roundtable-dag-join'], deps)
+        accSha = await runGit(
+          workspace,
+          [...identity, 'commit-tree', mergedTree, '-p', accSha, '-p', nextSha, '-m', 'roundtable-dag-join'],
+          deps,
+        )
       }
     } catch {
       // 若两个并行前置自身存在冲突或低版本 Git 不支持 merge-tree，回退采用后一个前置的快照
@@ -253,7 +268,7 @@ export async function composePrerequisiteBaseCommit(
 }
 
 export async function worktreeRemove(workspace: string, worktreePath: string, deps?: GitDeps): Promise<void> {
-  if (!await pathExists(resolve(workspace, worktreePath))) return
+  if (!(await pathExists(resolve(workspace, worktreePath)))) return
   await runGit(workspace, ['worktree', 'remove', '--', worktreePath], deps)
 }
 
@@ -269,12 +284,15 @@ export async function deleteBranch(workspace: string, branch: string, deps?: Git
 
 export async function listWorktrees(workspace: string, deps?: GitDeps): Promise<Worktree[]> {
   const output = await runGit(workspace, ['worktree', 'list', '--porcelain', '-z'], deps)
-  return output.split('\0\0').filter(Boolean).map((record) => {
-    const fields = record.split('\0')
-    const path = resolve(fields.find((field) => field.startsWith('worktree '))!.slice('worktree '.length))
-    const branch = fields.find((field) => field.startsWith('branch '))?.slice('branch refs/heads/'.length) ?? ''
-    return { path, branch }
-  })
+  return output
+    .split('\0\0')
+    .filter(Boolean)
+    .map((record) => {
+      const fields = record.split('\0')
+      const path = resolve(fields.find((field) => field.startsWith('worktree '))!.slice('worktree '.length))
+      const branch = fields.find((field) => field.startsWith('branch '))?.slice('branch refs/heads/'.length) ?? ''
+      return { path, branch }
+    })
 }
 
 export type DiffStat = { files: number; insertions: number; deletions: number }
@@ -308,7 +326,7 @@ export function stagedPatch(worktreePath: string, deps?: GitDeps): Promise<strin
 
 export async function commitStaged(worktreePath: string, message: string, deps?: GitDeps): Promise<string | null> {
   if ((await stagedFiles(worktreePath, deps)).length === 0) return null
-  await executeGit(worktreePath, [...await fallbackIdentity(worktreePath, deps), 'commit', '-F', '-'], deps, message)
+  await executeGit(worktreePath, [...(await fallbackIdentity(worktreePath, deps)), 'commit', '-F', '-'], deps, message)
   return runGit(worktreePath, ['rev-parse', 'HEAD'], deps)
 }
 
@@ -333,7 +351,13 @@ export async function mergeBranch(workspace: string, branch: string, message: st
   return { merged: true, sha: await runGit(workspace, ['rev-parse', 'HEAD'], deps) }
 }
 
-export async function tagForDiscard(workspace: string, branch: string, taskId: string, now: Date = new Date(), deps?: GitDeps): Promise<string> {
+export async function tagForDiscard(
+  workspace: string,
+  branch: string,
+  taskId: string,
+  now: Date = new Date(),
+  deps?: GitDeps,
+): Promise<string> {
   const tag = `roundtable/discarded/${taskId.slice(0, 8)}-${now.getTime()}`
   await runGit(workspace, ['tag', tag, branch], deps)
   return tag
@@ -392,7 +416,11 @@ export async function previewWorktreeMerge(workspace: string, worktreePath: stri
   }
   const treeSha = await runGit(worktreePath, ['write-tree'], deps)
   const identity = await fallbackIdentity(worktreePath, deps)
-  const previewCommit = await runGit(worktreePath, [...identity, 'commit-tree', treeSha, '-p', 'HEAD', '-m', 'roundtable-merge-preview'], deps)
+  const previewCommit = await runGit(
+    worktreePath,
+    [...identity, 'commit-tree', treeSha, '-p', 'HEAD', '-m', 'roundtable-merge-preview'],
+    deps,
+  )
   try {
     await runGit(workspace, ['merge-tree', '--write-tree', '--name-only', 'HEAD', previewCommit], deps)
     return { supported: true, clean: true, conflictFiles: [], dirtyWorkspace, changedFiles: files }

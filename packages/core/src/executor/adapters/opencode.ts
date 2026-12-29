@@ -61,7 +61,7 @@ export const opencodeAdapter: ExecutorAdapter = {
   },
 
   async finalize({ events, state }) {
-    const summary = [...events].reverse().find(event => event.type === 'text' && !event.partial)?.text ?? ''
+    const summary = [...events].reverse().find((event) => event.type === 'text' && !event.partial)?.text ?? ''
     return { summary, agentSessionId: state.agentSessionId }
   },
 }

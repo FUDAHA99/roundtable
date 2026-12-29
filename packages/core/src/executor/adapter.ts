@@ -1,16 +1,10 @@
 // 执行者适配器接口（设计文档 7.4）：把任务拼成命令、把各家事件流解析成统一事件、收尾取总结与会话 id。
 // 运行器（process.ts / queue.ts）只认这个接口，测试用假适配器 + 假进程。
+import { BUILTIN_EXECUTOR_IDS, isBuiltinExecutorId, type ExecutorCliId } from '../contracts.js'
 import type { ResolvedMcpServer } from './mcp.js'
 import type { Policy, RunEvent, RunEventDraft, Task } from './types.js'
 
-/** 内置 CLI 的 id；执行者 id 本身是开放字符串（插件可以再加），见 registry/ */
-export type ExecutorCliId = 'claude' | 'codex' | 'opencode' | 'gemini' | 'qwen' | 'cursor' | 'copilot' | 'aider'
-export const BUILTIN_EXECUTOR_IDS: readonly ExecutorCliId[] = [
-  'claude', 'codex', 'opencode', 'gemini', 'qwen', 'cursor', 'copilot', 'aider',
-]
-export function isBuiltinExecutorId(id: string): id is ExecutorCliId {
-  return (BUILTIN_EXECUTOR_IDS as readonly string[]).includes(id)
-}
+export { BUILTIN_EXECUTOR_IDS, isBuiltinExecutorId, type ExecutorCliId }
 
 /** 检测到的可执行入口（来自 detect.ts 的 ExecutorInfo.entry） */
 export type ExecutorEntry = { bin: string; args: string[] }
@@ -53,7 +47,12 @@ export interface ExecutorAdapter {
   /** 一行 stdout → 0 到多条统一事件；不是 JSON 或不认识的形状 → [{ type: 'raw', text: line }] */
   parseLine(line: string, state: ParseState): RunEventDraft[]
   /** 进程退出后：从事件流 / 最后一条消息文件里取总结与会话 id */
-  finalize(input: { events: RunEvent[]; state: ParseState; lastMessageFile: string; readFile: (p: string) => Promise<string> }): Promise<{ summary: string; agentSessionId?: string }>
+  finalize(input: {
+    events: RunEvent[]
+    state: ParseState
+    lastMessageFile: string
+    readFile: (p: string) => Promise<string>
+  }): Promise<{ summary: string; agentSessionId?: string }>
 }
 
 /** 三家通用：压成一行、截断，用于 tool_use 的 input / tool_result 的 output 摘要 */

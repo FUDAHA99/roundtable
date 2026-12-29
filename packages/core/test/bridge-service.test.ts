@@ -18,9 +18,15 @@ import type { ChatBinding } from '../src/bridge/types.js'
 const at = '2026-10-04T08:00:00.000Z'
 
 const stubLlm: LlmClient = {
-  async chatJson() { throw new Error('no') },
-  async chatText() { throw new Error('no') },
-  async chatStream() { throw new Error('no') },
+  async chatJson() {
+    throw new Error('no')
+  },
+  async chatText() {
+    throw new Error('no')
+  },
+  async chatStream() {
+    throw new Error('no')
+  },
   async ping() {},
 }
 const prompts: PromptBuilders = { persona: () => '', convergence: () => '', history: () => '' }
@@ -33,13 +39,34 @@ const waitFor = async (pred: () => boolean | Promise<boolean>, ms = 5000) => {
   }
 }
 
-async function setup(opts: { plan?: (m: unknown, i: number) => SendResult | Promise<SendResult>; maxBytes?: number; clock?: { t: number }; startTurn?: (roomId: string) => Promise<{ ok: true } | { ok: false; reason: string }>; chatText?: (s: string, u: string) => Promise<string>; dir?: string; credentialKey?: string; wrapStore?: (store: BridgeStore) => BridgeStore; factoryDelayMs?: number; retryDelayMs?: number; getTurn?: (roomId: string, turnId: string) => Promise<Turn | undefined> } = {}) {
+async function setup(
+  opts: {
+    plan?: (m: unknown, i: number) => SendResult | Promise<SendResult>
+    maxBytes?: number
+    clock?: { t: number }
+    startTurn?: (roomId: string) => Promise<{ ok: true } | { ok: false; reason: string }>
+    chatText?: (s: string, u: string) => Promise<string>
+    dir?: string
+    credentialKey?: string
+    wrapStore?: (store: BridgeStore) => BridgeStore
+    factoryDelayMs?: number
+    retryDelayMs?: number
+    getTurn?: (roomId: string, turnId: string) => Promise<Turn | undefined>
+  } = {},
+) {
   const root = opts.dir ?? (await mkdtemp(join(tmpdir(), 'rt-bridge-')))
   const data = new DataDir(join(root, 'company'), { warn: () => {} })
   await data.init()
   const room: Room = {
-    id: 'r1', title: '客户需求会', topic: '', personaIds: [], mode: 'round_robin',
-    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 }, status: 'idle', createdAt: at, updatedAt: at,
+    id: 'r1',
+    title: '客户需求会',
+    topic: '',
+    personaIds: [],
+    mode: 'round_robin',
+    budget: { maxSteps: 24, maxStepsPerPersona: 6, rounds: 1, contextChars: 24_000 },
+    status: 'idle',
+    createdAt: at,
+    updatedAt: at,
   }
   if (!(await data.getRoom('r1'))) await data.saveRoom(room)
   const engine = new RoomEngine({ data, llm: stubLlm, prompts, retryDelayMs: 0 })
@@ -54,7 +81,11 @@ async function setup(opts: { plan?: (m: unknown, i: number) => SendResult | Prom
   const asBridge: BridgeEngine = engine
   void asBridge
   const clock = opts.clock ?? { t: Date.parse(at) }
-  const factory = fakeAdapterFactory({ limits: { maxBytes: opts.maxBytes ?? 4000, minIntervalMs: 0 }, plan: opts.plan as never, credentialKey: () => opts.credentialKey })
+  const factory = fakeAdapterFactory({
+    limits: { maxBytes: opts.maxBytes ?? 4000, minIntervalMs: 0 },
+    plan: opts.plan as never,
+    credentialKey: () => opts.credentialKey,
+  })
   const events: BridgeEvent[] = []
   const rawStore = new BridgeStore(join(root, 'bridge'), { now: () => new Date(clock.t) })
   const store = opts.wrapStore ? opts.wrapStore(rawStore) : rawStore
@@ -90,7 +121,9 @@ async function connectAndBind(ctx: Awaited<ReturnType<typeof setup>>, chatId = '
   const connection = await ctx.service.createConnection({ platform: 'fake', name: '测试群', enabled: true })
   await ctx.service.connect(connection.id)
   const { code } = await ctx.service.createBindCode('r1', connection.id)
-  await ctx.factory.instances.get(connection.id)!.inject({ chatId, text: `绑定 ${code}`, sender: { id: 'staff', name: '主人', isBot: false, internal: true } })
+  await ctx.factory.instances
+    .get(connection.id)!
+    .inject({ chatId, text: `绑定 ${code}`, sender: { id: 'staff', name: '主人', isBot: false, internal: true } })
   await waitFor(() => !!ctx.service.bindingForRoom('r1'))
   await waitFor(() => ctx.factory.instances.get(connection.id)!.sent.length >= 1)
   return ctx.service.bindingForRoom('r1')!
@@ -98,14 +131,21 @@ async function connectAndBind(ctx: Awaited<ReturnType<typeof setup>>, chatId = '
 
 const fake = (ctx: Awaited<ReturnType<typeof setup>>) => [...ctx.factory.instances.values()][0]!
 /** 等外发队列里排队的都发完（例如改外发方式后自动发的设置说明） */
-const settle = (ctx: Awaited<ReturnType<typeof setup>>) => waitFor(async () => (await ctx.store.listOutbox()).every((i) => i.status !== 'queued'))
+const settle = (ctx: Awaited<ReturnType<typeof setup>>) =>
+  waitFor(async () => (await ctx.store.listOutbox()).every((i) => i.status !== 'queued'))
 
 test('outbound 纯函数：按字节分片不切断汉字和 emoji、带编号；绑定指令解析；客人显示名的别名、名字与稳定字母', () => {
   const text = `${'好'.repeat(30)}\n\n${'😀'.repeat(20)}\n\n${'a'.repeat(50)}`
   const parts = splitForPlatform(text, 60)
   assert.ok(parts.length > 1)
   for (const p of parts) assert.ok(utf8Bytes(p) <= 60, `分片超长：${utf8Bytes(p)}`)
-  assert.equal(parts.map((p) => p.replace(/\n（\d+\/\d+）$/, '')).join('').replace(/\n/g, ''), text.replace(/\n/g, ''))
+  assert.equal(
+    parts
+      .map((p) => p.replace(/\n（\d+\/\d+）$/, ''))
+      .join('')
+      .replace(/\n/g, ''),
+    text.replace(/\n/g, ''),
+  )
   assert.match(parts[0]!, /（1\/\d+）$/)
   assert.deepEqual(splitForPlatform('短消息', 60), ['短消息'])
   assert.equal(parseBindCommand(' 绑定 123456 '), '123456')
@@ -160,7 +200,10 @@ test('客人发言：空闲时记为待处理留言并回执；10 分钟内不�
   await adapter.inject({ externalId: 'e4', text: '还有一个问题', sender: { id: 'customer-2', isBot: false } })
   await waitFor(async () => (await ctx.data.readMessages('r1')).length >= 3)
   const msgs = await ctx.data.readMessages('r1')
-  assert.deepEqual(msgs.map((m) => `${m.senderType}|${m.senderName}|${m.content}`), ['guest|客户·王总|下周能上线吗', 'user|你|我补充一下预算', 'guest|客户A|还有一个问题'])
+  assert.deepEqual(
+    msgs.map((m) => `${m.senderType}|${m.senderName}|${m.content}`),
+    ['guest|客户·王总|下周能上线吗', 'user|你|我补充一下预算', 'guest|客户A|还有一个问题'],
+  )
   assert.equal(msgs[0]!.turnId, undefined)
   assert.equal(msgs[0]!.origin?.externalId, 'e1')
   assert.equal(msgs[0]!.origin?.bindingId, binding.id)
@@ -182,18 +225,49 @@ test('重启：已确认但没处理完的入站消息从游标接着处理，�
   await adapter.inject({ externalId: 'x1', text: '第一条' })
   await waitFor(async () => (await ctx.data.readMessages('r1')).length === 1)
   await ctx.service.stop()
-  await ctx.store.acceptInbound({ platform: 'fake', connectionId: [...ctx.factory.instances.keys()][0]!, externalId: 'x2', chatId: 'chat-1', chatType: 'group', sender: { id: 'c', isBot: false }, text: '停机时落盘的', mentionsBot: true, sentAt: at })
-  assert.equal(await ctx.store.acceptInbound({ platform: 'fake', connectionId: [...ctx.factory.instances.keys()][0]!, externalId: 'x1', chatId: 'chat-1', chatType: 'group', sender: { id: 'c', isBot: false }, text: '重复', mentionsBot: true, sentAt: at }), false)
+  await ctx.store.acceptInbound({
+    platform: 'fake',
+    connectionId: [...ctx.factory.instances.keys()][0]!,
+    externalId: 'x2',
+    chatId: 'chat-1',
+    chatType: 'group',
+    sender: { id: 'c', isBot: false },
+    text: '停机时落盘的',
+    mentionsBot: true,
+    sentAt: at,
+  })
+  assert.equal(
+    await ctx.store.acceptInbound({
+      platform: 'fake',
+      connectionId: [...ctx.factory.instances.keys()][0]!,
+      externalId: 'x1',
+      chatId: 'chat-1',
+      chatType: 'group',
+      sender: { id: 'c', isBot: false },
+      text: '重复',
+      mentionsBot: true,
+      sentAt: at,
+    }),
+    false,
+  )
   const again = await setup({ dir: ctx.root })
   await waitFor(async () => (await again.data.readMessages('r1')).length === 2)
-  assert.deepEqual((await again.data.readMessages('r1')).map((m) => m.content), ['第一条', '停机时落盘的'])
+  assert.deepEqual(
+    (await again.data.readMessages('r1')).map((m) => m.content),
+    ['第一条', '停机时落盘的'],
+  )
   await again.service.stop()
 })
 
 test('空闲自动开会：每天最多 autoStartPerDay 轮；开不成（没配模型）就排队', async () => {
   const started: string[] = []
   let ok = true
-  const ctx = await setup({ startTurn: async (roomId) => { started.push(roomId); return ok ? { ok: true } : { ok: false, reason: '没配模型' } } })
+  const ctx = await setup({
+    startTurn: async (roomId) => {
+      started.push(roomId)
+      return ok ? { ok: true } : { ok: false, reason: '没配模型' }
+    },
+  })
   await connectAndBind(ctx)
   await ctx.service.updateBinding('r1', { idle: 'auto_start', autoStartPerDay: 1 })
   const adapter = fake(ctx)
@@ -202,7 +276,10 @@ test('空闲自动开会：每天最多 autoStartPerDay 轮；开不成（没配
   await adapter.inject({ externalId: 'a2', text: '再开一个' })
   await waitFor(() => ctx.events.filter((e) => e.type === 'bridge:inbound').length === 2)
   assert.equal(started.length, 1, '超过每日上限不再自动开')
-  assert.deepEqual(ctx.events.filter((e) => e.type === 'bridge:inbound').map((e) => (e as { state: string }).state), ['started', 'queued'])
+  assert.deepEqual(
+    ctx.events.filter((e) => e.type === 'bridge:inbound').map((e) => (e as { state: string }).state),
+    ['started', 'queued'],
+  )
   ctx.clock.t += 24 * 60 * 60 * 1000
   ok = false
   await adapter.inject({ externalId: 'a3', text: '第二天' })
@@ -214,11 +291,21 @@ test('空闲自动开会：每天最多 autoStartPerDay 轮；开不成（没配
 
 test('对外摘要：提取后生成待确认外发项，主人编辑后发出；丢弃的不发；模型失败用兜底文案', async () => {
   let fail = false
-  const ctx = await setup({ chatText: async (_s, user) => { if (fail) throw new Error('boom'); return `我们的结论：${user.includes('下周能上线吗') ? '已看到客户问题' : ''}` } })
+  const ctx = await setup({
+    chatText: async (_s, user) => {
+      if (fail) throw new Error('boom')
+      return `我们的结论：${user.includes('下周能上线吗') ? '已看到客户问题' : ''}`
+    },
+  })
   const binding = await connectAndBind(ctx)
   const adapter = fake(ctx)
   await ctx.data.appendMessage('r1', { roomId: 'r1', turnId: 't1', senderType: 'guest', senderName: '客户·王总', content: '下周能上线吗' })
-  const item = (await ctx.service.onExtracted('r1', { turnId: 't1', summary: '讨论了上线', decisions: ['下下周上线'], open_questions: [] }))!
+  const item = (await ctx.service.onExtracted('r1', {
+    turnId: 't1',
+    summary: '讨论了上线',
+    decisions: ['下下周上线'],
+    open_questions: [],
+  }))!
   assert.equal(item.status, 'pending_approval')
   assert.equal(item.kind, 'summary')
   assert.match(item.text, /已看到客户问题/)
@@ -261,14 +348,17 @@ test('发送：长消息按平台上限分片；限流后按 retryAfter 重试�
   await ctx.service.updateBinding('r1', { approval: 'auto' })
   const item = (await ctx.service.onExtracted('r1', { turnId: 't1', summary: '', decisions: [], open_questions: [] }))!
   void item
-  const long = (await ctx.service.updateBinding('r1', { approval: 'auto' }), await ctx.service.onExtracted('r1', { turnId: 't2', summary: '', decisions: [], open_questions: [] }))!
+  const long = (await ctx.service.updateBinding('r1', { approval: 'auto' }),
+  await ctx.service.onExtracted('r1', { turnId: 't2', summary: '', decisions: [], open_questions: [] }))!
   void long
   await waitFor(async () => (await ctx.service.listOutbox('r1')).every((i) => i.status === 'sent'))
   assert.equal(new Set(adapter.sent.map((m) => m.idempotencyKey)).size, adapter.sent.length, '没有重复发送同一分片')
 
   mode = 'kicked'
   const broken = (await ctx.service.onExtracted('r1', { turnId: 't4', summary: '', decisions: [], open_questions: [] }))!
-  await waitFor(async () => (await ctx.store.getOutbox(broken.id))?.status === 'failed' && ctx.service.bindingForRoom('r1')?.status === 'broken')
+  await waitFor(
+    async () => (await ctx.store.getOutbox(broken.id))?.status === 'failed' && ctx.service.bindingForRoom('r1')?.status === 'broken',
+  )
   assert.equal(ctx.service.bindingForRoom('r1')!.status, 'broken')
   assert.equal(ctx.service.bindingForRoom('r1')!.lastError, '机器人不在群里')
   mode = 'ok'
@@ -290,7 +380,10 @@ test('分片：超过上限的外发项拆成多条，每条不超过 maxBytes',
   const parts = adapter.sent.slice(before)
   assert.ok(parts.length > 2)
   for (const p of parts) assert.ok(utf8Bytes(p.text) <= 60)
-  assert.deepEqual(parts.map((p) => p.idempotencyKey), parts.map((_, i) => `${item.id}:${i}`))
+  assert.deepEqual(
+    parts.map((p) => p.idempotencyKey),
+    parts.map((_, i) => `${item.id}:${i}`),
+  )
   await ctx.service.stop()
 })
 
@@ -313,7 +406,17 @@ test('转发模式：convergence 转收敛原文（待确认）；live 把岗位
   const ctx = await setup()
   await connectAndBind(ctx)
   const adapter = fake(ctx)
-  const msg = (over: Partial<Message>): Message => ({ id: 'm', roomId: 'r1', seq: 1, senderType: 'persona', senderName: '老赵', content: 'x', createdAt: at, turnId: 't1', ...over })
+  const msg = (over: Partial<Message>): Message => ({
+    id: 'm',
+    roomId: 'r1',
+    seq: 1,
+    senderType: 'persona',
+    senderName: '老赵',
+    content: 'x',
+    createdAt: at,
+    turnId: 't1',
+    ...over,
+  })
   await ctx.service.updateBinding('r1', { forward: 'convergence' })
   ctx.emitter.emit({ type: 'message', roomId: 'r1', message: msg({ kind: 'convergence', content: '## 决议\n- 做' }) })
   await waitFor(async () => (await ctx.service.listOutbox('r1')).some((i) => i.kind === 'convergence'))
@@ -325,7 +428,11 @@ test('转发模式：convergence 转收敛原文（待确认）；live 把岗位
   ctx.emitter.emit({ type: 'message', roomId: 'r1', message: msg({ content: '先做登录' }) })
   ctx.emitter.emit({ type: 'message', roomId: 'r1', message: msg({ senderName: '何静', content: '要补用例' }) })
   ctx.emitter.emit({ type: 'message', roomId: 'r1', message: msg({ senderType: 'guest', senderName: '客户·王总', content: '好' }) })
-  ctx.emitter.emit({ type: 'turn_end', roomId: 'r1', turn: { id: 't1', roomId: 'r1', startedAt: at, steps: 2, moderatorCalls: 0, tokens: 0 } })
+  ctx.emitter.emit({
+    type: 'turn_end',
+    roomId: 'r1',
+    turn: { id: 't1', roomId: 'r1', startedAt: at, steps: 2, moderatorCalls: 0, tokens: 0 },
+  })
   await waitFor(() => adapter.sent.length === before + 1)
   assert.equal(adapter.sent.at(-1)!.text, '老赵：先做登录\n\n何静：要补用例')
   await ctx.service.stop()
@@ -405,24 +512,55 @@ test('直播模式中途切走：缓冲里的岗位发言不再外发', async ()
   const adapter = fake(ctx)
   await ctx.service.updateBinding('r1', { forward: 'live' })
   const before = adapter.sent.length
-  ctx.emitter.emit({ type: 'message', roomId: 'r1', message: { id: 'p1', roomId: 'r1', seq: 1, senderType: 'persona', senderName: '老赵', content: '成本是 3 万', createdAt: at, turnId: 't1' } })
+  ctx.emitter.emit({
+    type: 'message',
+    roomId: 'r1',
+    message: {
+      id: 'p1',
+      roomId: 'r1',
+      seq: 1,
+      senderType: 'persona',
+      senderName: '老赵',
+      content: '成本是 3 万',
+      createdAt: at,
+      turnId: 't1',
+    },
+  })
   await ctx.service.updateBinding('r1', { forward: 'digest' })
-  ctx.emitter.emit({ type: 'turn_end', roomId: 'r1', turn: { id: 't1', roomId: 'r1', startedAt: at, steps: 1, moderatorCalls: 0, tokens: 0 } })
+  ctx.emitter.emit({
+    type: 'turn_end',
+    roomId: 'r1',
+    turn: { id: 't1', roomId: 'r1', startedAt: at, steps: 1, moderatorCalls: 0, tokens: 0 },
+  })
   await new Promise((r) => setTimeout(r, 60))
   void before
   assert.ok(!adapter.sent.some((m) => m.text.includes('成本是 3 万')), '缓冲里的内部发言没有外发')
   assert.ok(!(await ctx.service.listOutbox('r1')).some((i) => i.kind === 'live'))
-  assert.ok(adapter.sent.some((m) => m.text.includes('群聊设置已更新')), '切换外发方式后群里收到更新说明')
+  assert.ok(
+    adapter.sent.some((m) => m.text.includes('群聊设置已更新')),
+    '切换外发方式后群里收到更新说明',
+  )
   await ctx.service.stop()
 })
 
 test('对外摘要：同一轮只生成一次；绑定之前开的轮次（内部会议）不生成', async () => {
   const turns: Record<string, string> = { old: '2026-10-01T00:00:00.000Z', fresh: '2099-01-01T00:00:00.000Z' }
-  const ctx = await setup({ getTurn: async (_r, id) => (turns[id] ? { id, roomId: 'r1', startedAt: turns[id]!, steps: 0, moderatorCalls: 0, tokens: 0 } : undefined) })
+  const ctx = await setup({
+    getTurn: async (_r, id) =>
+      turns[id] ? { id, roomId: 'r1', startedAt: turns[id]!, steps: 0, moderatorCalls: 0, tokens: 0 } : undefined,
+  })
   await connectAndBind(ctx)
-  assert.equal(await ctx.service.onExtracted('r1', { turnId: 'old', summary: '', decisions: [], open_questions: [] }), undefined, '绑定前的内部会议不外发')
+  assert.equal(
+    await ctx.service.onExtracted('r1', { turnId: 'old', summary: '', decisions: [], open_questions: [] }),
+    undefined,
+    '绑定前的内部会议不外发',
+  )
   assert.ok(await ctx.service.onExtracted('r1', { turnId: 'fresh', summary: '', decisions: [], open_questions: [] }))
-  assert.equal(await ctx.service.onExtracted('r1', { turnId: 'fresh', summary: '', decisions: [], open_questions: [] }), undefined, '重新提取不再生成')
+  assert.equal(
+    await ctx.service.onExtracted('r1', { turnId: 'fresh', summary: '', decisions: [], open_questions: [] }),
+    undefined,
+    '重新提取不再生成',
+  )
   await ctx.service.stop()
 })
 
@@ -450,7 +588,12 @@ test('停机：等在途的入站处理结束，停机之后不会再自动开�
   let started = 0
   let releaseRoom!: () => void
   const slow = new Promise<void>((r) => (releaseRoom = r))
-  const ctx = await setup({ startTurn: async () => { started++; return { ok: true } } })
+  const ctx = await setup({
+    startTurn: async () => {
+      started++
+      return { ok: true }
+    },
+  })
   await connectAndBind(ctx)
   await ctx.service.updateBinding('r1', { idle: 'auto_start' })
   const originalIngest = ctx.engine.ingestGuest.bind(ctx.engine)
@@ -479,11 +622,24 @@ test('绑定指令前后带 @某人也能认；同一个人一旦分到字母就
 test('入站游标超出文件行数（清空整理到一半中断）时从头处理，不丢新消息', async () => {
   const root = await mkdtemp(join(tmpdir(), 'rt-bridge-cursor-'))
   const store = new BridgeStore(join(root, 'bridge'))
-  await store.acceptInbound({ platform: 'fake', connectionId: 'c', externalId: 'n1', chatId: 'x', chatType: 'group', sender: { id: 'u', isBot: false }, text: '新消息', mentionsBot: true, sentAt: at })
+  await store.acceptInbound({
+    platform: 'fake',
+    connectionId: 'c',
+    externalId: 'n1',
+    chatId: 'x',
+    chatType: 'group',
+    sender: { id: 'u', isBot: false },
+    text: '新消息',
+    mentionsBot: true,
+    sentAt: at,
+  })
   const { writeFile } = await import('node:fs/promises')
   await writeFile(join(root, 'bridge', 'inbox.cursor'), '600')
   const pending = await store.pendingInbox()
-  assert.deepEqual(pending.map((r) => r.message?.text), ['新消息'])
+  assert.deepEqual(
+    pending.map((r) => r.message?.text),
+    ['新消息'],
+  )
 })
 
 test('绑定指令手打的常见写法也能认：全角数字、前后标点、绑定码、关键词打重；长文本和夹在句子里的不算', () => {
@@ -501,26 +657,60 @@ test('绑定指令手打的常见写法也能认：全角数字、前后标点�
   assert.equal(parseBindCommand(`@a${'，'.repeat(100)}绑定 12345x`), undefined)
   assert.equal(parseBindCommand(`绑定${'  :'.repeat(30)} 1234567`), undefined)
   // 一串 @ 和分隔符：旧写法会指数回溯（119 个字符就能卡死进程），现在每个都应在毫秒级返回
-  for (const input of ['@a，'.repeat(38) + '绑定 1x', '绑定 123456' + '@a'.repeat(54) + ' b', '@，'.repeat(59) + 'x', '@张三、'.repeat(29) + '看一下', '绑定 123456' + '@a@，'.repeat(27) + 'x', '@'.repeat(119) + 'x', '@a'.repeat(52) + '绑定 123456x']) {
+  for (const input of [
+    '@a，'.repeat(38) + '绑定 1x',
+    '绑定 123456' + '@a'.repeat(54) + ' b',
+    '@，'.repeat(59) + 'x',
+    '@张三、'.repeat(29) + '看一下',
+    '绑定 123456' + '@a@，'.repeat(27) + 'x',
+    '@'.repeat(119) + 'x',
+    '@a'.repeat(52) + '绑定 123456x',
+  ]) {
     assert.ok(input.length <= 120)
     assert.equal(parseBindCommand(input), undefined)
   }
   assert.ok(Date.now() - started < 200, '病态输入不能卡住')
   assert.equal(parseBindCommand('@贾维斯绑定 601442'), undefined, '名字和关键词连写默认不认：群里「@张三已绑定 123456」是普通消息')
   assert.equal(parseBindCommand('@贾维斯绑定 601442', { gluedMention: true }), '601442')
-  for (const input of ['@张三已绑定 123456', '@张三解绑定 654321', '@张三设备绑定 100234。']) assert.equal(parseBindCommand(input), undefined, input)
+  for (const input of ['@张三已绑定 123456', '@张三解绑定 654321', '@张三设备绑定 100234。'])
+    assert.equal(parseBindCommand(input), undefined, input)
   assert.equal(parseBindCommand('绑定 601442~'), '601442')
   assert.equal(parseBindCommand('绑定 601442？'), '601442')
   assert.equal(parseBindCommand('绑定 601442@机器人 @张三'), '601442')
   // 名字里带标点 / 括号的 @ 也认（企业微信不去掉句末的 @机器人；飞书把别人的 @ 还原成 @名字）
-  for (const input of ['绑定 123456 @Roundtable-Bot', '绑定 123456 @圆桌·助手', '@felix.fu 绑定 123456', '@张三(产品) 绑定 123456', '@bot_01 绑定 123456', '@Mr.Wang @圆桌助手 绑定 123456', '@_all 绑定 123456', '绑定 123456 @AI助手（测试）', '绑定 123456😀']) {
+  for (const input of [
+    '绑定 123456 @Roundtable-Bot',
+    '绑定 123456 @圆桌·助手',
+    '@felix.fu 绑定 123456',
+    '@张三(产品) 绑定 123456',
+    '@bot_01 绑定 123456',
+    '@Mr.Wang @圆桌助手 绑定 123456',
+    '@_all 绑定 123456',
+    '绑定 123456 @AI助手（测试）',
+    '绑定 123456😀',
+  ]) {
     assert.equal(parseBindCommand(input), '123456', input)
   }
   // 名字里本来就有「bind / 绑定」、全角＠、表情变体符和零宽字符
-  for (const input of ['@Robinder 绑定 601442', '@圆桌绑定助手 绑定 601442', '@RoundtableBindBot 绑定 601442', '＠贾维斯 绑定 601442', '绑定 601442 ❤️', '绑定 601442 👨\u200d💻', '绑定 601442\u200b', '\u200b绑定 601442']) {
+  for (const input of [
+    '@Robinder 绑定 601442',
+    '@圆桌绑定助手 绑定 601442',
+    '@RoundtableBindBot 绑定 601442',
+    '＠贾维斯 绑定 601442',
+    '绑定 601442 ❤️',
+    '绑定 601442 👨\u200d💻',
+    '绑定 601442\u200b',
+    '\u200b绑定 601442',
+  ]) {
     assert.equal(parseBindCommand(input), '601442', input)
   }
-  for (const input of ['@张三 你看 绑定 601442', '绑定 601442 @张三 帮忙看下', '订单 601442 已绑定', '我想绑定 601442', '绑定 601442？好吗']) {
+  for (const input of [
+    '@张三 你看 绑定 601442',
+    '绑定 601442 @张三 帮忙看下',
+    '订单 601442 已绑定',
+    '我想绑定 601442',
+    '绑定 601442？好吗',
+  ]) {
     assert.equal(parseBindCommand(input), undefined, input)
   }
 })
@@ -575,7 +765,10 @@ test('没绑定的聊天：私聊和群里 @机器人 各提示一次怎么绑�
   await adapter.inject({ chatId: 'g-1', text: '机器人在吗' })
   await waitFor(() => adapter.sent.length >= 2)
   await new Promise((r) => setTimeout(r, 50))
-  assert.deepEqual(adapter.sent.map((m) => `${m.chatId}|${m.text}`), [`dm-1|${unboundChatHint('p2p')}`, `g-1|${unboundChatHint('group')}`])
+  assert.deepEqual(
+    adapter.sent.map((m) => `${m.chatId}|${m.text}`),
+    [`dm-1|${unboundChatHint('p2p')}`, `g-1|${unboundChatHint('group')}`],
+  )
   assert.match(adapter.sent[0]!.text, /在这里发送「绑定 六位码」/)
   assert.match(adapter.sent[1]!.text, /@我/)
   assert.equal((await ctx.data.readMessages('r1')).length, 0, '没绑定的聊天不进任何房间')

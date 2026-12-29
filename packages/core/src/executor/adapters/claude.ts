@@ -10,14 +10,27 @@ export const claudeAdapter: ExecutorAdapter = {
   id: 'claude',
 
   buildCommand(input, entry) {
-    const permissions = input.policy === 'sandbox'
-      ? [
-          '--permission-mode', 'acceptEdits', '--allowedTools',
-          'Read', 'Edit', 'Write', 'MultiEdit', 'Glob', 'Grep',
-          'Bash(npm *)', 'Bash(pnpm *)', 'Bash(node *)', 'Bash(npx *)',
-          'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)',
-        ]
-      : ['--permission-mode', 'bypassPermissions']
+    const permissions =
+      input.policy === 'sandbox'
+        ? [
+            '--permission-mode',
+            'acceptEdits',
+            '--allowedTools',
+            'Read',
+            'Edit',
+            'Write',
+            'MultiEdit',
+            'Glob',
+            'Grep',
+            'Bash(npm *)',
+            'Bash(pnpm *)',
+            'Bash(node *)',
+            'Bash(npx *)',
+            'Bash(git status*)',
+            'Bash(git diff*)',
+            'Bash(git log*)',
+          ]
+        : ['--permission-mode', 'bypassPermissions']
     const args = [...entry.args, '-p', '--output-format', 'stream-json', '--verbose', ...permissions]
     if (input.model) args.push('--model', input.model)
     if (input.resume) args.push('--resume', input.resume.agentSessionId)
@@ -69,7 +82,10 @@ export const claudeAdapter: ExecutorAdapter = {
           if (!isRecord(block)) return raw
           if (block.type !== 'tool_result') continue
           const content = Array.isArray(block.content)
-            ? block.content.filter(part => isRecord(part) && part.type === 'text' && typeof part.text === 'string').map(part => part.text).join('\n')
+            ? block.content
+                .filter((part) => isRecord(part) && part.type === 'text' && typeof part.text === 'string')
+                .map((part) => part.text)
+                .join('\n')
             : block.content
           if (typeof content !== 'string') return raw
           events.push({ type: 'tool_result', output: oneLine(content) })
@@ -93,9 +109,7 @@ export const claudeAdapter: ExecutorAdapter = {
 
   async finalize({ events, state }) {
     const reversed = [...events].reverse()
-    const summary = reversed.find(event => event.type === 'result')?.text
-      ?? reversed.find(event => event.type === 'text')?.text
-      ?? ''
+    const summary = reversed.find((event) => event.type === 'result')?.text ?? reversed.find((event) => event.type === 'text')?.text ?? ''
     return { summary, agentSessionId: state.agentSessionId }
   },
 }

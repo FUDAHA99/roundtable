@@ -60,7 +60,7 @@ export function parseJsonlTranscript(text: string, file = '<jsonl>'): Transcript
     try {
       obj = JSON.parse(line)
     } catch (e) {
-      throw new Error(`${where}: 不是合法 JSON：${(e as Error).message}`)
+      throw new Error(`${where}: 不是合法 JSON：${(e as Error).message}`, { cause: e })
     }
     const rec = obj !== null && typeof obj === 'object' ? (obj as Record<string, unknown>) : {}
     if (typeof rec.title === 'string' && messages.length === 0 && rec.speaker === undefined) {

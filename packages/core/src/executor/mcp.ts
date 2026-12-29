@@ -10,97 +10,28 @@
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import {
+  McpServerInputSchema,
+  McpServerPatchSchema,
+  McpServerSchema,
+  McpSourceSchema,
+  McpTransportSchema,
+  type McpProbedTool,
+  type McpServer,
+  type McpTransport,
+} from '../contracts.js'
 import { writeAtomic } from '../store.js'
 
-const IsoDate = z.string().min(1)
-
-export const McpSourceSchema = z.union([z.object({ kind: z.literal('builtin') }), z.object({ kind: z.literal('plugin'), pluginId: z.string().min(1) })])
-
-export const McpTransportSchema = z.enum(['stdio', 'http'])
-export type McpTransport = z.infer<typeof McpTransportSchema>
-
-const EnvRecordSchema = z
-  .record(z.string(), z.string())
-  .refine((env) => Object.keys(env).every((k) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(k)), '环境变量名只能是字母、数字、下划线，且不能以数字开头')
-
-const HeadersRecordSchema = z
-  .record(z.string(), z.string())
-  .refine((headers) => Object.keys(headers).every((k) => /^[A-Za-z0-9-]+$/.test(k)), 'HTTP 请求头名称只能包含字母、数字和连字符')
-
-function isValidHttpUrl(raw: string | undefined): boolean {
-  if (!raw) return false
-  try {
-    const u = new URL(raw)
-    return u.protocol === 'http:' || u.protocol === 'https:'
-  } catch {
-    return false
-  }
+export {
+  McpServerInputSchema,
+  McpServerPatchSchema,
+  McpServerSchema,
+  McpSourceSchema,
+  McpTransportSchema,
+  type McpProbedTool,
+  type McpServer,
+  type McpTransport,
 }
-
-const McpServerBaseSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().trim().min(1, '名称不能为空').max(80),
-  /** 传输协议：stdio（本地子进程，默认）或 http（远程 Streamable HTTP / SSE 自动协商） */
-  transport: McpTransportSchema.default('stdio'),
-  command: z.string().trim().default(''),
-  args: z.array(z.string()).default([]),
-  /** 远程 MCP 地址（transport === 'http' 时必填，支持内嵌 $secret:NAME） */
-  url: z.string().trim().optional(),
-  /** 远程 MCP HTTP 请求头（支持 "Bearer $secret:TOKEN" 等密钥引用） */
-  headers: HeadersRecordSchema.default({}),
-  /** 值可以是 "$secret:NAME" 或含 "$secret:NAME"，启动时解出 */
-  env: EnvRecordSchema.default({}),
-  enabled: z.boolean().default(true),
-  /** 是否允许圆桌讨论期的 AI 岗位直接调用该 MCP（默认 false，仅建议对无写副作用的只读查询类 MCP 开启） */
-  allowInDiscussion: z.boolean().default(false),
-  /**
-   * 讨论期单工具级只读白名单（v1.3）：
-   * - undefined：允许该 MCP 暴露的全部工具（保持 v1.1/v1.2 向后兼容）；
-   * - string[]：仅允许圆桌岗位在开会时调用列表内的工具名（编码工位执行任务不受此限制）。
-   */
-  allowedDiscussionTools: z.array(z.string().trim().min(1)).optional(),
-  source: McpSourceSchema.optional(),
-  createdAt: IsoDate,
-  updatedAt: IsoDate,
-})
-
-function validateTransportFields(
-  val: { transport?: McpTransport; command?: string; url?: string },
-  ctx: z.RefinementCtx,
-): void {
-  const transport = val.transport ?? 'stdio'
-  if (transport === 'stdio') {
-    if (!val.command || val.command.trim().length === 0) {
-      ctx.addIssue({ code: 'custom', path: ['command'], message: '命令不能为空' })
-    }
-  } else if (transport === 'http') {
-    const candidate = (val.url ?? '').replace(/\$secret:[A-Z][A-Z0-9_]*/g, 'placeholder')
-    if (!val.url || !isValidHttpUrl(candidate)) {
-      ctx.addIssue({ code: 'custom', path: ['url'], message: '远程 MCP 须填写合法的 http:// 或 https:// 地址' })
-    }
-  }
-}
-
-export const McpServerSchema = McpServerBaseSchema.superRefine(validateTransportFields)
-export type McpServer = z.infer<typeof McpServerSchema>
-
-export const McpServerInputSchema = McpServerBaseSchema.omit({ id: true, createdAt: true, updatedAt: true, source: true }).superRefine(
-  validateTransportFields,
-)
-
-/** 修改用的 schema 不能带默认值：partial 后默认值仍会填进来，把没传的 args / env / headers 清空 */
-export const McpServerPatchSchema = z.object({
-  name: McpServerBaseSchema.shape.name.optional(),
-  transport: McpTransportSchema.optional(),
-  command: z.string().trim().optional(),
-  args: z.array(z.string()).optional(),
-  url: z.string().trim().nullable().optional(),
-  headers: HeadersRecordSchema.optional(),
-  env: EnvRecordSchema.optional(),
-  enabled: z.boolean().optional(),
-  allowInDiscussion: z.boolean().optional(),
-  allowedDiscussionTools: z.array(z.string().trim().min(1)).nullable().optional(),
-})
 
 /** 已把 $secret: 解出、只含启用项的清单，交给适配器或讨论期客户端 */
 export type ResolvedMcpServer = {

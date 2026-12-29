@@ -5,7 +5,9 @@ import { asList } from '../src/multica/types.js'
 function captureWarn<T>(fn: () => T): { result: T; warnings: string[] } {
   const warnings: string[] = []
   const orig = console.warn
-  console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(' '))
+  }
   try {
     return { result: fn(), warnings }
   } finally {

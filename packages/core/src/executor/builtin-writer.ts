@@ -36,12 +36,10 @@ function pickRelativeDocTarget(task: Task, datePrefix: string): string {
   return `deliverables/${datePrefix}-${safeSlug(task.title)}-${task.id.slice(0, 6)}.md`
 }
 
-export function resolveDeliverablePath(args: {
-  task: Task
-  cwd?: string
-  roomStorageDir: string
-  now?: Date
-}): { absolutePath: string; relativePath?: string } {
+export function resolveDeliverablePath(args: { task: Task; cwd?: string; roomStorageDir: string; now?: Date }): {
+  absolutePath: string
+  relativePath?: string
+} {
   const datePrefix = (args.now ?? new Date()).toISOString().slice(0, 10)
   if (args.cwd) {
     const rel = pickRelativeDocTarget(args.task, datePrefix)
@@ -99,7 +97,13 @@ export function createBuiltinDeliverableRunner(deps: {
 
     let previousContent = task.result?.deliverable?.content
     if (!previousContent) {
-      previousContent = await readFile(target.absolutePath, 'utf8').catch(() => undefined)
+      try {
+        previousContent = await readFile(target.absolutePath, 'utf8')
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+          throw err
+        }
+      }
     }
 
     const personaIdentity = owner
@@ -156,14 +160,18 @@ export function createBuiltinDeliverableRunner(deps: {
           type: 'tool_use',
           tool: info.name,
           input: info.argsSummary || '{}',
-        }).catch(() => {})
+        }).catch((err: unknown) => {
+          console.warn(`[roundtable] 记录文档工位工具调用事件失败：${(err as Error).message}`)
+        })
       },
       onToolEnd: (trace) => {
         void onEvent({
           type: 'tool_result',
           tool: trace.name,
           output: trace.resultPreview,
-        }).catch(() => {})
+        }).catch((err: unknown) => {
+          console.warn(`[roundtable] 记录文档工位工具结果事件失败：${(err as Error).message}`)
+        })
       },
     })
 
