@@ -208,9 +208,19 @@ export class BridgeService {
     this.wakeTimer = undefined
     for (const buffer of this.liveBuffers.values()) if (buffer.timer) clearTimeout(buffer.timer)
     this.liveBuffers.clear()
-    await Promise.allSettled([this.drainTask, this.pumpTask])
+    const settledTasks = await Promise.allSettled([this.drainTask, this.pumpTask])
+    for (const r of settledTasks) {
+      if (r.status === 'rejected') {
+        this.log(`停止群聊桥后台任务时出错：${(r.reason as Error)?.message ?? String(r.reason)}`)
+      }
+    }
     const ids = new Set([...this.adapters.keys(), ...this.generation.keys()])
-    await Promise.allSettled([...ids].map((id) => this.disconnect(id)))
+    const settledDisconnects = await Promise.allSettled([...ids].map((id) => this.disconnect(id)))
+    for (const r of settledDisconnects) {
+      if (r.status === 'rejected') {
+        this.log(`停止群聊桥断开连接时出错：${(r.reason as Error)?.message ?? String(r.reason)}`)
+      }
+    }
   }
 
   // ---------- 连接 ----------

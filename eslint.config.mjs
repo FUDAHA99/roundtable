@@ -10,8 +10,46 @@ const coreRuntimeImportRestriction = {
 }
 
 const uiBarrelImportRestriction = {
-  group: ['**/components/ui/*', './ui/*'],
+  group: ['**/components/ui/*', '**/components/ui/**', './ui/*', './ui/**', '../ui/*', '../ui/**', '../../ui/*', '../../ui/**'],
   message: '请统一从 components/ui 桶入口导入基础组件与辅助函数（见 packages/web/src/components/ui/README.md）。',
+}
+
+const nodeGlobals = {
+  AbortController: 'readonly',
+  AbortSignal: 'readonly',
+  Buffer: 'readonly',
+  TextDecoder: 'readonly',
+  TextEncoder: 'readonly',
+  URL: 'readonly',
+  URLSearchParams: 'readonly',
+  clearImmediate: 'readonly',
+  clearInterval: 'readonly',
+  clearTimeout: 'readonly',
+  console: 'readonly',
+  fetch: 'readonly',
+  process: 'readonly',
+  queueMicrotask: 'readonly',
+  setImmediate: 'readonly',
+  setInterval: 'readonly',
+  setTimeout: 'readonly',
+  structuredClone: 'readonly',
+}
+
+const browserEvaluateGlobals = {
+  CSS: 'readonly',
+  Element: 'readonly',
+  HTMLElement: 'readonly',
+  HTMLInputElement: 'readonly',
+  Node: 'readonly',
+  document: 'readonly',
+  getComputedStyle: 'readonly',
+  innerHeight: 'readonly',
+  innerWidth: 'readonly',
+  localStorage: 'readonly',
+  location: 'readonly',
+  navigator: 'readonly',
+  requestAnimationFrame: 'readonly',
+  window: 'readonly',
 }
 
 export default tseslint.config(
@@ -37,7 +75,6 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,tsx,mts,cts,js,mjs,cjs}'],
     rules: {
-      'no-undef': 'off',
       'no-control-regex': 'off',
       'no-empty': ['error', { allowEmptyCatch: false }],
       '@typescript-eslint/no-explicit-any': 'error',
@@ -77,7 +114,42 @@ export default tseslint.config(
             "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[body.type='UnaryExpression'][body.operator='void']",
           message: '禁止使用 .catch(() => void 0) 静默吞错。',
         },
+        {
+          selector:
+            "CallExpression[callee.property.name='then'][arguments.1.type='ArrowFunctionExpression'][arguments.1.body.type='BlockStatement'][arguments.1.body.body.length=0]",
+          message: '禁止使用 .then(..., () => {}) 变相静默吞错。',
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='then'][arguments.1.type='ArrowFunctionExpression'][arguments.1.body.type='Identifier'][arguments.1.body.name='undefined']:not([arguments.0.type='ArrowFunctionExpression'][arguments.0.params.length=0][arguments.0.body.type='Identifier'][arguments.0.body.name='undefined'])",
+          message: '禁止使用 .then(onFulfilled, () => undefined) 变相静默吞错；请在 catch 中记录日志或明确窄化错误原因。',
+        },
       ],
+    },
+  },
+  {
+    // TS 文件的未定义标识符由 tsc 严格把关；纯 JS/MJS/CJS 脚本保持 no-undef 开启
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    rules: {
+      'no-undef': 'off',
+    },
+  },
+  {
+    files: ['**/*.{js,mjs,cjs}'],
+    languageOptions: {
+      globals: nodeGlobals,
+    },
+    rules: {
+      'no-undef': 'error',
+    },
+  },
+  {
+    files: ['packages/web/tests/*-browser-check.mjs'],
+    languageOptions: {
+      globals: {
+        ...nodeGlobals,
+        ...browserEvaluateGlobals,
+      },
     },
   },
   {

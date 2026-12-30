@@ -120,7 +120,10 @@ export function registerReviewRoutes(app: Hono<CompanyEnv>, deps: ReviewRouteDep
     aiReviewing.add(t.id)
     try {
       const personas = await data.listPersonas()
-      const extracts = await listRoomExtracts(data, room.id).catch(() => [])
+      const extracts = await listRoomExtracts(data, room.id).catch((err: unknown) => {
+        console.warn(`[roundtable] 读取房间 ${room.id} 决议提取记录失败：${(err as Error).message}`)
+        return []
+      })
       const matchedExtract = (t.sessionId ? extracts.find((e) => e.sessionId === t.sessionId) : undefined) ?? extracts[0]
       let review
       if (!t.inPlace && t.worktreePath) {

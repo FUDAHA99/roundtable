@@ -18,7 +18,7 @@ test('CHANGELOG.md 必须包含当前 package.json 版本号的发布记录（�
   )
 })
 
-test('GitHub Actions 发布流水线必须前置 CI 门禁，且 Docker 不对 app-v1 或同次打标重复构建', () => {
+test('GitHub Actions 发布流水线必须前置 CI 门禁，且 Docker 具备 SHA 复用免重编与 latest 防回滚保护', () => {
   const ciYml = readFileSync(resolve(repoRoot, '.github/workflows/ci.yml'), 'utf8')
   const desktopYml = readFileSync(resolve(repoRoot, '.github/workflows/desktop-release.yml'), 'utf8')
   const dockerYml = readFileSync(resolve(repoRoot, '.github/workflows/docker-publish.yml'), 'utf8')
@@ -36,17 +36,31 @@ test('GitHub Actions 发布流水线必须前置 CI 门禁，且 Docker 不对 a
   assert.match(dockerYml, /uses:\s*\.\/\.github\/workflows\/ci\.yml/, 'docker-publish.yml 在 tag/手动触发时应先运行 ci.yml')
   assert.match(dockerYml, /needs:\s*verify/, 'docker 构建 job 应依赖 verify 门禁')
   assert.match(dockerYml, /git ls-remote --tags origin/, 'docker-publish.yml 应跳过已被 v* 标签覆盖的同 SHA 分支构建')
+  assert.match(dockerYml, /HIGHEST_STABLE/, 'docker-publish.yml 应在补发旧版本 patch 时防止回滚 :latest 标签')
+  assert.match(
+    dockerYml,
+    /docker buildx imagetools create/,
+    'docker-publish.yml 应在先推 main 后打 v* tag 时直接复用已有 SHA 镜像免二次构建',
+  )
 })
 
-test('ESLint 规则实测拦截：components/ui 深层导入、前端值导入 core Node 子模块与空 .catch 吞错', async () => {
+test('ESLint 规则实测拦截：components/ui 各级深层导入、前端值导入 core、纯 JS no-undef 与各种变相静默吞错', async () => {
   const eslint = new ESLint({ cwd: repoRoot })
 
-  const deepUiImport = await eslint.lintText("import { Button } from '../components/ui/Button'\nexport const demo = Button\n", {
+  const deepPageUiImport = await eslint.lintText("import { Button } from '../components/ui/Button'\nexport const demo = Button\n", {
     filePath: resolve(repoRoot, 'packages/web/src/pages/RuleProbe.tsx'),
   })
   assert.ok(
-    deepUiImport[0]?.messages.some((m) => m.ruleId === 'no-restricted-imports' && m.message.includes('components/ui')),
-    '业务页面绕过 components/ui 桶导入子文件应被 ESLint 拦截',
+    deepPageUiImport[0]?.messages.some((m) => m.ruleId === 'no-restricted-imports' && m.message.includes('components/ui')),
+    '页面绕过 components/ui 桶导入子文件应被 ESLint 拦截',
+  )
+
+  const deepRelativeUiImport = await eslint.lintText("import { Button } from '../ui/Button'\nexport const demo = Button\n", {
+    filePath: resolve(repoRoot, 'packages/web/src/components/shell/RuleProbe.tsx'),
+  })
+  assert.ok(
+    deepRelativeUiImport[0]?.messages.some((m) => m.ruleId === 'no-restricted-imports' && m.message.includes('components/ui')),
+    '兄弟子目录通过 ../ui/Button 深层导入同样应被 ESLint 拦截',
   )
 
   const coreRuntimeImport = await eslint.lintText(
@@ -64,9 +78,23 @@ test('ESLint 规则实测拦截：components/ui 深层导入、前端值导入 c
   )
   assert.deepEqual(allowedCoreContracts[0]?.messages, [], '前端从 @roundtable/core/constants 与 import type contracts 导入应零告警放行')
 
-  const emptyCatch = await eslint.lintText('void Promise.resolve().catch(() => {})\nvoid Promise.resolve().catch(() => undefined)\n', {
-    filePath: resolve(repoRoot, 'packages/core/src/executor/rule-probe.ts'),
+  const plainMjsUndef = await eslint.lintText('console.log(totallyUndefinedIdentifier)\n', {
+    filePath: resolve(repoRoot, 'scripts/rule-probe.mjs'),
   })
-  const restrictedHits = emptyCatch[0]?.messages.filter((m) => m.ruleId === 'no-restricted-syntax') ?? []
-  assert.equal(restrictedHits.length, 2, '空 .catch(() => {}) 与 .catch(() => undefined) 均应被 ESLint 拦截')
+  assert.ok(
+    plainMjsUndef[0]?.messages.some((m) => m.ruleId === 'no-undef'),
+    '纯 .mjs/.js 文件中的未定义标识符应被 no-undef 拦截',
+  )
+
+  const silentSwallows = await eslint.lintText(
+    [
+      'void Promise.resolve().catch(() => {})',
+      'void Promise.resolve().catch(() => undefined)',
+      "void Promise.resolve('x').then((v) => v, () => undefined)",
+      "void Promise.resolve('x').then((v) => v, () => {})",
+    ].join('\n') + '\n',
+    { filePath: resolve(repoRoot, 'packages/core/src/executor/rule-probe.ts') },
+  )
+  const restrictedHits = silentSwallows[0]?.messages.filter((m) => m.ruleId === 'no-restricted-syntax') ?? []
+  assert.equal(restrictedHits.length, 4, '空 .catch 与 .then(..., () => undefined/{}) 变相吞错均应被 ESLint 拦截')
 })

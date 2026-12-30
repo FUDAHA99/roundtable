@@ -593,11 +593,14 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     if (runtime.engine.isRunning(id)) throw ApiError.conflict('这个房间正在讨论中', 'room_running')
     if (room.personaIds.length === 0) throw ApiError.badRequest('房间阵容为空，先选几个岗位', 'empty_roster')
     await assertLlmReady()
+    const rawText = (await c.req.text()).trim()
     let rawBody: { force?: unknown } | undefined
-    try {
-      rawBody = (await c.req.json()) as { force?: unknown } | undefined
-    } catch {
-      // 无请求体或空 body 时按默认不强制放行处理
+    if (rawText.length > 0) {
+      try {
+        rawBody = JSON.parse(rawText) as { force?: unknown }
+      } catch {
+        throw ApiError.badRequest('请求体不是合法的 JSON')
+      }
     }
     const force = rawBody?.force === true || c.req.query('force') === '1'
     const budgetRes = await evaluateDailyBudget({ data: runtime.data, tasks: runtime.tasks, trigger: 'manual', force })
@@ -638,11 +641,14 @@ export function registerDataRoutes(app: Hono<CompanyEnv>, deps: DataRouteDeps = 
     const runtime = rt(c)
     await mustRoom(runtime.data, id)
     await assertLlmReady()
+    const rawText = (await c.req.text()).trim()
     let rawBody: { force?: unknown } | undefined
-    try {
-      rawBody = (await c.req.json()) as { force?: unknown } | undefined
-    } catch {
-      // 无请求体或空 body 时按默认不强制放行处理
+    if (rawText.length > 0) {
+      try {
+        rawBody = JSON.parse(rawText) as { force?: unknown }
+      } catch {
+        throw ApiError.badRequest('请求体不是合法的 JSON')
+      }
     }
     const force = rawBody?.force === true || c.req.query('force') === '1'
     const budgetRes = await evaluateDailyBudget({ data: runtime.data, tasks: runtime.tasks, trigger: 'manual', force })

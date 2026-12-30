@@ -335,7 +335,12 @@ export function telegramAdapterFactory(opts: TelegramAdapterOptions = {}): Adapt
           pollAbort.abort()
           pollAbort = undefined
         }
-        if (pollTask) await Promise.allSettled([pollTask])
+        if (pollTask) {
+          const [settled] = await Promise.allSettled([pollTask])
+          if (settled.status === 'rejected') {
+            log(`Telegram 轮询停止时出错：${(settled.reason as Error)?.message ?? String(settled.reason)}`)
+          }
+        }
         pollTask = undefined
         setHealth('stopped')
       },

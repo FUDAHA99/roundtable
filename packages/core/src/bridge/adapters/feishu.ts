@@ -327,10 +327,10 @@ class FeishuAdapter implements ChatAdapter {
     })
     const timeout = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), NAME_LOOKUP_TIMEOUT_MS).unref?.())
     return Promise.race([
-      lookup.then(
-        (name) => name,
-        () => undefined,
-      ),
+      lookup.catch((err: unknown) => {
+        this.log(`查询飞书群成员姓名失败（${chatId}）：${errorDetails(err).msg}`)
+        return undefined
+      }),
       timeout,
     ])
   }

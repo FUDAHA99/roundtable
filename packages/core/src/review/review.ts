@@ -1,4 +1,5 @@
 // 审阅（设计文档 7.6）：看 diff、合并、丢弃。全部基于 git.ts 的封装；任务状态由这里推进。
+import { stat } from 'node:fs/promises'
 import type {
   BatchMergeBlockedItem,
   BatchMergeOutcome,
@@ -19,13 +20,21 @@ export type ReviewDeps = {
   tasks: TaskStore
   gitDeps?: git.GitDeps
   now?: () => Date
+  log?: (line: string) => void
 }
 
 const PATCH_MAX_LINES = 20_000
 
 export class ReviewError extends Error {
   constructor(
-    readonly code: 'not_reviewable' | 'no_workspace' | 'in_place' | 'workspace_dirty' | 'merge_conflict' | 'worktree_missing',
+    readonly code:
+      | 'not_reviewable'
+      | 'no_workspace'
+      | 'in_place'
+      | 'workspace_dirty'
+      | 'merge_conflict'
+      | 'worktree_missing'
+      | 'discard_snapshot_failed',
     message: string,
     readonly details: Record<string, unknown> = {},
   ) {
@@ -104,43 +113,85 @@ export async function mergeTask(task: Task, room: Room, deps: ReviewDeps): Promi
   return { task: t, sha: merged.sha }
 }
 
-/** 丢弃：先在分支头打保留标签，再删 worktree 与分支。原地执行的任务无法自动回退，只改状态并提示。 */
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path)
+    return true
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return false
+    throw err
+  }
+}
+
+async function branchExists(workspace: string, branch: string, gitDeps?: git.GitDeps): Promise<boolean> {
+  try {
+    await git.runGit(workspace, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], gitDeps)
+    return true
+  } catch (err) {
+    if (err instanceof git.GitError && err.exitCode === 1) return false
+    throw err
+  }
+}
+
+/** 丢弃：先在分支头打保留标签，再删 worktree 与分支。若工位或分支仍在但保存快照/打标签失败，立即报错阻止物理删除以防丢代码。 */
 export async function discardTask(task: Task, room: Room, deps: ReviewDeps): Promise<Task> {
   assertReviewable(task)
   if (task.inPlace || !task.branch || !task.worktreePath || !room.workspace) {
     return deps.tasks.updateTask(task.roomId, task.id, (x) => ({ ...x, status: 'discarded' }))
   }
+  const log = deps.log ?? ((line: string) => console.warn(`[roundtable] ${line}`))
   const workspace = room.workspace.path
-  let tag: string | undefined
-  try {
-    // 先把未提交改动固定到分支上，标签才指得到它们
+  const hasWorktree = await pathExists(task.worktreePath)
+  if (hasWorktree) {
     try {
+      // 先把未提交改动固定到分支上，标签才指得到它们
       await git.stageAllAndStat(task.worktreePath, deps.gitDeps)
       await git.commitStaged(task.worktreePath, `丢弃前保存：${task.title}\n\nRoundtable 任务 ${task.id}`, deps.gitDeps)
-    } catch {
-      // worktree 已被外部手动移除或无未提交改动时，仍尝试对已有分支头打保留标签
+    } catch (err) {
+      const msg = (err as Error).message
+      log(`任务 ${task.id} 丢弃前保存未提交改动失败，已保留 worktree：${msg}`)
+      throw new ReviewError('discard_snapshot_failed', `丢弃前保存工位改动失败，为防丢失未删除分支与目录：${msg}`)
     }
-    tag = await git.tagForDiscard(workspace, task.branch, task.id, (deps.now ?? (() => new Date()))(), deps.gitDeps)
-  } catch {
-    tag = undefined
   }
+
+  let tag: string | undefined
+  const hasBranch = hasWorktree || (await branchExists(workspace, task.branch, deps.gitDeps))
+  if (hasBranch) {
+    try {
+      tag = await git.tagForDiscard(workspace, task.branch, task.id, (deps.now ?? (() => new Date()))(), deps.gitDeps)
+    } catch (err) {
+      const msg = (err as Error).message
+      log(`任务 ${task.id} 丢弃前创建保留标签失败，已保留分支与目录：${msg}`)
+      throw new ReviewError('discard_snapshot_failed', `丢弃前创建保留标签失败，为防丢失未删除分支与目录：${msg}`)
+    }
+  } else {
+    log(`任务 ${task.id} 的 worktree 与分支均已不在磁盘，跳过保留标签并直接标记为已丢弃`)
+  }
+
   await cleanup(workspace, task, deps)
   return deps.tasks.updateTask(task.roomId, task.id, (x) => ({ ...x, status: 'discarded', discardTag: tag, worktreePath: undefined }))
 }
 
 async function cleanup(workspace: string, task: Task, deps: ReviewDeps): Promise<void> {
-  if (task.worktreePath) {
+  const log = deps.log ?? ((line: string) => console.warn(`[roundtable] ${line}`))
+  if (task.worktreePath && (await pathExists(task.worktreePath))) {
     try {
       await git.worktreeRemove(workspace, task.worktreePath, deps.gitDeps)
-    } catch {
-      // worktree 目录已不存在时无需阻断状态推进
+    } catch (err) {
+      const msg = (err as Error).message
+      if (!/not a working tree|No such file|不存在/i.test(msg)) {
+        log(`清理任务 ${task.id} worktree（${task.worktreePath}）失败：${msg}`)
+      }
     }
   }
-  if (task.branch) {
+  if (task.branch && (await branchExists(workspace, task.branch, deps.gitDeps))) {
     try {
       await git.deleteBranch(workspace, task.branch, deps.gitDeps)
-    } catch {
-      // 分支已被外部清理时无需阻断状态推进
+    } catch (err) {
+      const msg = (err as Error).message
+      if (!/not found|不存在/i.test(msg)) {
+        log(`清理任务 ${task.id} 分支（${task.branch}）失败：${msg}`)
+      }
     }
   }
 }

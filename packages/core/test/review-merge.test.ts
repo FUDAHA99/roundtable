@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn as nodeSpawn } from 'node:child_process'
 import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -154,6 +155,40 @@ test('discardTask：打保留标签、删 worktree 与分支、任务 discarded�
     false,
   )
   assert.equal(await readFile(join(workspace, 'a.txt'), 'utf8'), '第一行\n', '主目录不变')
+})
+
+test('discardTask：若保存未提交快照失败则立即报错阻止强删 worktree；若 worktree 与分支已被外部删除则记录日志并正常标记 discarded', async () => {
+  const { workspace, tasks, room, task, wt } = await setup()
+  await writeFile(join(wt.path, 'a.txt'), '绝对不能丢的未提交代码\n')
+  const logs: string[] = []
+
+  // 1. 模拟保存快照阶段 git 报错（例如 index.lock 锁冲突）：必须抛 ReviewError('discard_snapshot_failed') 且绝不删掉 worktree
+  await assert.rejects(
+    discardTask(task, room, {
+      tasks,
+      now: () => new Date(at),
+      log: (line) => logs.push(line),
+      gitDeps: {
+        spawn: ((bin: string, args: string[], opts: unknown) => {
+          if (args.includes('add')) throw new Error('Unable to create index.lock: File exists')
+          return nodeSpawn(bin, args, opts as Parameters<typeof nodeSpawn>[2])
+        }) as typeof nodeSpawn,
+      },
+    }),
+    (err: unknown) => err instanceof ReviewError && err.code === 'discard_snapshot_failed',
+  )
+  assert.equal(await readFile(join(wt.path, 'a.txt'), 'utf8'), '绝对不能丢的未提交代码\n', '快照失败时 worktree 内未提交代码完整保留')
+  assert.equal((await tasks.getTask(room.id, task.id))?.status, 'needs_review', '任务状态保持未变')
+  assert.ok(logs.some((l) => l.includes('已保留 worktree')))
+
+  // 2. 若用户已在外部手动删掉了 worktree 与分支，discardTask 记日志并正常归档为 discarded
+  await runGit(workspace, ['worktree', 'remove', '--force', '--', wt.path])
+  await runGit(workspace, ['branch', '-D', '--', task.branch!])
+  const logsAfter: string[] = []
+  const discarded = await discardTask(task, room, { tasks, now: () => new Date(at), log: (line) => logsAfter.push(line) })
+  assert.equal(discarded.status, 'discarded')
+  assert.equal(discarded.discardTag, undefined)
+  assert.ok(logsAfter.some((l) => l.includes('均已不在磁盘')))
 })
 
 test('renderTaskDigest：有变化的任务成段，无变化折叠，since 之后才算变化，人工任务不带执行者', () => {
